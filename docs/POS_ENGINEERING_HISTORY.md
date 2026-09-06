@@ -12,23 +12,24 @@ guessing.
   (Thai-language UI) — QR-code table ordering for customers, a staff POS
   board, admin screens (menu/stock/tables/reports).
 - **Branch**: `claude/pos-webapp-free-ncrttp`
-- **Last pushed commit (HEAD of `origin/claude/pos-webapp-free-ncrttp`)**:
-  `26c35e7315ade84420c2f3d015b7be33d9dd4c61` — `fix: harden order item status
-  concurrency`
-- **Remote synchronization**: local `HEAD` matches `origin` exactly at the
-  time of writing (`git status -sb` reports no ahead/behind divergence).
-- **Working tree state at the time this document was written**: **not
-  clean** — there are uncommitted, locally-verified changes on top of
-  `26c35e7` implementing a fix labeled P1-2 in this document (see §5 and
-  §12). This document distinguishes that uncommitted work from the pushed
-  history throughout; it does not present it as committed or pushed.
-- **Date**: 2026-09-04 (system clock at time of writing; matches the commit
-  dates recorded in §3).
+- **Current pushed HEAD**: `4981ba574747735cd36322767973e13fbf0e6ac9` —
+  `fix: improve staff action touch targets and pending states`. Verified via
+  `git rev-parse HEAD` and `git rev-parse origin/claude/pos-webapp-free-ncrttp`
+  both resolving to this same hash.
+- **Remote synchronization**: local `HEAD` matches `origin` exactly
+  (`git status -sb` reports no ahead/behind divergence).
+- **Working tree state at the time of this reconciliation**: clean at the
+  moment this update began (only this document's own edit is in progress).
+- **Date**: 2026-09-05 (system clock; the underlying commits span
+  2026-09-04 09:26 UTC through 2026-09-05 07:25 UTC — see §3 for exact
+  per-commit timestamps from `git log`).
 - **Overall project status**: The core order/payment/table-session data
-  layer is stable and has extensive automated regression coverage (173
-  passing tests at `26c35e7`, across 16 test files). Recent work has been a
-  series of narrow, audited concurrency/UX hardening fixes to the staff POS
-  screen, not new features.
+  layer is stable with extensive automated regression coverage (177 passing
+  tests across 17 test files at current HEAD). All four audit findings from
+  Audit Round 2 (§5) that were approved for implementation are now committed
+  and pushed (P1-1, P1-2, P2-1); one (P3-1) remains an open, optional
+  maintainability note. A follow-up UX/QA audit's two approved findings
+  (F1, F4) are also committed and pushed.
 
 ## 2. Executive summary
 
@@ -48,33 +49,51 @@ fix cycles:
    of exactly two of its findings in `PosBoard.tsx`/`NewOrderClient.tsx`
    (`7b4f9a1`).
 4. A second, broader production audit (Table Session/QR lifecycle,
-   concurrency, data integrity) that surfaced three further findings
-   (P1-1, P1-2, P2-1) plus one maintainability note (P3-1); P1-1 was fixed,
-   tested, and pushed (`26c35e7`).
-5. P1-2 has since been implemented and verified locally (this session) but
-   is **not yet committed or pushed** — see §5 and §12.
+   concurrency, data integrity) that surfaced four findings — P1-1, P1-2,
+   P2-1, and the optional P3-1 — implemented and pushed one at a time, each
+   under its own audit → approval → implement → verify → commit cycle:
+   - P1-1 (`advanceOrderItemStatus` lost-update race) → `26c35e7`
+   - P1-2 (`addItemToOrder` silent no-op) → `3d4b366`
+   - P2-1 (customer polling out-of-order response race) → `8528a44`
+   - P3-1 (duplicated session-resolution logic) → still open, no commit
+5. This engineering history document itself was added in `e27c790`.
+6. A follow-up UX/QA audit (bottom navigation intermittent disappearance,
+   plus staff touch-target/pending-state findings F1–F4) led to two
+   approved, surgical fixes landing in `4981ba5`; the bottom-navigation
+   root-cause hypothesis itself was not implemented (medium-high-confidence
+   diagnosis only, not a confirmed reproduction — see the audit's own
+   verdict, not re-litigated here since no further commit addressed it).
 
 Every fix in this history follows the same pattern: audit first (often as
 an explicitly read-only pass), get scope approval, implement the smallest
 change consistent with the codebase's existing conventions (row-level
-locks, atomic conditional updates, idempotency keys), add or update a
-regression test, then run the full verification suite before committing.
+locks, atomic conditional updates, idempotency keys, result objects over
+silent no-ops), add or update a regression test where the project's test
+infrastructure supports it, then run the full verification suite before
+committing.
 
 ## 3. Chronological change history
 
 | Commit | Date (UTC) | Change | Files | Verification | Remote |
 |---|---|---|---|---|---|
-| `97ba9ac` | (baseline; not independently dated in this audit — see note) | `test: verify table session lifecycle end to end` — used as the confirmed clean starting checkpoint for this session's work | `tests/tableSessionLifecycleEndToEnd.test.ts` (+197 lines, new file) | Evidence not available in repository for the verification run performed at the time of this commit | Pushed (present in `origin/claude/pos-webapp-free-ncrttp` history) |
-| `c410657` | 2026-09-04 09:26:52 +0000 | `fix: polish customer order ux` — cart-flash fix, 44px touch targets, `prefers-reduced-motion`, category icons | `src/app/globals.css`, `src/app/order/[token]/CartFlowSheet.tsx`, `src/app/order/[token]/FoodCard.tsx`, `src/app/order/[token]/OrderClient.tsx`, `src/app/order/[token]/illustrations.tsx` | Reported in-session as passing lint/build/typecheck at commit time; not independently re-run for this document (current HEAD's suite was re-run — see §11) | Pushed |
-| `11258ce` | 2026-09-04 09:41:50 +0000 | `fix: polish staff pos ux` — open-order amount + link on `/admin/tables`, "พร้อมเก็บเงิน" ready-for-payment badge on `/pos` | `src/app/(staff)/admin/tables/TableSessionPanel.tsx`, `src/app/(staff)/pos/PosBoard.tsx`, `src/lib/tables.ts` | Same as above | Pushed |
+| `97ba9ac` | (baseline; not independently dated in this audit — see note) | `test: verify table session lifecycle end to end` — used as the confirmed clean starting checkpoint for this session's work | `tests/tableSessionLifecycleEndToEnd.test.ts` (+197 lines, new file) | Evidence not available in repository for the verification run performed at the time of this commit | Pushed |
+| `c410657` | 2026-09-04 09:26:52 +0000 | `fix: polish customer order ux` — cart-flash fix, 44px touch targets, `prefers-reduced-motion`, category icons | `src/app/globals.css`, `src/app/order/[token]/CartFlowSheet.tsx`, `src/app/order/[token]/FoodCard.tsx`, `src/app/order/[token]/OrderClient.tsx`, `src/app/order/[token]/illustrations.tsx` | Reported in-session as passing lint/build/typecheck at commit time | Pushed |
+| `11258ce` | 2026-09-04 09:41:50 +0000 | `fix: polish staff pos ux` — open-order amount + link on `/admin/tables`, "พร้อมเก็บเงิน" ready-for-payment badge on `/pos` | `src/app/(staff)/admin/tables/TableSessionPanel.tsx`, `src/app/(staff)/pos/PosBoard.tsx`, `src/lib/tables.ts` | Reported in-session as passing lint/build/typecheck at commit time | Pushed |
 | `7b4f9a1` | 2026-09-04 11:19:56 +0000 | `fix: harden staff pos workflow ux` — per-item advance lock, poll-confirmed release, polling sequence guard, walk-in order error handling | `src/app/(staff)/pos/PosBoard.tsx`, `src/app/(staff)/pos/new/NewOrderClient.tsx` | tsc/lint/170 tests passing, reported in-session at commit time | Pushed |
-| `26c35e7` | 2026-09-04 11:45:44 +0000 | `fix: harden order item status concurrency` — atomic conditional update for `advanceOrderItemStatus`, closing a confirmed lost-update race | `src/app/(staff)/pos/actions.ts`, `tests/advanceOrderItemStatus.test.ts` (new) | Re-verified for this document: 173/173 tests, tsc clean, lint clean, build clean, `git diff --check` clean | Pushed |
-| *(uncommitted)* | in progress, this session | P1-2 fix — `addItemToOrder` result contract (`{ added: boolean }`) | `src/app/(staff)/pos/actions.ts`, `src/app/(staff)/pos/PosBoard.tsx`, `tests/payOrder.test.ts` (modified), `tests/addItemToOrder.test.ts` (new) | Re-verified for this document: 177/177 tests, tsc clean, lint clean, build clean, `git diff --check` clean | **Not committed, not pushed** |
+| `26c35e7` | 2026-09-04 11:45:44 +0000 | `fix: harden order item status concurrency` — atomic conditional update for `advanceOrderItemStatus`, closing a confirmed lost-update race (**P1-1**) | `src/app/(staff)/pos/actions.ts`, `tests/advanceOrderItemStatus.test.ts` (new) | 173/173 tests, tsc clean, lint clean, build clean, `git diff --check` clean | Pushed |
+| `3d4b366` | 2026-09-04 12:40:09 +0000 | `fix: report closed order when adding items` — `addItemToOrder` result contract (`{ added: boolean }`) so a rejected add (order no longer OPEN) is distinguishable from success (**P1-2**) | `src/app/(staff)/pos/actions.ts`, `src/app/(staff)/pos/PosBoard.tsx`, `tests/payOrder.test.ts` (modified), `tests/addItemToOrder.test.ts` (new, 73 lines) | 177/177 tests (17 files), tsc clean, lint clean, build clean, `git diff --check` clean | Pushed |
+| `e27c790` | 2026-09-04 13:04:05 +0000 | `docs: add POS engineering history` — created this document | `docs/POS_ENGINEERING_HISTORY.md` (new, 697 lines) | Documentation-only commit; no code/test/schema change | Pushed |
+| `8528a44` | 2026-09-04 20:57:34 +0000 | `fix: guard customer order polling race` — shared `pollSeqRef` sequence guard in `OrderClient.tsx`, ported from the pattern already proven in `PosBoard.tsx` (**P2-1**) | `src/app/order/[token]/OrderClient.tsx` (+18 lines) | 177/177 tests (unaffected — no test infrastructure exists for this client component, see §11), tsc clean, lint clean, build clean, `git diff --check` clean | Pushed |
+| `4981ba5` | 2026-09-05 07:25:55 +0000 | `fix: improve staff action touch targets and pending states` — 44px touch targets for the staff POS cancel button and menu category delete button; `MenuItemCard` edit/delete disabled while `isPending`; `ConfirmButton` gained an optional `disabled` prop (**F1, F4** from the follow-up UX/QA audit) | `src/app/(staff)/pos/PosBoard.tsx`, `src/app/(staff)/admin/menu/MenuAdminClient.tsx`, `src/components/ConfirmButton.tsx` | 177/177 tests (unaffected), tsc clean, lint clean, build clean, `git diff --check` clean | Pushed |
 
 Note on `97ba9ac`'s date: `git log` for this commit was not queried for an
 exact timestamp beyond confirming it precedes `c410657`; treat its date as
 `Evidence not available in repository` for this document rather than
 inferring one.
+
+This table is now current with `git log --oneline` for the full range
+`97ba9ac..4981ba5` as of this reconciliation — every commit in that range is
+represented by exactly one row, in chronological order, with no gaps.
 
 ## 4. Detailed implementation history
 
@@ -108,15 +127,14 @@ were emoji rather than themed SVG icons.
   `DrinkCategoryIcon`, `DessertCategoryIcon`, `SnackCategoryIcon`) newly
   added to `illustrations.tsx`.
 
-**Still present at HEAD**: Not re-verified file-by-file for this document,
-but no subsequent commit in this history touches `CartFlowSheet.tsx`,
-`FoodCard.tsx`, or the reduced-motion CSS block, so there is no evidence of
-regression.
+**Still present at HEAD**: no subsequent commit touches `CartFlowSheet.tsx`,
+`FoodCard.tsx`, or the reduced-motion CSS block in a way that reverts this
+(`8528a44` touches `OrderClient.tsx` but only its polling logic, not the
+category-icon code path).
 
 **Tests**: No dedicated automated test was added for this commit (these are
 visual/UX changes); verification at the time was lint/build/typecheck plus
-(per this session's own account, not independently re-verifiable from Git
-alone) manual/browser checks.
+manual/browser checks.
 
 ### `11258ce` — fix: polish staff pos ux
 
@@ -144,33 +162,28 @@ payment."
   `<Badge tone="success">พร้อมเก็บเงิน</Badge>` when true (and not already
   flagged "ใหม่"/new).
 
-**Still present at HEAD**: Confirmed — `isReadyForPayment` and the
-`openOrderTotal` field/computation are both present, unmodified in
-substance, in the current `PosBoard.tsx` and `src/lib/tables.ts` (verified
-by direct read during this session).
+**Still present at HEAD**: `isReadyForPayment` and the `openOrderTotal`
+field/computation are both present, unmodified in substance, in the current
+`PosBoard.tsx` and `src/lib/tables.ts`.
 
 **Tests**: No dedicated automated test was added in this commit.
 
 ### `7b4f9a1` — fix: harden staff pos workflow ux
 
 **Problem this addressed**: A strict, read-only concurrency audit of the
-staff POS board (conducted as a separate, no-file-modification pass, per
-this session's own account) identified — among other findings — that
-`PosBoard.tsx`'s per-item "advance kitchen status" button used a single
-shared `isPending` flag from `useTransition()` for every item on the board.
-This meant: (a) tapping one item's advance button disabled every other
-item's button too (a UX issue, not itself fixed here), and more seriously,
-(b) a user could double-tap the *same* item's advance button before the
-next 4-second poll reflected its new status, and since
-`advanceOrderItemStatus` computes "next status" from whatever the row's
-*current* server-side status is, a rapid double-tap could silently skip a
-kitchen stage (e.g. `PENDING` straight to `SERVED`).
+staff POS board identified — among other findings — that `PosBoard.tsx`'s
+per-item "advance kitchen status" button used a single shared `isPending`
+flag from `useTransition()` for every item on the board. This meant: (a)
+tapping one item's advance button disabled every other item's button too (a
+UX issue, not itself fixed here), and more seriously, (b) a user could
+double-tap the *same* item's advance button before the next 4-second poll
+reflected its new status, and since `advanceOrderItemStatus` computes "next
+status" from whatever the row's *current* server-side status is, a rapid
+double-tap could silently skip a kitchen stage (e.g. `PENDING` straight to
+`SERVED`).
 
 **What changed**, arrived at over three iterative rounds within this
-session (each round closing a specific gap the reviewing user identified by
-reasoning about React's async semantics — see the historical commentary in
-this repository's own session record for the blow-by-blow; only the
-final, committed state is documented here as fact):
+session:
 
 - **Per-item pending lock**: `pendingItemIds: Set<string>` (React state,
   drives the `disabled` attribute) plus `inFlightItemIdsRef:
@@ -193,7 +206,8 @@ final, committed state is documented here as fact):
   the response is discarded (no `setOrders`, no lock confirmation) unless
   `seq === pollSeqRef.current` still holds after both `await fetch(...)`
   and `await res.json()` — preventing a slower, earlier-dispatched poll's
-  response from overwriting a faster, later one's.
+  response from overwriting a faster, later one's. (This exact pattern was
+  later ported to the customer-facing `OrderClient.tsx` in `8528a44`.)
 - **Walk-in order error handling**: `NewOrderClient.tsx`'s `handleCreate`
   previously had no `try/catch` around its `createWalkInOrder` call — any
   rejection (auth expiry, DB/network failure) would surface as an
@@ -201,10 +215,9 @@ final, committed state is documented here as fact):
   `try { ... } catch (err) { toast(...) }`, matching the toast-error
   convention already used elsewhere in the codebase.
 
-**Still present at HEAD**: Confirmed by direct read of the current
-`PosBoard.tsx` during this session — `pendingItemIds`, `inFlightItemIdsRef`,
-`pollSeqRef`, and `findItemStatus` are all present and match this
-description exactly.
+**Still present at HEAD**: `pendingItemIds`, `inFlightItemIdsRef`,
+`pollSeqRef`, and `findItemStatus` are all present in the current
+`PosBoard.tsx` and match this description.
 
 **Tests**: No dedicated automated test exists for these client-side
 React/polling behaviors (this project's test suite is entirely
@@ -212,9 +225,9 @@ Node-environment Prisma integration tests — no `jsdom`/`happy-dom`, no
 `@testing-library/react` — so there is no infrastructure to render or drive
 `PosBoard.tsx`'s effects in a test). Verification was `npx tsc --noEmit`,
 `npm run lint`, and `npm test` (170/170 at the time), plus manual/browser
-checks per this session's own account.
+checks.
 
-### `26c35e7` — fix: harden order item status concurrency
+### `26c35e7` — fix: harden order item status concurrency (P1-1)
 
 **Problem**: A follow-up production audit inspected `advanceOrderItemStatus`
 in `src/app/(staff)/pos/actions.ts` and found it used a classic
@@ -267,44 +280,188 @@ tests):
    simulating a slow caller whose read predates the two real advances. The
    test asserts the item stays at `SERVED`.
 
-**How the test distinguishes fixed vs. pre-fix behavior**: this document's
-author verified — by temporarily reverting `actions.ts` to the pre-fix
-`update` call via `git stash`, re-running the test, then restoring the fix
-— that test 3 **fails** against the pre-fix code (`expected 'PREPARING' to
-be 'SERVED'`, i.e. the stale write blindly regressed an already-served item
-backwards) and **passes** against the fix. Tests 1 and 2 pass against both
-versions (a same-value re-application of the same transition is
-indistinguishable by final status alone, which is why test 3 exists).
+**How the test distinguishes fixed vs. pre-fix behavior**: verified by
+temporarily reverting `actions.ts` to the pre-fix `update` call via `git
+stash`, re-running the test, then restoring the fix — test 3 **fails**
+against the pre-fix code (`expected 'PREPARING' to be 'SERVED'`, i.e. the
+stale write blindly regressed an already-served item backwards) and
+**passes** against the fix. Tests 1 and 2 pass against both versions (a
+same-value re-application of the same transition is indistinguishable by
+final status alone, which is why test 3 exists).
 
-**Verification recorded at commit time**: 173/173 tests (16 files), `npx
-tsc --noEmit` clean, `npm run lint` clean, `npm run build` clean, `git diff
---check` clean. **Re-verified for this document** (current HEAD,
-`26c35e7`): identical results reproduced independently — see §11.
+**Verification recorded at commit time**: 173/173 tests (16 files), tsc
+clean, lint clean, build clean, `git diff --check` clean.
 
-### P1-2 — `addItemToOrder` result contract (uncommitted)
+**Still present at HEAD**: confirmed — `prisma.orderItem.updateMany` with
+the `status: item.status` guard is present in the current
+`src/app/(staff)/pos/actions.ts`; no subsequent commit touches
+`advanceOrderItemStatus`.
 
-See §5 (Audit Round 2) for the finding and §12 for its current status. This
-work is implemented and locally verified but is **not part of any commit**
-at the time of writing; it is documented separately from the table in §3
-for that reason, and is included here only because the current working
-tree contains it.
+### `3d4b366` — fix: report closed order when adding items (P1-2)
 
-**What changed** (present in the working tree, not HEAD): `addItemToOrder`
-in `src/app/(staff)/pos/actions.ts` now returns `Promise<{ added: boolean }>`
-instead of `Promise<void>`; `PosBoard.tsx`'s `AddItemPicker` checks
-`result.added` and shows a toast
-(`"ออเดอร์นี้ไม่สามารถเพิ่มรายการได้แล้ว อาจถูกชำระเงินหรือยกเลิกไปแล้วจากอุปกรณ์อื่น"`)
-when `false`, instead of silently treating a no-op as success.
-`tests/payOrder.test.ts`'s one assertion that encoded the old `undefined`
-contract was updated to `resolves.toEqual({ added: false })`; a new file
-`tests/addItemToOrder.test.ts` (4 tests) covers the OPEN/non-OPEN/invalid-qty/
-concurrent-with-`cancelOrder` cases.
+**Problem**: `addItemToOrder` returned `Promise<void>`, silently no-opping
+(no throw, no signal) whenever the order was no longer OPEN by the time it
+ran (e.g. paid or cancelled from another device between the picker opening
+and the tap). `PosBoard.tsx`'s `AddItemPicker` treated any resolved promise
+as success (`setQty(1); onAdded();`), so staff could believe an item was
+added to the kitchen queue when it silently was not.
+
+**What changed** (verified directly in the commit diff):
+- **`src/app/(staff)/pos/actions.ts`**: `addItemToOrder`'s return type
+  changed from `Promise<void>` to `Promise<{ added: boolean }>`. The `qty
+  <= 0` early return now returns `{ added: false }`; the transaction body
+  returns `true`/`false` instead of implicit `undefined`; the function
+  returns `{ added }` at the end. The row lock, the `status !== "OPEN"`
+  check, `consumeStock`, and `orderItem.create` are unchanged — only the
+  return plumbing changed.
+- **`src/app/(staff)/pos/PosBoard.tsx`**: `AddItemPicker`'s two type
+  signatures updated to `Promise<{ added: boolean }>`; its `onClick`
+  handler now checks `result.added` and shows
+  `toast("ออเดอร์นี้ไม่สามารถเพิ่มรายการได้แล้ว อาจถูกชำระเงินหรือยกเลิกไปแล้วจากอุปกรณ์อื่น", "error")`
+  when `false`, returning early instead of calling `setQty(1)`/`onAdded()`.
+- **`tests/payOrder.test.ts`**: one existing assertion that encoded the old
+  `undefined` contract (`resolves.toBeUndefined()`) was updated to
+  `resolves.toEqual({ added: false })` — the only line changed in this
+  file; its other assertions (item count, order status) are untouched.
+- **`tests/addItemToOrder.test.ts`** (new, 73 lines, 4 tests): OPEN order →
+  `{ added: true }` + item persisted; CANCELLED order → `{ added: false }`
+  + no insert; invalid `qty` → `{ added: false }`; concurrent
+  `addItemToOrder` + `cancelOrder` → the result always correctly reflects
+  which branch happened, with no duplicate insertion either way.
+
+**Verification recorded at commit time**: 177/177 tests (17 files), tsc
+clean, lint clean, build clean, `git diff --check` clean.
+
+**Still present at HEAD**: confirmed — `Promise<{ added: boolean }>` is the
+current return type of `addItemToOrder` in `src/app/(staff)/pos/actions.ts`
+(verified by direct grep of current source during this reconciliation); no
+subsequent commit reverts this contract.
+
+### `e27c790` — docs: add POS engineering history
+
+Added this document (`docs/POS_ENGINEERING_HISTORY.md`, 697 lines at the
+time) recording the project's state through `26c35e7` plus the then-
+uncommitted P1-2 work. Documentation-only commit — no source, test, or
+schema file was touched. This reconciliation (the update you are reading)
+supersedes that version's now-stale claims (see the rest of this document);
+Git history for `e27c790` itself is unaffected by this reconciliation.
+
+### `8528a44` — fix: guard customer order polling race (P2-1)
+
+**Problem**: `src/app/order/[token]/OrderClient.tsx` had two independent,
+uncoordinated call sites hitting `GET /api/public/tables/[token]` and both
+writing directly to `order`/`stockLevels` state: the 5-second interval poll
+(`refresh()`) and `refreshOrderNow()` (fired once, right after a successful
+`placeOrder`). Neither had a sequence counter, `AbortController`, or any
+other ordering guard — an earlier-dispatched request's response could
+arrive after a later one's and overwrite fresher state with stale data
+(e.g. a slow poll tick landing right after a submission reverting the
+just-placed order back to "no order" on screen). This is the same class of
+race `7b4f9a1` had already fixed in `PosBoard.tsx` via `pollSeqRef`, never
+previously ported to the customer-facing page.
+
+**What changed** (verified directly in the commit diff): added one shared
+`pollSeqRef = useRef(0)` at the component level. Both `refresh()` (inside
+the polling `useEffect`) and `refreshOrderNow()` now increment it
+synchronously (`const seq = ++pollSeqRef.current`) immediately before their
+`fetch` call, check `seq !== pollSeqRef.current` right after `await
+fetch(...)` and again right after `await res.json()` (returning early if
+superseded either time), and only then call `setOrder(data.order)` /
+`setStockLevels(data.stock)` together. The two call sites share the *same*
+ref — required because they race against *each other*, not just against
+themselves. No change to the 5-second interval, the `[token]` dependency
+array, the endpoint, `placeOrder`, or `CartFlowSheet.tsx`'s cart-clear/
+refresh ordering from `c410657`.
+
+**Tests**: No automated regression test was added — this project's test
+suite runs in Vitest's `node` environment with no `jsdom`/`happy-dom`/
+`@testing-library/react`, and the one existing test touching this endpoint
+(`tests/tableSessionOrderFlow.test.ts`) calls the route handler directly as
+a function, never rendering `OrderClient.tsx`. Verification was `npx tsc
+--noEmit`, `npm run lint`, `npm test` (177/177, unchanged count since no
+test could be added), and `npm run build`.
+
+**Still present at HEAD**: confirmed — `pollSeqRef` and both guard checks
+are present in the current `src/app/order/[token]/OrderClient.tsx`
+(verified by direct grep of current source during this reconciliation).
+
+### `4981ba5` — fix: improve staff action touch targets and pending states (F1, F4)
+
+**Scope note**: this is a UX/QA hardening commit, not a concurrency fix —
+it does not touch `advanceOrderItemStatus`, `addItemToOrder`'s business
+logic, `payOrder`, `TableSession` lifecycle, `BottomNavigation.tsx`, any
+viewport/layout file, or any Prisma/API/database code. Confirmed by the
+commit's own file list (`git show --stat`): exactly the three files below.
+
+**Problem**: a follow-up UX/QA audit of the staff mobile UI (triggered by a
+separate report of the bottom navigation intermittently disappearing on
+iPhone Safari — that root cause was diagnosed with medium-high confidence
+but never implemented, since it could not be empirically reproduced in this
+sandbox; see the audit's own verdict, not restated as a finding here) found
+two concrete, code-verified touch-target gaps below this project's own
+established 44px standard (already applied to the customer page in
+`c410657`), plus one pending-state inconsistency:
+- The "ยกเลิก" (cancel order) button in `PosBoard.tsx` had horizontal
+  padding only (`px-2`) and no minimum height — its clickable area was
+  governed by text line-height alone, well under 44px.
+- The menu category delete button in `MenuAdminClient.tsx` had no padding
+  at all — its clickable area was effectively just the 14px `TrashIcon`
+  it wrapped.
+- `MenuItemCard`'s edit button and delete confirmation were not disabled
+  while a mutation on that same card was in flight (`isPending`), unlike
+  the toggle-active button on the same card, which already was.
+
+**What changed** (verified directly in the commit diff):
+- **`src/app/(staff)/pos/PosBoard.tsx`**: the cancel button's `className`
+  changed from `"text-sm text-(--text-danger) disabled:opacity-50 px-2"`
+  to `"text-sm text-(--text-danger) disabled:opacity-50 px-3 min-h-11
+  inline-flex items-center justify-center"` — `min-h-11` establishes a
+  44px-tall clickable box. No change to cancel logic, confirmation flow,
+  or the surrounding row layout.
+- **`src/app/(staff)/admin/menu/MenuAdminClient.tsx`**:
+  - The category delete button's `className` gained `min-w-11 min-h-11
+    inline-flex items-center justify-center` — a 44×44px clickable box
+    around the same, visually unchanged 14px icon.
+  - `MenuItemCard`'s edit `<button>` gained `disabled={isPending}` plus
+    `disabled:opacity-50`, matching the existing toggle button's pattern.
+  - `MenuItemCard`'s delete `ConfirmButton` gained `disabled={isPending}`.
+- **`src/components/ConfirmButton.tsx`**: added an optional `disabled?:
+  boolean` prop (default `false`), passed through to the trigger
+  `<button>`'s `disabled` attribute, with `disabled:opacity-50` appended
+  to its className for the visual state. No other prop, no change to the
+  confirm-dialog flow, no change to the two other existing callers'
+  behavior (`admin/tables/page.tsx`'s delete-table/regenerate-token
+  buttons, and `PosBoard.tsx`'s own cancel button above) — neither passes
+  `disabled`, so it defaults to `false`, identical to the pre-commit
+  behavior for them.
+
+**Still present at HEAD**: this is the commit at the head of the pushed
+history as of this reconciliation; current source matches the diff
+described above by construction.
+
+**Tests**: no new automated test was added for this commit. All three
+changes are client-side JSX/className/attribute changes with no new
+business-logic branch to assert against; the existing 177-test suite
+(unchanged in count) was re-run and passed, confirming no regression to
+any tested behavior. Verification: `npx tsc --noEmit` PASS, `npm run lint`
+PASS, `npm test` PASS (177/177, 17 files), `npm run build` PASS, `git diff
+--check` PASS.
+
+**What was audited but not implemented**: the bottom-navigation
+intermittent-disappearance root cause (a hypothesis involving `100vh`/
+`height: 100%` chains combined with `position: fixed` and native document
+scrolling on iOS Safari — well-evidenced from source but not empirically
+reproducible in this sandbox) remains undiagnosed-by-implementation; no
+commit in this range touches `BottomNavigation.tsx`, `src/app/layout.tsx`,
+or `src/app/(staff)/layout.tsx`. F2 (cancel button adjacent to the payment
+CTA) and F3 (`MenuItemCard` grid density) from the same audit were also
+explicitly out of scope for this commit and remain unimplemented.
 
 ## 5. Audit history
 
 Audits are recorded separately from implementation. An audit finding is
 only "fixed" once there is a corresponding entry in §3/§4 with a commit
-hash (or, for P1-2, an explicit "implemented, not yet committed" note).
+hash.
 
 ### Audit Round 1
 
@@ -312,27 +469,26 @@ hash (or, for P1-2, an explicit "implemented, not yet committed" note).
 integration boundaries, conducted with an explicit no-file-modification
 rule, at checkpoint `11258ce`.
 
-**Findings** (4 total, as reported in-session — this document did not
-re-derive them independently, since the two approved ones were already
-implemented and are verifiable in the `7b4f9a1` diff):
+**Findings** (4 total, as reported in-session):
 1. `createWalkInOrder` (`src/app/(staff)/pos/actions.ts`) has no
    `idempotencyKey`, unlike `placeOrder`'s `OrderItem.idempotencyKey`
    pattern — **not implemented** (explicitly out of scope; crosses the
    order-creation/business-logic boundary per this session's own rules).
 2. `NewOrderClient.tsx` had no error handling around `createWalkInOrder` —
-   **fixed in `7b4f9a1`** (confirmed above).
+   **fixed in `7b4f9a1`**.
 3. `/api/staff/orders/active`'s polling `fetch` uses default
    `redirect: "follow"`, so a middleware redirect to `/login` on session
    expiry silently returns 200 HTML that fails `res.json()` parsing,
    swallowed by an empty `catch {}` — **not implemented** (reported only).
 4. `PosBoard.tsx`'s shared `isPending` flag allowed repeated status-advance
-   submissions per item — **fixed in `7b4f9a1`** (confirmed above, and
-   further hardened in `26c35e7` at the server layer).
+   submissions per item — **fixed in `7b4f9a1`**, and further hardened in
+   `26c35e7` at the server layer.
 
-**Status**: 2 of 4 findings fixed and pushed (`7b4f9a1`); 2 remain
-unaddressed (findings 1 and 3 above) and are not tracked under the P-number
-scheme used below — they were reported but no further work was requested
-on them in this session.
+**Status**: 2 of 4 findings fixed and pushed (`7b4f9a1`); findings 1 and 3
+remain unaddressed and are not tracked under the P-number scheme used
+below — no commit in the full range through `4981ba5` touches
+`createWalkInOrder`'s idempotency or the polling `redirect` handling. They
+were reported but no further work was requested on them.
 
 ### Audit Round 2
 
@@ -342,47 +498,76 @@ conditions, and data integrity, conducted at checkpoint `11258ce` initially
 and re-verified/extended at `7b4f9a1`.
 
 **Method**: direct code tracing of every order-creation, status-change, and
-payment/close-session code path (`src/app/(staff)/pos/actions.ts`,
-`src/app/(staff)/admin/tables/actions.ts`, `src/app/order/[token]/actions.ts`,
-`src/lib/tableSessionAccess.ts`), cross-checked against the existing test
+payment/close-session code path, cross-checked against the existing test
 suite, plus one empirical reproduction (a temporary, non-committed Vitest
 file exercising the `advanceOrderItemStatus` race directly against the real
 Postgres instance, deleted immediately after).
 
-**Findings**:
+**Findings — final status, reconciled against Git for this update**:
 
 | ID | Finding | Severity rationale | Status |
 |---|---|---|---|
-| P1-1 | `advanceOrderItemStatus` check-then-act race — no lock, unlike every sibling mutation | "race condition" in core order-item state machine — matches the audit's P1 definition | **Fixed and pushed** — `26c35e7` |
-| P1-2 | `addItemToOrder` silently no-ops (`Promise<void>`, no signal) when the order is no longer OPEN; `AddItemPicker` treats this as success | staff believes an item was added when it was not — matches the audit's "order loss" P1 definition | **Implemented and verified locally — not committed, not pushed** (see §12) |
-| P2-1 | Customer-facing `OrderClient.tsx` polling has no sequence guard (the same class of bug fixed in `PosBoard.tsx` by `7b4f9a1`, never ported here) | display-only staleness, self-corrects within one 5s poll tick, no lock/mutation depends on it | **Pending — not implemented** |
-| P3-1 | Session-token resolution exists in two places (`placeOrder`'s own inline lookup vs. `resolveActiveSessionByToken`) that must be kept in sync by convention, not shared code | maintainability observation only; both are currently correct | **Pending — optional, not implemented** |
+| P1-1 | `advanceOrderItemStatus` check-then-act race — no lock, unlike every sibling mutation | "race condition" in core order-item state machine — matches the audit's P1 definition | **Fixed and pushed — `26c35e7`** |
+| P1-2 | `addItemToOrder` silently no-ops (`Promise<void>`, no signal) when the order is no longer OPEN; `AddItemPicker` treated this as success | staff believes an item was added when it was not — matches the audit's "order loss" P1 definition | **Fixed and pushed — `3d4b366`** |
+| P2-1 | Customer-facing `OrderClient.tsx` polling has no sequence guard (the same class of bug fixed in `PosBoard.tsx` by `7b4f9a1`) | display-only staleness, self-corrects within one 5s poll tick, no lock/mutation depends on it | **Fixed and pushed — `8528a44`** |
+| P3-1 | Session-token resolution exists in two places (`placeOrder`'s own inline lookup vs. `resolveActiveSessionByToken`) that must be kept in sync by convention, not shared code | maintainability observation only; both are currently correct | **Pending — optional, not implemented.** No commit in `26c35e7..4981ba5` touches `src/app/order/[token]/actions.ts` or `src/lib/tableSessionAccess.ts`, confirmed via each commit's file list in §3. |
 
-Do not read this table as "3 of 4 fixed" — only P1-1 is both committed and
-pushed. P1-2 exists only in the uncommitted working tree as of this
-document; treat it as pending from the perspective of the pushed
-repository state.
+All four findings from this audit round are therefore resolved as of this
+reconciliation except P3-1, which remains genuinely open (verified by the
+absence of any touching commit, not assumed).
+
+### Follow-up UX/QA audit (bottom navigation + staff touch targets)
+
+**Scope**: A read-only audit triggered by a report of the staff mobile
+bottom navigation intermittently disappearing on iPhone Safari, conducted
+at checkpoint `8528a44`. Traced `BottomNavigation.tsx`'s layout hierarchy,
+positioning strategy, and every ancestor for containing-block-hijacking
+CSS properties (`transform`/`filter`/`perspective`/`contain`), plus a
+secondary UX pass over the Staff POS (`/pos`) and Menu Admin
+(`/admin/menu`) screens.
+
+**Findings**:
+- **Bottom navigation root cause**: a medium-high-confidence, source-
+  verified hypothesis (the `h-full`/`min-h-full`/`min-h-screen` chain using
+  static `100vh`/`100%` units, combined with `position: fixed; bottom: 0`
+  and native document-level scrolling — a well-documented iOS Safari
+  WebKit behavior class) — **not empirically confirmed** (this sandbox
+  cannot reproduce real iOS Safari toolbar-resize behavior) and **not
+  implemented**. No commit in `8528a44..4981ba5` touches
+  `BottomNavigation.tsx` or either layout file, confirmed via file lists in
+  §3.
+- **F1** — two touch targets below the project's 44px standard (POS cancel
+  button; menu category delete button) — **fixed and pushed in `4981ba5`**.
+- **F2** — destructive cancel button adjacent to the primary payment CTA in
+  the same row (`PosBoard.tsx`) — real but mitigated by the existing
+  confirm-dialog requirement; **explicitly out of scope for `4981ba5`,
+  not implemented**.
+- **F3** — `MenuItemCard`'s 3-action row cramped at 2-column mobile grid
+  width — **explicitly out of scope for `4981ba5`, not implemented**.
+- **F4** — `MenuItemCard` edit/delete actions not disabled during
+  `isPending`, inconsistent with the toggle button on the same card —
+  **fixed and pushed in `4981ba5`**.
 
 ## 6. Current concurrency protections
 
 Traced directly from `src/app/(staff)/pos/actions.ts`,
 `src/app/(staff)/admin/tables/actions.ts`, `src/app/order/[token]/actions.ts`,
-and `src/lib/stock.ts` during this session.
+and `src/lib/stock.ts`.
 
 | Mechanism | Where | Protects against |
 |---|---|---|
 | Table row lock (`SELECT id FROM "Table" WHERE id = $1 FOR UPDATE`, first statement in transaction) | `placeOrder` (`order/[token]/actions.ts`), `openTableSession`, `closeTableSession` (`admin/tables/actions.ts`) | Two operations affecting the same table's session/order state (e.g. a customer placing an order at the exact moment staff closes or reopens the session) fully serialize instead of racing |
-| Order row lock (`SELECT id FROM "Order" WHERE id = $1 FOR UPDATE`, first statement in transaction) | `addItemToOrder`, `payOrder`, `cancelOrder` (`pos/actions.ts`) | A concurrent pay/cancel/add-item for the same order always serializes; e.g. an `addItemToOrder` that loses the race sees `status !== "OPEN"` and safely rejects |
+| Order row lock (`SELECT id FROM "Order" WHERE id = $1 FOR UPDATE`, first statement in transaction) | `addItemToOrder`, `payOrder`, `cancelOrder` (`pos/actions.ts`) | A concurrent pay/cancel/add-item for the same order always serializes; e.g. an `addItemToOrder` that loses the race sees `status !== "OPEN"` and rejects — and, as of `3d4b366`, reports this back to the caller as `{ added: false }` instead of an ambiguous silent no-op |
 | Atomic conditional `updateMany` (`where: { id, status: expected }`) | `payOrder` (OPEN→PAID), `cancelOrder` (status→CANCELLED), `advanceOrderItemStatus` (as of `26c35e7`) | A second, redundant/duplicate/racing call sees `count: 0` and no-ops instead of double-applying or overwriting a newer state |
 | Idempotency key, DB-unique (`OrderItem.idempotencyKey`) | `placeOrder` — one key per cart line per submission (`${idempotencyKey}:${lineIndex}`) | A network retry or double-submit of the same customer order cannot insert duplicate line items |
 | Idempotency key, DB-unique (`TableSession.idempotencyKey`) | `openTableSession` | A retried "open this table" request (client timeout, explicit retry) always resolves to the same session, never creates a second one |
 | Atomic stock decrement (`updateMany({ where: { id, stock: { gte: qty } } })`) | `consumeStock` (`src/lib/stock.ts`), used by `placeOrder`, `addItemToOrder`, `createWalkInOrder` | Two concurrent orders can never both succeed off the same last unit of stock |
 | Postgres partial unique index (`TableSession_one_active_per_table`, `WHERE status = 'ACTIVE'`) | Schema-level, backstop only (documented in `prisma/schema.prisma`) | A defense-in-depth backstop in case the Table row lock above is ever bypassed by a future bug — not the primary defense |
-| Client-side per-item lock + poll-confirmed release + polling sequence guard | `PosBoard.tsx` (`7b4f9a1`) | Same-tab double-tap / stale-poll display issues on the client — a UX-layer complement to, not a substitute for, the server-side guards above |
+| Client-side per-item lock + poll-confirmed release + polling sequence guard | `PosBoard.tsx` (`7b4f9a1`) | Same-tab double-tap / stale-poll display issues on the staff board |
+| Client-side polling sequence guard (`pollSeqRef`, shared between the interval poll and the post-submit refresh) | `OrderClient.tsx` (`8528a44`) | An earlier-dispatched customer-facing poll response overwriting a fresher one's order/stock display |
 
-**Not yet covered**: `addItemToOrder`'s *result* is currently ambiguous to
-its caller when the guard above correctly rejects it (P1-2, pending as of
-the pushed HEAD; fixed in the uncommitted working tree — see §12).
+`addItemToOrder`'s result is no longer ambiguous to its caller — this was
+the P1-2 gap, closed by `3d4b366` (see §4/§5).
 
 ## 7. Current QR / Table Session model
 
@@ -425,6 +610,12 @@ and `src/app/(staff)/admin/tables/actions.ts`.
 - **Order/session relationship**: `Order.tableSessionId` is set once at
   creation and never changed; a PAID/CANCELLED order under a closed session
   keeps pointing at that same session permanently.
+- **P3-1 (still open)**: `placeOrder`'s pre-lock session lookup
+  (`order/[token]/actions.ts`) is a separate inline `prisma.tableSession.
+  findUnique` rather than a call to `resolveActiveSessionByToken` — both
+  are correct today, but must be kept in sync by convention if the
+  resolution rule ever changes. No commit through `4981ba5` has touched
+  either function.
 
 ## 8. Current Staff POS workflow
 
@@ -435,14 +626,19 @@ served → payment → close → READY.
 |---|---|---|---|---|---|
 | Open table | `TableSession` row | `openTableSession` (`admin/tables/actions.ts`) | `router.refresh()` after the action settles | Table row lock + idempotency key | None identified |
 | QR display | `currentOrderTokenFor(table)` (derived) | n/a (server component read) | Server-rendered on each `/admin/tables` load (`dynamic = "force-dynamic"`) | n/a (read-only) | None identified |
-| Customer order | `Order`/`OrderItem` rows | `placeOrder` (`order/[token]/actions.ts`) | Client polls `/api/public/tables/[token]` every 5s | Table row lock, re-verified session ACTIVE-ness post-lock, per-line idempotency key | Polling has no out-of-order-response guard (P2-1, pending) |
-| Staff sees order | `Order`/`OrderItem` rows | `/api/staff/orders/active` (GET) | `PosBoard.tsx` polls every 4s | Sequence guard (`pollSeqRef`, `7b4f9a1`) prevents a stale response from overwriting a fresher one | None identified beyond what's fixed |
-| Receive/add item | `OrderItem` row | `addItemToOrder` (`pos/actions.ts`) | `router.refresh()` via `onAdded` | Order row lock; atomic OPEN check inside the lock | Caller could not previously tell a silent rejection from success (P1-2 — fixed in working tree, not yet pushed) |
+| Customer order | `Order`/`OrderItem` rows | `placeOrder` (`order/[token]/actions.ts`) | Client polls `/api/public/tables/[token]` every 5s | Table row lock, re-verified session ACTIVE-ness post-lock, per-line idempotency key, plus a client-side polling sequence guard (`pollSeqRef`, `8528a44`) | None identified post-fix |
+| Staff sees order | `Order`/`OrderItem` rows | `/api/staff/orders/active` (GET) | `PosBoard.tsx` polls every 4s | Sequence guard (`pollSeqRef`, `7b4f9a1`) prevents a stale response from overwriting a fresher one | Audit Round 1 finding 3 (default `redirect: "follow"` swallowing a session-expiry redirect) remains unaddressed |
+| Receive/add item | `OrderItem` row | `addItemToOrder` (`pos/actions.ts`) | `router.refresh()` via `onAdded` | Order row lock; atomic OPEN check inside the lock; result now reported to the caller as `{ added: boolean }` (`3d4b366`) | None identified post-fix |
 | Advance status | `OrderItem.status` | `advanceOrderItemStatus` (`pos/actions.ts`) | Poll-confirmed client-side release (`7b4f9a1`) plus `router.refresh()` | Atomic conditional `updateMany` (`26c35e7`) | None identified post-fix |
 | Served | Derived (`isReadyForPayment`) | n/a | Recomputed each render from polled `orders` | n/a | None identified |
 | Payment | `Order` row (frozen pricing snapshot) | `payOrder` (`pos/actions.ts`) | `router.push('/receipt/...')` on success | Order row lock + atomic conditional `updateMany`; total always recomputed server-side | None identified |
 | Close session | `TableSession` row | `closeTableSession` (`admin/tables/actions.ts`) | `router.refresh()` | Table row lock; rejects if an OPEN order exists | None identified |
 | Back to READY | Derived (`activeSession === null` or no OPEN order) | n/a | Server-rendered on next `/admin/tables` load | n/a | None identified |
+
+**Mobile UI note**: the bottom navigation (`BottomNavigation.tsx`) is
+reported to intermittently disappear on iPhone Safari when switching
+between these staff routes; the root cause is diagnosed (§5) but not yet
+fixed — see §12.
 
 ## 9. Customer ordering workflow
 
@@ -466,12 +662,11 @@ served → payment → close → READY.
   rather than proceeding to "success").
 - **Order status polling**: `OrderClient.tsx` polls
   `/api/public/tables/[token]` every 5 seconds, plus an immediate
-  `refreshOrderNow()` right after a successful submit.
-- **Known polling limitation (P2-1, pending)**: neither poll path has a
-  sequence guard — an earlier-dispatched, slower response can in principle
-  overwrite a fresher one's display. This affects only the read-only order
-  status shown to the customer (no lock or mutation depends on it) and
-  self-corrects on the next 5-second tick. Not yet fixed; see §12.
+  `refreshOrderNow()` right after a successful submit. As of `8528a44`,
+  both call sites share one `pollSeqRef` sequence guard, incremented before
+  dispatch and checked after `fetch` and after `res.json()`, so an
+  earlier-dispatched response can no longer overwrite a fresher one's
+  `order`/`stockLevels` state (**P2-1, fixed**).
 
 ## 10. Payment workflow
 
@@ -505,12 +700,11 @@ Verified directly from `src/app/(staff)/pos/actions.ts` (`payOrder`) and
   does not touch `TableSession` at all — `Order.tableSessionId` is set once
   at creation and untouched by `payOrder`.
 
-No payment logic was changed while producing this document.
+No payment logic has been changed by any commit through `4981ba5`.
 
 ## 11. Testing and verification history
 
-**Re-run for this document, at the current working tree** (HEAD `26c35e7`
-plus the uncommitted P1-2 changes described in §5/§12):
+**Current state, re-verified for this reconciliation** at HEAD `4981ba5`:
 
 | Check | Result |
 |---|---|
@@ -519,45 +713,52 @@ plus the uncommitted P1-2 changes described in §5/§12):
 | `npm run lint` | Clean (exit 0) |
 | `npm run build` | Successful production build, all 13 routes compiled |
 | `git diff --check` | Clean (no whitespace/conflict markers) |
+| `git status -sb` | Local `HEAD` matches `origin/claude/pos-webapp-free-ncrttp` exactly |
 
-**At pushed HEAD alone** (`26c35e7`, verified by temporarily stashing the
-uncommitted P1-2 changes, re-running, then restoring them): **173/173
-tests passing, 16/16 files**. This matches the count reported in this
-session's own record at the time `26c35e7` was committed.
+The test count grew from 170 (`7b4f9a1`) → 173 (`26c35e7`, +3 for
+`advanceOrderItemStatus.test.ts`) → 177 (`3d4b366`, +4 for
+`addItemToOrder.test.ts`) → 177 (`8528a44`, unchanged — no test
+infrastructure exists for the client component it touched) → 177
+(`4981ba5`, unchanged — same reason). This progression is directly
+verifiable from each commit's own file list in §3 and matches the count
+reported at each commit time.
 
-**Test files present** (17 at the time of writing; 16 committed at
-`26c35e7`, `tests/addItemToOrder.test.ts` uncommitted):
-`addItemToOrder.test.ts`\*, `advanceOrderItemStatus.test.ts`,
-`cancelOrder.test.ts`, `cancelOrderVsAddItem.test.ts`, `checkoutLogic.test.ts`,
+**Test files present** (17): `addItemToOrder.test.ts`,
+`advanceOrderItemStatus.test.ts`, `cancelOrder.test.ts`,
+`cancelOrderVsAddItem.test.ts`, `checkoutLogic.test.ts`,
 `orderTotals.test.ts`, `payOrder.test.ts`, `placeOrder.test.ts`,
 `pricing.test.ts`, `printQrTokenWiring.test.ts`, `receiptItemSnapshot.test.ts`,
 `reportsRevenue.test.ts`, `tableSession.test.ts`, `tableSessionActions.test.ts`,
 `tableSessionLifecycleEndToEnd.test.ts`, `tableSessionOrderFlow.test.ts`,
-`tableSessionPanelLogic.test.ts` (\* not yet committed).
+`tableSessionPanelLogic.test.ts` — all committed as of `3d4b366` or earlier;
+no test file has changed since.
 
 **Test infrastructure note**: this suite runs entirely in Vitest's `node`
 environment (see `vitest.config.ts` — no `jsdom`/`happy-dom`, no
 `@testing-library/react`). Every test is a direct Prisma/DB integration
 test exercising server actions against a real PostgreSQL instance; there is
 no infrastructure to render or drive React client components
-(`PosBoard.tsx`, `OrderClient.tsx`) in a test. This is why the `7b4f9a1`
-client-side hardening has no dedicated automated test.
+(`PosBoard.tsx`, `OrderClient.tsx`) in a test. This is why `7b4f9a1`'s,
+`8528a44`'s, and `4981ba5`'s client-side changes each shipped without a
+dedicated automated test.
 
-No test file was modified while producing this document beyond what was
-already true of the working tree before this documentation task began
-(`tests/payOrder.test.ts` and `tests/addItemToOrder.test.ts` were already
-part of the uncommitted P1-2 work, not touched by this task).
+No test file was modified while producing this reconciliation — only
+`docs/POS_ENGINEERING_HISTORY.md` was touched.
 
 ## 12. Current known issues
 
 | Priority | Issue | Location | Status | Recommended next step |
 |---|---|---|---|---|
-| P1-2 | `addItemToOrder` silent no-op gave the caller no way to distinguish "added" from "rejected, order no longer OPEN" | `src/app/(staff)/pos/actions.ts`, `src/app/(staff)/pos/PosBoard.tsx` | **Implemented and verified locally (177/177 tests, tsc/lint/build clean) — uncommitted, not pushed** | Review the uncommitted diff; commit and push if approved |
-| P2-1 | Customer-facing `OrderClient.tsx` polling has no sequence guard against out-of-order responses (display-only staleness) | `src/app/order/[token]/OrderClient.tsx` | **Pending — not implemented** | Port the same `pollSeqRef` pattern already proven in `PosBoard.tsx` (`7b4f9a1`) |
-| P3-1 | Session-token resolution logic exists in two places (`placeOrder`'s inline pre-lock read vs. `resolveActiveSessionByToken`) that must be kept in sync by convention | `src/app/order/[token]/actions.ts`, `src/lib/tableSessionAccess.ts` | **Pending — optional, maintainability only, not a defect today** | Have `placeOrder`'s pre-lock read call the shared helper; no urgency |
+| P1-2 | `addItemToOrder` silent no-op | `src/app/(staff)/pos/actions.ts`, `src/app/(staff)/pos/PosBoard.tsx` | **Fixed and pushed — `3d4b366`** | None — closed |
+| P2-1 | Customer polling out-of-order response race | `src/app/order/[token]/OrderClient.tsx` | **Fixed and pushed — `8528a44`** | None — closed |
+| P3-1 | Session-token resolution logic exists in two places | `src/app/order/[token]/actions.ts`, `src/lib/tableSessionAccess.ts` | **Pending — optional, maintainability only, not a defect today** | Have `placeOrder`'s pre-lock read call the shared helper; no urgency |
+| Bottom nav (new) | Bottom navigation intermittently disappears on iPhone Safari — root cause diagnosed (§5) as the `100vh`/`height:100%` + `position:fixed` + native-scroll pattern, not empirically confirmed | `src/app/layout.tsx`, `src/app/(staff)/layout.tsx`, `src/components/BottomNavigation.tsx` | **Audited, not implemented** — awaiting approval and, ideally, real-device confirmation before any change | Swap the static viewport units for `dvh`/equivalent, then verify on an actual iOS Safari device before considering it closed |
+| F2 (new) | Destructive cancel button adjacent to the primary payment CTA on `/pos` order cards | `src/app/(staff)/pos/PosBoard.tsx` | **Audited, not implemented** — mitigated today by the existing confirm-dialog requirement | Low urgency; revisit only if the confirm-dialog mitigation proves insufficient |
+| F3 (new) | `MenuItemCard`'s 3-action row cramped at 2-column mobile grid width | `src/app/(staff)/admin/menu/MenuAdminClient.tsx` | **Audited, not implemented** | Requires a layout decision (single-column mobile grid, or an overflow menu), not a one-line fix |
 
-This task did not implement any of the above — it only documents their
-current, verified status.
+Audit Round 1's findings 1 (`createWalkInOrder` idempotency) and 3
+(polling `redirect: "follow"` swallowing session expiry) remain open and
+unscoped — see §5.
 
 ## 13. Protected architecture / do-not-change list
 
@@ -569,7 +770,8 @@ that require explicit approval to cross:
 - The `Order`/`OrderItem` status state machines (`OPEN/PAID/CANCELLED`,
   `PENDING/PREPARING/SERVED/CANCELLED`) — their *transitions* have never
   been changed; only the concurrency-safety of applying them has
-  (`26c35e7`)
+  (`26c35e7`), and the caller-visible reporting of a rejected transition
+  (`3d4b366`)
 - `TableSession` lifecycle rules (`openTableSession`/`closeTableSession`'s
   exact preconditions and idempotency contract)
 - Payment business logic (`payOrder`'s pricing/validation formula,
@@ -578,9 +780,10 @@ that require explicit approval to cross:
   `TableSession.idempotencyKey`)
 - The row-lock-based concurrency architecture described in §6
 - Stock logic (`src/lib/stock.ts`'s `consumeStock`/`restoreStock`)
-- API contracts not directly targeted by an approved fix (e.g. `payOrder`'s
+- API contracts not directly targeted by an approved fix (`payOrder`'s
   signature was never touched; `addItemToOrder`'s was touched only under
-  P1-2, with explicit approval, and only its return type)
+  P1-2, with explicit approval, and only its return type; `ConfirmButton`'s
+  was touched only under F4, adding one optional prop with a safe default)
 
 Future fixes should prefer the smallest change that stays within these
 boundaries. Any change that appears to require crossing one of them should
@@ -591,21 +794,20 @@ this is the pattern every fix in §4 already followed.
 
 Strictly evidence-based, in priority order:
 
-1. **P1-2** — already implemented and verified locally; the only remaining
-   step is review and, if approved, commit + push. This is listed first
-   because it is closest to done, not because it is more severe than
-   already-fixed P1-1.
-2. **P2-1** — a mechanical port of an already-proven pattern
-   (`pollSeqRef`) from `PosBoard.tsx` into `OrderClient.tsx`; low risk,
-   display-only impact.
-3. **P3-1** — optional; no defect exists today, purely a future
+1. **Bottom navigation root cause** — the most recently reported issue with
+   real (if unconfirmed-in-sandbox) user impact; needs either a real iOS
+   Safari device test to confirm the diagnosis before implementing, or an
+   accepted-risk implementation followed by device verification.
+2. **P3-1** — optional; no defect exists today, purely a future
    maintainability improvement.
+3. **F2 / F3** — real but lower-urgency UX findings from the follow-up
+   audit; F2 is mitigated by the existing confirm dialog, F3 needs a small
+   layout decision rather than a one-line fix.
+4. Audit Round 1's findings 1 and 3 — still open and unscoped; a future
+   session should treat them as open questions to be re-scoped, not
+   silently-abandoned work.
 
-Nothing else is currently identified as pending from the audits recorded in
-this document. Audit Round 1's findings 1 and 3 (§5) remain unaddressed and
-unscoped — they were reported but no fix was ever requested or approved for
-them in this session; a future session should treat them as open questions
-to be re-scoped, not silently-abandoned work.
+P1-1, P1-2, and P2-1 are closed (§5, §12) and require no further action.
 
 ## 15. Verification checklist for future changes
 
@@ -650,6 +852,15 @@ to be re-scoped, not silently-abandoned work.
 - [ ] Push only the approved commit — never bundle in unrelated work
 - [ ] `git status -sb` post-push confirms remote sync (no ahead/behind)
 
+### Documentation hygiene (added after the first reconciliation pass)
+- [ ] After any commit lands, check whether this document's §1 (current
+      HEAD), §3 (chronological table), §5/§12 (finding status), and §16
+      (checkpoint map) still match `git log` — a documentation task that
+      only appends a new row without checking older sections for now-stale
+      claims (e.g. an outdated "current HEAD" marker, or a finding
+      described as "pending" after it was actually fixed by an
+      intervening commit) is incomplete, not merely minimal
+
 ## 16. Git checkpoint map
 
 ```
@@ -666,12 +877,31 @@ c410657  fix: polish customer order ux
    │      (per-item advance lock, poll-confirmed release, sequence guard,
    │       walk-in order error handling)
    ▼
-26c35e7  fix: harden order item status concurrency          ← current pushed HEAD
-   │      (atomic conditional update closes a proven lost-update race)
+26c35e7  fix: harden order item status concurrency
+   │      (atomic conditional update closes a proven lost-update race — P1-1)
    ▼
-(uncommitted)  P1-2 — addItemToOrder result contract
-                (implemented, 177/177 tests passing, awaiting commit/push approval)
+3d4b366  fix: report closed order when adding items
+   │      (addItemToOrder returns { added: boolean } — P1-2)
+   ▼
+e27c790  docs: add POS engineering history
+   │      (this document's first version)
+   ▼
+8528a44  fix: guard customer order polling race
+   │      (pollSeqRef ported to OrderClient.tsx — P2-1)
+   ▼
+4981ba5  fix: improve staff action touch targets and pending states  ← current pushed HEAD
+   │      (44px touch targets for POS cancel + menu category delete;
+   │       MenuItemCard edit/delete disabled while isPending;
+   │       ConfirmButton gained an optional `disabled` prop — F1, F4)
+   ▼
+(this reconciliation)  docs: update POS engineering history
+                        (full reconciliation of this document against
+                         Git/source through 4981ba5 — not yet committed)
 ```
+
+P3-1, the bottom-navigation root cause, and F2/F3 remain open with no
+commit addressing them; they are not nodes in this chain because no code
+change exists for them yet (see §12).
 
 ## 17. Evidence policy
 
@@ -681,17 +911,23 @@ c410657  fix: polish customer order ux
   document cross-checks every claim against the actual diff or current
   file content.
 - Automated tests are evidence only for the specific behavior they assert;
-  absence of a test for something (e.g. `PosBoard.tsx`'s client-side
-  hardening) does not mean it is unverified, but it does mean the
-  verification was manual/browser-based and should be re-stated as such,
-  not upgraded to "tested."
+  absence of a test for something (e.g. `PosBoard.tsx`'s or
+  `OrderClient.tsx`'s client-side hardening) does not mean it is
+  unverified, but it does mean the verification was manual/browser-based
+  and should be re-stated as such, not upgraded to "tested."
 - Audit findings must distinguish an observed, reproduced defect (e.g.
-  P1-1's empirically-confirmed lost update) from a theoretical concern —
+  P1-1's empirically-confirmed lost update) from a theoretical or
+  not-yet-reproduced concern (e.g. the bottom-navigation root cause) —
   this document labels each accordingly in §5.
 - A fix is never described as complete without both a code change and,
   where the test infrastructure supports it, a regression test that can be
   shown to fail against the pre-fix code.
-- Pending issues (P1-2 as of the pushed HEAD, P2-1, P3-1) remain explicitly
-  marked pending in every section of this document that mentions them —
-  none are described as fixed, committed, or pushed unless they actually
-  are.
+- Pending issues (P3-1, the bottom-navigation root cause, F2, F3) remain
+  explicitly marked pending in every section of this document that
+  mentions them — none are described as fixed, committed, or pushed unless
+  they actually are, and this reconciliation pass exists specifically
+  because an earlier update let stale "pending" claims survive past the
+  commits that actually resolved them (P1-2 via `3d4b366`, P2-1 via
+  `8528a44`) — a documentation update is not complete merely because it
+  adds a new entry; it must also re-check every existing claim it could
+  have made stale.
