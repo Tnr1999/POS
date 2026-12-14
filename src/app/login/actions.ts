@@ -1,31 +1,27 @@
 "use server";
 
-import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { createSessionCookieValue, SESSION_COOKIE_NAME } from "@/lib/session";
+import { roleForPassword } from "@/lib/auth";
+import { hit, resetLimit } from "@/lib/rateLimit";
+import type { ActionState } from "@/components/forms";
+import { clientIp, endSession, startSession } from "@/server/session";
 
-export async function login(formData: FormData) {
-  const password = String(formData.get("password") ?? "");
-  const from = String(formData.get("from") ?? "/pos");
+export async function loginAction(_prev: ActionState, fd: FormData): Promise<ActionState> {
+  const ip = await clientIp();
+  const key = `login:${ip}`;
+  if (!hit(key, 8, 10 * 60_000)) return { ok: false, error: "ลองผิดหลายครั้งเกินไป รอ 10 นาทีแล้วลองใหม่" };
 
-  if (!password || password !== process.env.ADMIN_PASSWORD) {
-    redirect(`/login?error=1&from=${encodeURIComponent(from)}`);
-  }
+  const role = await roleForPassword(String(fd.get("password") ?? ""));
+  if (!role) return { ok: false, error: "รหัสผ่านไม่ถูกต้อง" };
 
-  const store = await cookies();
-  store.set(SESSION_COOKIE_NAME, createSessionCookieValue(), {
-    httpOnly: true,
-    sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
-    path: "/",
-    maxAge: 60 * 60 * 24 * 30,
-  });
-
-  redirect(from.startsWith("/") ? from : "/pos");
+  resetLimit(key);
+  await startSession(role);
+  const next = String(fd.get("next") ?? "");
+  // Only ever bounce back to a path on this site.
+  redirect(next.startsWith("/") && !next.startsWith("//") ? next : "/pos");
 }
 
-export async function logout() {
-  const store = await cookies();
-  store.delete(SESSION_COOKIE_NAME);
+export async function logoutAction() {
+  await endSession();
   redirect("/login");
 }

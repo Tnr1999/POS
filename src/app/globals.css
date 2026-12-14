@@ -1,259 +1,136 @@
 @import "tailwindcss";
 
 /*
- * Design tokens — the shared source of truth for color across the app.
- * See DESIGN.md at the project root for the full system (palette
- * rationale, typography, component rules). Reference these from JSX with
- * Tailwind v4's CSS-variable shorthand, e.g. `bg-(--surface)`,
- * `text-(--text-muted)`, instead of hardcoding `bg-white`/`text-gray-500`.
- *
- * "Thai restaurant notebook" palette — warm olive + terracotta + gold on a
- * cream paper ground. No dark mode (tried previously, explicitly reverted
- * per feedback — `viewport.colorScheme = "light"` in layout.tsx).
- *
- * Two accents split the "primary action" role rather than one flat brand
- * color: `--brand` (olive) is the default primary for most staff actions
- * (บันทึก, เพิ่ม, เข้าสู่ระบบ); `--cta` (terracotta) is reserved for the one or
- * two highest-stakes actions per screen — "สั่งอาหาร" (place order) and
- * "ชำระเงิน" (take payment). Don't let `--cta` creep onto ordinary buttons or
- * it stops meaning "the important one."
- *
- * Contrast note: the brief's raw swatches for primary-olive (#879653),
- * muted-orange, and gold all fail 4.5:1 with white text on top, so they're
- * kept as `--brand-soft`/`--gold` for icons, tints, and dark-text pairings
- * only — every *-foreground pairing below was checked against both
- * --background and --surface and clears 4.5:1 (WCAG AA body text).
+ * Design language: a restaurant guest check.
+ * Warm paper, dark ink, one chili-red reserved for the money/commit actions,
+ * flat surfaces with thin rules instead of shadows, tickets with a torn edge.
  */
-:root {
-  --background: #f8f3e8; /* page background — warm cream paper */
-  --foreground: #252525; /* page text */
-  --surface: #fffdf7; /* card / header / modal background — near-white paper */
-  --surface-muted: #f1e6d2; /* soft accents: qty steppers, hover states */
-  --surface-border: #e4d8bf; /* borders on top of --surface */
-  --text-muted: #6b6255; /* secondary text — warm gray, not cool gray */
-  --text-muted-2: #756a5b; /* tertiary/placeholder text — 4.78:1 on bg, 5.2:1 on surface */
-  --text-subtle: #4a4038; /* slightly dimmed body text */
+@theme {
+  --color-paper: #f3ede1;
+  --color-paper-deep: #e9e1d1;
+  --color-slip: #fbf8f0;
+  --color-ink: #211c17;
+  --color-ink-soft: #4d443a;
+  --color-ink-faint: #6b6256;
+  --color-line: #d8cdb8;
+  --color-chili: #c4351a;
+  --color-chili-deep: #9f2a14;
+  --color-chili-wash: #f6dfd6;
+  --color-mustard: #94620a;
+  --color-mustard-wash: #f1ddae;
+  --color-herb: #36653a;
+  --color-herb-wash: #d9e5cf;
 
-  /* Primary: olive. --brand is the button-fill shade (darker, so white text
-     stays ≥4.5:1); --brand-soft is the lighter swatch from the brief, for
-     icons/decorative fills/unselected-tab backgrounds where it's never
-     paired with white text on top of it. */
-  --brand: #68773d;
-  --brand-foreground: #ffffff;
-  --brand-hover: #556132;
-  --brand-soft: #879653;
+  --font-display: "Kanit", "Sarabun", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Sarabun", ui-sans-serif, system-ui, sans-serif;
 
-  /* Secondary/ghost: warm brown — "print", "add", "save", one step down
-     from whichever accent is primary on that screen. */
-  --accent: #654a2e;
-  --accent-foreground: #ffffff;
-  --accent-hover: #523c25;
-
-  /* CTA: terracotta — reserved for the highest-stakes action per screen
-     only (see note above). */
-  --cta: #c84f12;
-  --cta-foreground: #ffffff;
-  --cta-hover: #a4400e;
-
-  /* Gold: decorative accent only (badges like "ขายดี"/"แนะนำ", small
-     highlights) — always paired with dark text, never white-on-gold. */
-  --gold: #d9a43a;
-  --gold-foreground: #252525;
-
-  /* status pill background for "new"/highlight chips (terracotta tint) */
-  --chip-bg: #f8e9e2;
-  --chip-foreground: #963b0d;
-
-  /* semantic text colors — darkened from the brief's raw swatches so plain
-     text usage (not a tinted chip background) still clears 4.5:1. */
-  --text-success: #596e37; /* from success #708A45 */
-  --text-warning: #835f20; /* from warning #D49A35 */
-  --text-danger: #b44234; /* from danger #C94A3A */
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 10px;
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-anuphan);
-  --font-mono: var(--font-geist-mono);
-  --font-display: var(--font-kanit);
+html {
+  background: var(--color-paper);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  font-size: 17px;
+  line-height: 1.55;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  /* Thai has no spaces: break at word boundaries, never mid-syllable */
+  overflow-wrap: anywhere;
+  word-break: normal;
+  line-break: strict;
 }
+body { min-height: 100dvh; overscroll-behavior-y: none; }
+button, input, select, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; touch-action: manipulation; }
+button:disabled { cursor: not-allowed; }
+h1, h2, h3 { font-family: var(--font-display); font-weight: 600; line-height: 1.2; letter-spacing: 0; }
+.num { font-variant-numeric: tabular-nums; font-feature-settings: "tnum"; }
+.display { font-family: var(--font-display); font-weight: 600; }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  /* Explicit, not just the `font-sans` utility: the previous body rule here
-     hardcoded `Arial, Helvetica, sans-serif` and was never overridden by a
-     `font-sans` class anywhere, which meant next/font's Geist Sans variable
-     was silently never applied to text at all (moot for Thai anyway — Geist
-     ships no Thai subset). Anuphan is the real body font now. */
-  font-family: var(--font-sans), sans-serif;
-}
+:focus-visible { outline: 2px solid var(--color-chili); outline-offset: 2px; border-radius: 3px; }
 
-/* Keep form fields at 16px so mobile Safari doesn't auto-zoom on focus,
-   and buttons at a comfortable touch-target height, regardless of
-   surrounding text-size utility classes. */
-input,
-select,
-textarea {
-  font-size: 16px;
-}
-
-button {
-  min-height: 2.5rem;
-  touch-action: manipulation;
-}
-
-/* Shared elevation for every card/modal/sticky-bar surface — see
-   DESIGN.md "The Flat-at-Rest Rule". Only bg/radius/shadow live here;
-   padding stays a per-instance Tailwind utility since it varies. */
-.card {
-  background: var(--surface);
-  border-radius: 20px;
-  box-shadow:
-    0 1px 2px rgb(0 0 0 / 0.05),
-    0 1px 3px rgb(0 0 0 / 0.1);
-}
-
-/* Status pill — "ใหม่", "จ่ายแล้ว" etc. The only place a tinted terracotta
-   background is allowed outside the CTA button. */
-.chip {
-  display: inline-flex;
-  align-items: center;
-  background: var(--chip-bg);
-  color: var(--chip-foreground);
-  border-radius: 999px;
-  padding: 2px 10px;
-  font-size: 0.75rem;
-  font-weight: 500;
-  white-space: nowrap;
-}
-
-.chip-success {
-  background: rgba(112, 138, 69, 0.18);
-  color: var(--text-success);
-}
-
-.chip-warning {
-  background: rgba(212, 154, 53, 0.2);
-  color: var(--text-warning);
-}
-
-.chip-danger {
-  background: rgba(201, 74, 58, 0.15);
-  color: var(--text-danger);
-}
-
-.chip-gold {
-  background: rgba(217, 164, 58, 0.22);
-  color: var(--accent);
-}
-
-.chip-neutral {
-  background: var(--surface-muted);
-  color: var(--text-subtle);
-}
-
-/* Small brand-colored accent bar in front of every page title — the one
-   piece of "this is the same app" visual glue tying every staff screen to
-   the restaurant identity, without switching type (staff screens stay in
-   Anuphan; Kanit is reserved for the customer page — see DESIGN.md "The
-   Two-Places Rule"). */
-.page-title {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font-size: clamp(1.5rem, 4vw, 2rem);
-  font-weight: 700;
-}
-.page-title::before {
-  content: "";
-  width: 4px;
-  height: 1.1em;
-  flex-shrink: 0;
-  background: var(--cta);
-  border-radius: 2px;
-}
-
-.section-title {
-  font-size: clamp(1.125rem, 2.5vw, 1.375rem);
-  font-weight: 600;
-}
-
-/* Card title — one consistent size/weight for every "name of the thing
-   this card represents" label (menu item, table, order), so a menu grid
-   and a table grid don't each invent their own heading style. */
-.card-title {
-  font-size: 0.9375rem;
-  font-weight: 600;
-}
-
-/* Customer ordering page (/order/[token]) typography — a notch larger and
-   warmer than the staff app's card-title, since food photos + names are
-   the entire visual point of this page rather than one label among many
-   dense rows. */
-.page-heading {
-  font-size: clamp(1.625rem, 5vw, 1.875rem);
-  font-weight: 700;
-  line-height: 1.25;
-}
-
-.food-name {
-  font-size: 1.125rem;
-  font-weight: 600;
-  line-height: 1.35;
-  color: var(--foreground);
-}
-
-.food-price {
-  font-size: 1.25rem;
-  font-weight: 700;
-  color: var(--cta);
-}
-
-.scrollbar-none {
-  scrollbar-width: none;
-}
-.scrollbar-none::-webkit-scrollbar {
-  display: none;
-}
-
-/* Intentionally no default rule here — `.no-print` only means something
-   inside the print media query below. A `display: block` default here
-   used to win the cascade over any other display utility (e.g. `flex`,
-   `sm:hidden`) applied to the same element, since same-specificity CSS
-   falls back to source order, not intent — it doesn't understand "unless
-   printing." That silently broke BottomNavigation's `sm:hidden`. */
-
-@media print {
-  .no-print {
-    display: none !important;
-  }
-
-  /* Printed output (receipts, QR sheets) must always come out black-on-
-     white on paper — same as the screen now, but kept explicit since a
-     future dark-mode toggle should never leak into print output. */
-  body {
-    background: #ffffff;
-    color: #000000;
-  }
-}
-
-/* PRODUCT.md promises "prefers-reduced-motion-friendly animation" for the
-   whole app; this is what actually delivers it. Every animation in this
-   codebase is plain CSS (Tailwind `transition-*`/`animate-[...]` utilities,
-   plus the customer bottom sheet's inline @keyframes) — collapsing
-   durations/iterations here covers all of it globally, without hunting
-   down and conditionally disabling each one at the component level.
-   `scroll-behavior: auto` also stops the menu page's category-tap smooth
-   scroll from motion-sicking someone who asked for less movement. */
 @media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-    scroll-behavior: auto !important;
-  }
+  *, *::before, *::after { animation-duration: 1ms !important; transition-duration: 1ms !important; }
+}
+
+/* ---------- buttons ---------- */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: .5rem;
+  min-height: 2.75rem; padding: 0 1rem; border-radius: var(--radius-md);
+  border: 1.5px solid var(--color-ink); background: transparent; color: var(--color-ink);
+  font-family: var(--font-display); font-weight: 600; font-size: .95rem; line-height: 1;
+  white-space: nowrap; user-select: none;
+  transition: background-color .12s, color .12s, transform .05s;
+}
+.btn:hover:not(:disabled) { background: var(--color-paper-deep); }
+.btn:active:not(:disabled) { transform: translateY(1px); }
+.btn:disabled { opacity: .45; }
+.btn-ink { background: var(--color-ink); color: var(--color-paper); }
+.btn-ink:hover:not(:disabled) { background: #3a332b; }
+.btn-chili { background: var(--color-chili); border-color: var(--color-chili); color: #fff; }
+.btn-chili:hover:not(:disabled) { background: var(--color-chili-deep); border-color: var(--color-chili-deep); }
+.btn-quiet { border-color: transparent; }
+.btn-lg { min-height: 3.25rem; padding: 0 1.25rem; font-size: 1.05rem; }
+.btn-sm { min-height: 2.25rem; padding: 0 .75rem; font-size: .85rem; }
+
+/* ---------- fields ---------- */
+.field {
+  width: 100%; min-height: 2.75rem; padding: .5rem .75rem;
+  background: var(--color-slip); border: 1.5px solid var(--color-line); border-radius: var(--radius-md);
+}
+.field:focus { border-color: var(--color-ink); outline: none; box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-chili) 25%, transparent); }
+.field::placeholder { color: var(--color-ink-faint); opacity: .8; }
+.label { display: block; font-size: .8rem; font-weight: 700; color: var(--color-ink-soft); margin-bottom: .25rem; }
+
+/* ---------- the guest-check ticket ---------- */
+.ticket {
+  position: relative; background: var(--color-slip);
+  border: 1px solid var(--color-line); border-top: none; border-radius: 0 0 var(--radius-md) var(--radius-md);
+}
+/* torn top edge: a repeating sawtooth outlined in the ticket's border colour */
+.ticket::before {
+  content: ""; position: absolute; left: -1px; right: -1px; top: -7px; height: 8px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M0 8 6 1l6 7Z' fill='%23fbf8f0'/%3E%3Cpath d='M0 8 6 1l6 7' fill='none' stroke='%23d8cdb8' stroke-width='1' stroke-linejoin='miter'/%3E%3C/svg%3E") repeat-x 0 0 / 12px 8px;
+}
+.ticket-urgent::before {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M0 8 6 1l6 7Z' fill='%23fbf8f0'/%3E%3Cpath d='M0 8 6 1l6 7' fill='none' stroke='%23c4351a' stroke-width='1' stroke-linejoin='miter'/%3E%3C/svg%3E");
+}
+.ticket-urgent { border-color: var(--color-chili); }
+.rule-dash { border: 0; border-top: 1.5px dashed var(--color-line); }
+
+/* ---------- printed-menu dotted leader (customer page) ---------- */
+.leader { flex: 1 1 auto; min-width: 1rem; border-bottom: 2px dotted var(--color-ink-faint); opacity: .55; transform: translateY(-.35em); }
+
+/* the table "stamp" */
+.stamp {
+  display: inline-block; padding: .15rem .7rem; border: 2px solid var(--color-chili); border-radius: var(--radius-sm);
+  color: var(--color-chili); font-family: var(--font-display); font-weight: 600; transform: rotate(-2deg);
+  letter-spacing: .02em;
+}
+
+/* ---------- dialog as bottom sheet (mobile) / modal (desktop) ---------- */
+dialog.sheet {
+  margin: auto auto 0; width: 100%; max-width: 640px; max-height: 92dvh; padding: 0;
+  background: var(--color-paper); color: var(--color-ink);
+  border: none; border-radius: 14px 14px 0 0; overflow: hidden;
+}
+dialog.sheet[open] { display: flex; flex-direction: column; animation: sheet-in .2s ease-out; }
+dialog.sheet::backdrop { background: rgb(33 28 23 / .45); }
+@media (min-width: 768px) {
+  dialog.sheet { margin: auto; border-radius: 12px; max-height: 88dvh; }
+  dialog.sheet.wide { max-width: 960px; }
+}
+@keyframes sheet-in { from { transform: translateY(24px); opacity: 0; } to { transform: none; opacity: 1; } }
+
+/* safe areas for phones with a home indicator */
+.safe-b { padding-bottom: max(env(safe-area-inset-bottom), .75rem); }
+
+/* ---------- print: receipts and QR sheets are physical objects ---------- */
+@media print {
+  html { background: #fff !important; font-size: 13px; }
+  .no-print { display: none !important; }
+  body { background: #fff !important; }
 }

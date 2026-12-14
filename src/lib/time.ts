@@ -1,0 +1,22 @@
+/** "ผ่านไป" text for an order's age. */
+export function ageMinutes(iso: string, now = Date.now()): number {
+  return Math.max(0, Math.floor((now - new Date(iso).getTime()) / 60000));
+}
+
+export function ageText(min: number): string {
+  if (min < 1) return "ไม่ถึงนาที";
+  if (min < 60) return `${min} นาที`;
+  const h = Math.floor(min / 60);
+  const m = min % 60;
+  return m ? `${h} ชม. ${m} น.` : `${h} ชม.`;
+}
+
+export function clock(iso: string | Date): string {
+  return new Date(iso).toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Bangkok" });
+}
+
+export function dateTime(iso: string | Date): string {
+  return new Date(iso).toLocaleString("th-TH", {
+    day: "numeric", month: "short", year: "2-digit", hour: "2-digit", minute: "2-digit", timeZone: "Asia/Bangkok",
+  });
+}

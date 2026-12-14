@@ -4,40 +4,34 @@
 
 product
 
-## Users
+## ผู้ใช้
 
-Two audiences on the same system:
-- **Restaurant staff** (servers, cashiers, kitchen) using `/pos`, `/admin/*`, `/reports` on a shared tablet or phone behind the counter, often mid-shift with wet/greasy hands, needing to glance and tap fast between taking orders and running the register.
-- **Diners** at a table using `/order/[token]` on their own phone after scanning a QR code — casual, one-handed, browsing a menu and building a cart before eating.
+สองกลุ่มบนระบบเดียวกัน:
 
-## Product Purpose
+- **พนักงานร้าน** (เสิร์ฟ แคชเชียร์ ครัว) ใช้ `/pos` `/kitchen` บนแท็บเล็ตหรือมือถือกลางร้าน มือเปียก มือมัน ต้องกวาดตาแล้วแตะให้เร็วระหว่างรับออเดอร์กับเก็บเงิน
+- **ลูกค้า** ใช้ `/t/[token]` บนมือถือตัวเองหลังสแกน QR ที่โต๊ะ ใช้มือเดียว เน็ตอาจช้า ไม่เคยเห็นระบบนี้มาก่อน
 
-A free, self-hosted POS + QR ordering system for small restaurants: diners order from their phone, orders land on the staff screen in real time, staff track prep status and close out the bill with a printed receipt. Success = fewer order mistakes, faster table turnover, and a shop owner who can run this without a POS vendor contract.
+เจ้าของร้าน (`OWNER`) เห็นทุกอย่าง พนักงาน (`STAFF`) เห็นเฉพาะหน้างานหน้าร้าน
 
-## Brand Identity
+## จุดประสงค์
 
-**บ้านอร่อย** ("Baan Aroi" — "the tasty house"), tagline "ระบบจัดการร้าน" ("shop management system"). A small original hand-drawn dish-mark SVG (`DishMarkIcon`) stands in for a logo next to the name on the login page and every staff screen's header — no external logo, photo, or branding was used or copied from any reference; every mark in this app is original inline SVG.
+POS + สั่งอาหารผ่าน QR ที่ร้านเล็กใช้ได้เองโดยไม่ต้องมีสัญญากับผู้ให้บริการ ความสำเร็จคือ ออเดอร์ผิดน้อยลง โต๊ะหมุนเร็วขึ้น เจ้าของปิดยอดได้โดยไม่ต้องนั่งนับกระดาษ
 
-## Brand Personality
+## หลักการ
 
-Warm, restaurant-native, unmistakably food — not a generic SaaS admin panel. A warm olive + terracotta + gold palette on cream paper (never cold gray, never pure white) used deliberately for primary actions and brand moments, not washed into every surface. See DESIGN.md for the full palette and the two-accent split (olive for ordinary actions, terracotta reserved for the highest-stakes ones).
+1. **ความถูกต้องของเงินสำคัญกว่าความรู้สึกเร็ว** ไม่ทำ optimistic UI กับเงินและสถานะบิล หน้าจอบอกตรงกับฐานข้อมูลเสมอ ถ้ามีอะไรเปลี่ยนใต้มือ (บิลถูกเพิ่ม/ปิดจากเครื่องอื่น) ต้องบอกและหยุด ไม่ใช่คิดเงินผิดยอดเงียบ ๆ
+2. **ทำงานได้ทุกที่** เปิดเร็วบนเน็ตช้า ใช้ได้ทุกขนาดจอ ติดตั้งเป็นแอปได้ เน็ตหลุดต้องบอกชัดว่าหลุดและส่งซ้ำได้ ห้ามเงียบแล้วออเดอร์หาย
+3. **ไม่มีทางตัน** ทุกการกระทำที่ย้อนไม่ได้ต้องถามก่อนโดยบอกว่าจะเกิดอะไร ทุกการกระทำมีผลตอบกลับ (ข้อความ สถานะกำลังทำ) พนักงานไม่ต้องสงสัยว่าแตะแล้วติดไหม แตะผิดสถานะย้อนได้
+4. **หน้าลูกค้าต้องน่าสั่ง หน้าพนักงานต้องเร็ว** หน้าเมนูของลูกค้าเป็นหน้าเดียวที่ได้ฟุ้งฝันเรื่องหน้าตา หน้าพนักงานเน้นอ่านไว ปุ่มใหญ่ ข้อมูลหนาแน่นพอดี
+5. **ของจริง ไม่ใช่เทมเพลต** ภาษาที่ใช้คือภาษาที่ร้านพูดจริง (คิดเงิน เช็กบิล โต๊ะว่าง) ไม่ใช้ข้อความสำเร็จรูปแบบแดชบอร์ด
 
-## Anti-references
+## สิ่งที่ไม่ต้องการ
 
-- Generic flat gray SaaS dashboard (the app's original unstyled state) — cards-everywhere, no personality, could be any B2B tool.
-- Cold blue/navy fintech look, and strong blue/purple accents generally — wrong emotional register for a restaurant.
-- Overly cutesy/toylike food-app cliché (bouncy emoji, rounded blob illustrations) — this still has to look competent enough for a paying diner's phone and a real commercial POS a shop owner would show a customer.
-- Bootstrap-default admin-template look, or anything that reads as a school project / basic CRUD scaffold.
+- หน้าตาแอดมินสีเทาเรียบ ๆ แบบ SaaS ที่เหมือนกันหมดทุกเจ้า
+- โทนน้ำเงิน/ม่วง/ไล่สี หรือกระจกฝ้า ซึ่งขัดกับอารมณ์ของร้านอาหาร
+- การ์ดซ้อนการ์ด เงาฟุ้ง มุมโค้งเท่ากันทุกชิ้น ไอคอนในวงกลมเรียงกริดคู่หัวข้อทุกกล่อง
+- อีโมจิแทนไอคอน หรือภาพประกอบน่ารักเกินจริง
 
-## Design Principles
+## การเข้าถึง
 
-1. **Speed over decoration for staff surfaces** — `/pos` and `/admin/*` prioritize scan-ability and large tap targets over visual flourish; staff are working, not browsing.
-2. **Appetite on the customer surface** — `/order/[token]` is the one screen allowed to feel the most inviting and food-forward; it's the only screen a paying customer actually looks at.
-3. **Two accents, used with intent** — olive (`--brand`) marks ordinary primary actions and the brand identity; terracotta (`--cta`) is reserved for only the one or two highest-stakes actions per screen (place order, take payment). Everything else stays quiet neutrals so both accents keep their meaning.
-4. **Print stays print** — the receipt and QR sheet are physical artifacts; they render as literal black-on-white regardless of the on-screen theme.
-5. **No dead ends** — every destructive action confirms via a named `ConfirmButton` dialog, every async action gives feedback (toast/loading/highlight); staff should never wonder if a tap worked.
-6. **Preserve the logic, redesign the presentation** — every redesign pass keeps auth, menu CRUD, inventory logic, table/QR generation, order lifecycle, and report calculations byte-for-byte identical; only the surrounding UI changes.
-
-## Accessibility & Inclusion
-
-Standard WCAG AA: ≥4.5:1 body text contrast (every semantic text token in DESIGN.md is checked against both `--background` and `--surface`), ≥44px touch targets for frequently-tapped controls (quantity steppers, modal/drawer close — enforced explicitly; every other button keeps the global `button { min-height: 2.5rem }` floor), `prefers-reduced-motion`-friendly animation (short, non-essential). Status is always paired with text, never color alone (`StatusBadge`). No dark mode — tried it, dropped per feedback ("don't like the black background at all"); the app always renders light/cream regardless of the OS theme.
+ตัวอักษรอ่านง่ายและคอนทราสต์ตาม WCAG AA ปุ่มหลักและตัวควบคุมที่แตะบ่อย (ปุ่มปกติ ตัวเพิ่ม/ลดจำนวน แถวรายการ ปุ่มปิด) สูง ≥ 44 px ส่วนปุ่มรองขนาดเล็ก (ชิปกรอง ปุ่มในตาราง) สูงราว 38 px สถานะไม่พึ่งสีอย่างเดียว (มีรูปจานเติมเต็ม + ข้อความ) เคารพ `prefers-reduced-motion` ฟอร์มมี label ครบ ใช้คีย์บอร์ดได้ (กล่องโต้ตอบใช้ `<dialog>` แท้ ได้ focus trap และ Esc ปิดมาให้)

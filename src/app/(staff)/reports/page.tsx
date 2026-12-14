@@ -1,196 +1,115 @@
-import { Suspense } from "react";
-import { prisma } from "@/lib/prisma";
-import { formatBaht } from "@/lib/money";
-import { resolveOrderTotals } from "@/lib/orderTotals";
-import { EmptyState } from "@/components/EmptyState";
-import { StatCard } from "@/components/StatCard";
-import { ReportsFilterBar } from "./ReportsFilterBar";
-import { ReportsSkeleton } from "./ReportsSkeleton";
-import { DailyRevenueChart } from "./DailyRevenueChart";
+import type { Metadata } from "next";
+import Link from "next/link";
+import { baht } from "@/lib/money";
+import { addDays, salesReport, todayInShop } from "@/server/reports";
+import { requireRole } from "@/server/session";
+import { SalesChart } from "./SalesChart";
 
-const MAX_CHART_DAYS = 62;
+export const metadata: Metadata = { title: "รายงานยอดขาย" };
+export const dynamic = "force-dynamic";
 
-function startOfDay(date: Date) {
-  const d = new Date(date);
-  d.setHours(0, 0, 0, 0);
-  return d;
-}
+const ymd = /^\d{4}-\d{2}-\d{2}$/;
+const METHOD = { CASH: "เงินสด", PROMPTPAY: "พร้อมเพย์", CARD: "บัตร" } as const;
+const METHOD_FILL = { CASH: "var(--color-ink)", PROMPTPAY: "var(--color-chili)", CARD: "var(--color-mustard)" } as const;
 
-function endOfDay(date: Date) {
-  const d = new Date(date);
-  d.setHours(23, 59, 59, 999);
-  return d;
-}
-
-function toDateInputValue(date: Date) {
-  return date.toISOString().slice(0, 10);
-}
-
-export default async function ReportsPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ from?: string; to?: string }>;
-}) {
-  const { from, to } = await searchParams;
-
-  const today = new Date();
-  const fromDate = from ? startOfDay(new Date(from)) : startOfDay(today);
-  const toDate = to ? endOfDay(new Date(to)) : endOfDay(today);
-
-  return (
-    <div className="max-w-4xl mx-auto space-y-5">
-      <h1 className="page-title">รายงานยอดขาย</h1>
-
-      <ReportsFilterBar from={toDateInputValue(fromDate)} to={toDateInputValue(toDate)} />
-
-      <Suspense key={`${fromDate.getTime()}-${toDate.getTime()}`} fallback={<ReportsSkeleton />}>
-        <ReportsData fromDate={fromDate} toDate={toDate} />
-      </Suspense>
-    </div>
-  );
-}
-
-async function ReportsData({ fromDate, toDate }: { fromDate: Date; toDate: Date }) {
-  const paidOrders = await prisma.order.findMany({
-    where: {
-      status: "PAID",
-      paidAt: { gte: fromDate, lte: toDate },
-    },
-    orderBy: { paidAt: "desc" },
-    include: { table: true, items: true },
-  });
-
-  // Revenue is grandTotalAmount (what was actually charged) for orders with
-  // a payment snapshot, falling back to the item sum for orders paid before
-  // the snapshot existed — never paidAmount, which can exceed the sale for
-  // a CASH payment with change owed.
-  const orderTotals = new Map(paidOrders.map((order) => [order.id, resolveOrderTotals(order)]));
-  const totalRevenue = paidOrders.reduce((sum, order) => sum + orderTotals.get(order.id)!.grandTotalAmount, 0);
-  const avgPerBill = paidOrders.length > 0 ? Math.round(totalRevenue / paidOrders.length) : 0;
-
-  const itemTotals = new Map<string, { qty: number; revenue: number }>();
-  for (const order of paidOrders) {
-    for (const item of order.items) {
-      const existing = itemTotals.get(item.name) ?? { qty: 0, revenue: 0 };
-      existing.qty += item.qty;
-      existing.revenue += item.price * item.qty;
-      itemTotals.set(item.name, existing);
-    }
+function resolve(sp: { range?: string; from?: string; to?: string }, today: string): { from: string; to: string; key: string } {
+  if (ymd.test(sp.from ?? "") && ymd.test(sp.to ?? "")) {
+    let [from, to] = [sp.from!, sp.to!];
+    if (from > to) [from, to] = [to, from];
+    if (from < addDays(to, -365)) from = addDays(to, -365);
+    return { from, to, key: "custom" };
   }
-  const topItems = [...itemTotals.entries()]
-    .sort((a, b) => b[1].revenue - a[1].revenue)
-    .slice(0, 10);
+  switch (sp.range) {
+    case "yesterday": return { from: addDays(today, -1), to: addDays(today, -1), key: "yesterday" };
+    case "7": return { from: addDays(today, -6), to: today, key: "7" };
+    case "30": return { from: addDays(today, -29), to: today, key: "30" };
+    case "month": return { from: today.slice(0, 8) + "01", to: today, key: "month" };
+    default: return { from: today, to: today, key: "today" };
+  }
+}
 
-  const dayCount = Math.round((toDate.getTime() - fromDate.getTime()) / (24 * 60 * 60 * 1000)) + 1;
-  const chartDays =
-    dayCount <= MAX_CHART_DAYS
-      ? Array.from({ length: dayCount }, (_, i) => {
-          const dayStart = startOfDay(new Date(fromDate.getTime() + i * 24 * 60 * 60 * 1000));
-          const dayEnd = endOfDay(dayStart);
-          const revenue = paidOrders
-            .filter((o) => o.paidAt && o.paidAt >= dayStart && o.paidAt <= dayEnd)
-            .reduce((s, o) => s + orderTotals.get(o.id)!.grandTotalAmount, 0);
-          return {
-            label: dayStart.toLocaleDateString("th-TH", { day: "numeric", month: "short" }),
-            revenue,
-          };
-        })
-      : null;
+export default async function ReportsPage({ searchParams }: { searchParams: Promise<{ range?: string; from?: string; to?: string }> }) {
+  await requireRole("OWNER");
+  const today = todayInShop();
+  const { from, to, key } = resolve(await searchParams, today);
+  const r = await salesReport(from, to);
+  const methodTotal = r.byMethod.reduce((s, m) => s + m.total, 0) || 1;
+  const topMax = Math.max(1, ...r.top.map((t) => t.qty));
+
+  const chips = [["today", "วันนี้"], ["yesterday", "เมื่อวาน"], ["7", "7 วัน"], ["30", "30 วัน"], ["month", "เดือนนี้"]] as const;
 
   return (
-    <div className="space-y-5">
-      <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-        <StatCard
-          label="ยอดขายรวม"
-          tone="brand"
-          value={
-            <>
-              {formatBaht(totalRevenue)} <span className="text-sm font-normal">บาท</span>
-            </>
-          }
-        />
-        <StatCard label="จำนวนบิล" tone="brand" value={paidOrders.length} />
-        <StatCard
-          label="ยอดเฉลี่ยต่อบิล"
-          tone="brand"
-          className="col-span-2 sm:col-span-1"
-          value={
-            <>
-              {formatBaht(avgPerBill)} <span className="text-sm font-normal">บาท</span>
-            </>
-          }
-        />
+    <main className="mx-auto max-w-3xl px-4 py-6 md:px-6">
+      <div className="flex flex-wrap items-center gap-3">
+        <h1 className="mr-auto text-2xl md:text-3xl">รายงานยอดขาย</h1>
+        <a className="btn btn-sm" href={`/api/reports/csv?from=${from}&to=${to}`}>ดาวน์โหลด CSV</a>
       </div>
 
-      <section className="card p-4 space-y-3">
-        <h2 className="section-title">ยอดขายรายวัน</h2>
-        {chartDays === null ? (
-          <p className="text-sm text-(--text-muted-2)">ช่วงเวลาที่เลือกยาวเกินไปสำหรับแสดงกราฟ</p>
-        ) : paidOrders.length === 0 ? (
-          <EmptyState title="ไม่มีข้อมูลในช่วงเวลานี้" />
-        ) : (
-          <DailyRevenueChart days={chartDays} />
+      <nav className="mt-4 flex gap-1.5 overflow-x-auto pb-1" aria-label="ช่วงเวลา">
+        {chips.map(([k, label]) => (
+          <Link key={k} href={`/reports?range=${k}`} aria-current={key === k ? "page" : undefined} className={`btn btn-sm shrink-0 ${key === k ? "btn-ink" : ""}`}>{label}</Link>
+        ))}
+      </nav>
+      <form className="mt-2 flex flex-wrap items-end gap-2" action="/reports">
+        <div><label className="label" htmlFor="from">ตั้งแต่</label><input id="from" name="from" type="date" className="field !min-h-10" defaultValue={from} max={today} /></div>
+        <div><label className="label" htmlFor="to">ถึง</label><input id="to" name="to" type="date" className="field !min-h-10" defaultValue={to} max={today} /></div>
+        <button className="btn btn-sm">ดู</button>
+      </form>
+
+      <section className="mt-8" aria-label="สรุปยอดขาย">
+        <p className="text-sm font-bold text-ink-faint">ยอดขายรวม {from === to ? from : `${from} ถึง ${to}`}</p>
+        <p className="num display mt-1 text-6xl leading-none">฿{baht(r.total)}</p>
+        <p className="num mt-3 text-ink-soft">{r.bills} บิล{r.bills > 0 && <> · เฉลี่ย ฿{baht(r.average)} ต่อบิล</>}</p>
+        {(r.discount > 0 || r.service > 0 || r.vat > 0) && (
+          <dl className="num mt-4 grid max-w-xs grid-cols-[1fr_auto] gap-x-6 gap-y-0.5 border-t border-dashed border-line pt-3 text-sm text-ink-soft">
+            {r.discount > 0 && <><dt>ส่วนลดที่ให้</dt><dd className="text-right">฿{baht(r.discount)}</dd></>}
+            {r.service > 0 && <><dt>ค่าบริการ</dt><dd className="text-right">฿{baht(r.service)}</dd></>}
+            {r.vat > 0 && <><dt>VAT</dt><dd className="text-right">฿{baht(r.vat)}</dd></>}
+          </dl>
         )}
       </section>
 
-      <section className="card p-4 space-y-3">
-        <h2 className="section-title">เมนูขายดี</h2>
-        {topItems.length === 0 ? (
-          <EmptyState title="ไม่มีข้อมูลในช่วงเวลานี้" />
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="text-left text-(--text-muted)">
-                  <th className="py-1.5 font-medium">เมนู</th>
-                  <th className="py-1.5 font-medium text-right">จำนวน</th>
-                  <th className="py-1.5 font-medium text-right">ยอดขาย</th>
-                </tr>
-              </thead>
-              <tbody>
-                {topItems.map(([name, data]) => (
-                  <tr key={name} className="border-t border-(--surface-border)">
-                    <td className="py-1.5">{name}</td>
-                    <td className="py-1.5 text-right">{data.qty}</td>
-                    <td className="py-1.5 text-right">{formatBaht(data.revenue)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </section>
+      {r.bills === 0 ? (
+        <p className="mt-10 rounded-md border-[1.5px] border-dashed border-line px-4 py-10 text-center text-ink-faint">ไม่มีบิลที่ชำระในช่วงนี้</p>
+      ) : (
+        <>
+          <section className="mt-10">
+            <h2 className="text-xl">{r.singleDay ? "ยอดขายรายชั่วโมง" : "ยอดขายรายวัน"}</h2>
+            <SalesChart series={r.series} hourly={r.singleDay} from={from} to={to} />
+          </section>
 
-      <section className="card p-4 space-y-3">
-        <h2 className="section-title">รายการบิล</h2>
-        {paidOrders.length === 0 ? (
-          <EmptyState title="ยังไม่มีบิลที่ชำระในช่วงเวลานี้" />
-        ) : (
-          <ul className="divide-y divide-(--surface-border) text-sm">
-            {paidOrders.map((order) => {
-              const total = orderTotals.get(order.id)!.grandTotalAmount;
-              const shortId = order.id.slice(-6).toUpperCase();
-              return (
-                <li key={order.id} className="py-2.5 flex items-center justify-between gap-3">
-                  <div>
-                    <p className="font-medium">
-                      {order.table?.name ?? (order.type === "TAKEAWAY" ? "กลับบ้าน" : "หน้าร้าน")}
-                    </p>
-                    <p className="text-xs text-(--text-muted-2)">
-                      #ORD-{shortId} ·{" "}
-                      {order.paidAt?.toLocaleTimeString("th-TH", {
-                        hour: "2-digit",
-                        minute: "2-digit",
-                      })}
-                    </p>
-                  </div>
-                  <span className="font-semibold shrink-0">{formatBaht(total)} บาท</span>
+          <section className="mt-10">
+            <h2 className="text-xl">รับเงินทางไหน</h2>
+            <div className="mt-3 flex h-4 overflow-hidden rounded-sm border border-ink" role="img" aria-label={r.byMethod.map((m) => `${METHOD[m.method!]} ${Math.round((m.total / methodTotal) * 100)}%`).join(" ")}>
+              {r.byMethod.map((m) => <span key={m.method} style={{ width: `${(m.total / methodTotal) * 100}%`, background: METHOD_FILL[m.method!] }} />)}
+            </div>
+            <ul className="num mt-3 space-y-1">
+              {r.byMethod.map((m) => (
+                <li key={m.method} className="flex items-center gap-2">
+                  <span className="h-3 w-3 rounded-sm" style={{ background: METHOD_FILL[m.method!] }} aria-hidden="true" />
+                  <span className="flex-1">{METHOD[m.method!]} <span className="text-ink-faint">· {m.count} บิล</span></span>
+                  <span className="display">฿{baht(m.total)}</span>
                 </li>
-              );
-            })}
-          </ul>
-        )}
-      </section>
-    </div>
+              ))}
+            </ul>
+          </section>
+
+          <section className="mt-10">
+            <h2 className="text-xl">เมนูขายดี</h2>
+            <ol className="mt-3 divide-y divide-line border-y border-line">
+              {r.top.map((t, i) => (
+                <li key={t.name} className="relative flex items-center gap-3 py-2.5">
+                  <span aria-hidden="true" className="absolute inset-y-1 left-0 -z-0 rounded-sm bg-mustard-wash" style={{ width: `${(t.qty / topMax) * 100}%` }} />
+                  <span className="num display relative w-6 text-ink-faint">{i + 1}</span>
+                  <span className="relative min-w-0 flex-1">{t.name}</span>
+                  <span className="num relative text-ink-soft">{t.qty} จาน</span>
+                  <span className="num display relative w-24 text-right">฿{baht(t.revenue)}</span>
+                </li>
+              ))}
+            </ol>
+          </section>
+        </>
+      )}
+    </main>
   );
 }

@@ -1,0 +1,130 @@
+import "server-only";
+import { randomBytes } from "node:crypto";
+import { prisma } from "./db";
+import { DomainError } from "./errors";
+
+export type CategoryInput = { name: string };
+export type ItemInput = {
+  name: string;
+  description: string | null;
+  price: number;
+  imageUrl: string | null;
+  categoryId: string | null;
+  active: boolean;
+  trackStock: boolean;
+};
+
+/** Everything a menu picker needs, ordered the way it should be shown. */
+export async function listMenu(opts: { activeOnly?: boolean } = {}) {
+  const [categories, items] = await Promise.all([
+    prisma.category.findMany({ orderBy: [{ sort: "asc" }, { name: "asc" }], select: { id: true, name: true } }),
+    prisma.menuItem.findMany({
+      where: opts.activeOnly ? { active: true } : undefined,
+      orderBy: [{ sort: "asc" }, { name: "asc" }],
+      select: {
+        id: true, name: true, description: true, price: true, imageUrl: true,
+        active: true, trackStock: true, stock: true, categoryId: true,
+      },
+    }),
+  ]);
+  return { categories, items };
+}
+export type Menu = Awaited<ReturnType<typeof listMenu>>;
+
+export async function saveCategory(id: string | null, data: CategoryInput) {
+  if (id) await prisma.category.update({ where: { id }, data });
+  else {
+    const last = await prisma.category.aggregate({ _max: { sort: true } });
+    await prisma.category.create({ data: { ...data, sort: (last._max.sort ?? 0) + 1 } });
+  }
+}
+
+export async function deleteCategory(id: string) {
+  await prisma.category.delete({ where: { id } }); // its items become "uncategorised"
+}
+
+export async function saveItem(id: string | null, data: ItemInput): Promise<string> {
+  if (id) {
+    await prisma.menuItem.update({ where: { id }, data });
+    return id;
+  }
+  const last = await prisma.menuItem.aggregate({ _max: { sort: true } });
+  const created = await prisma.menuItem.create({ data: { ...data, sort: (last._max.sort ?? 0) + 1 }, select: { id: true } });
+  return created.id;
+}
+
+export async function deleteItem(id: string) {
+  // Past orders keep their own name/price snapshot, so deleting is safe.
+  await prisma.menuItem.delete({ where: { id } });
+}
+
+/** Restock (+n) or set the counted number, with a movement row for the history. */
+export async function changeStock(menuItemId: string, mode: "RESTOCK" | "ADJUST", value: number, note?: string) {
+  if (!Number.isInteger(value) || value < 0 || value > 100000) throw new DomainError("BAD_QTY", "จำนวนไม่ถูกต้อง");
+  await prisma.$transaction(async (tx) => {
+    const rows = await tx.$queryRaw<{ stock: number; trackStock: boolean }[]>`SELECT stock, "trackStock" FROM "MenuItem" WHERE id = ${menuItemId} FOR UPDATE`;
+    if (rows.length === 0) throw new DomainError("NOT_FOUND", "ไม่พบเมนู");
+    const next = mode === "RESTOCK" ? rows[0].stock + value : value;
+    const delta = next - rows[0].stock;
+    if (delta === 0) return;
+    await tx.menuItem.update({ where: { id: menuItemId }, data: { stock: next, trackStock: true } });
+    await tx.stockMovement.create({
+      data: { menuItemId, reason: mode, delta, balance: next, note: note?.trim().slice(0, 120) || null },
+    });
+  });
+}
+
+export async function stockOverview() {
+  const [items, movements] = await Promise.all([
+    prisma.menuItem.findMany({
+      where: { trackStock: true },
+      orderBy: [{ stock: "asc" }, { name: "asc" }],
+      select: { id: true, name: true, stock: true, active: true },
+    }),
+    prisma.stockMovement.findMany({
+      orderBy: { createdAt: "desc" },
+      take: 40,
+      select: { id: true, reason: true, delta: true, balance: true, note: true, createdAt: true, menuItem: { select: { name: true } } },
+    }),
+  ]);
+  return { items, movements };
+}
+
+/** Short URL-safe token for table QR codes. 12 bytes = 96 bits: not guessable. */
+export function newToken(): string {
+  return randomBytes(12).toString("base64url");
+}
+
+export async function listTables() {
+  const tables = await prisma.table.findMany({
+    orderBy: [{ sort: "asc" }, { name: "asc" }],
+    select: { id: true, name: true, token: true, orders: { where: { status: "OPEN" }, select: { id: true }, take: 1 } },
+  });
+  return tables.map((t) => ({ id: t.id, name: t.name, token: t.token, openOrderId: t.orders[0]?.id ?? null }));
+}
+
+export async function createTable(name: string) {
+  const last = await prisma.table.aggregate({ _max: { sort: true } });
+  await prisma.table.create({ data: { name, token: newToken(), sort: (last._max.sort ?? 0) + 1 } });
+}
+
+export async function renameTable(id: string, name: string) {
+  await prisma.table.update({ where: { id }, data: { name } });
+}
+
+export async function deleteTable(id: string) {
+  const open = await prisma.order.count({ where: { tableId: id, status: "OPEN" } });
+  if (open > 0) throw new DomainError("INVALID", "โต๊ะนี้ยังมีบิลค้างอยู่ คิดเงินหรือยกเลิกก่อน");
+  await prisma.table.delete({ where: { id } });
+}
+
+/** Issue a new QR link; the printed one stops working immediately. */
+export async function rotateTableToken(id: string) {
+  await prisma.table.update({ where: { id }, data: { token: newToken() } });
+}
+
+export async function updateShop(data: {
+  name: string; vatBp: number; vatIncluded: boolean; serviceBp: number; promptPayId: string | null; receiptFooter: string | null;
+}) {
+  await prisma.shop.upsert({ where: { id: 1 }, update: data, create: { id: 1, ...data } });
+}

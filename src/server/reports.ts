@@ -1,0 +1,63 @@
+import "server-only";
+import { prisma } from "./db";
+
+const TZ = "Asia/Bangkok"; // UTC+7, no daylight saving
+
+export function todayInShop(now = new Date()): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).format(now); // YYYY-MM-DD
+}
+
+/** Start of a shop-local day as an instant. */
+export function dayStart(ymd: string): Date {
+  return new Date(`${ymd}T00:00:00+07:00`);
+}
+
+export function addDays(ymd: string, n: number): string {
+  const d = dayStart(ymd);
+  d.setUTCDate(d.getUTCDate() + n);
+  return new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).format(d);
+}
+
+export type Report = Awaited<ReturnType<typeof salesReport>>;
+
+/** Paid sales from `from` to `to` inclusive (shop-local YYYY-MM-DD). */
+export async function salesReport(from: string, to: string) {
+  const gte = dayStart(from);
+  const lt = dayStart(addDays(to, 1));
+  const where = { status: "PAID" as const, paidAt: { gte, lt } };
+  const singleDay = from === to;
+
+  const [sum, byMethod, series, top] = await Promise.all([
+    prisma.order.aggregate({ where, _sum: { total: true, discount: true, vatAmount: true, serviceAmount: true }, _count: true }),
+    prisma.order.groupBy({ by: ["payMethod"], where, _sum: { total: true }, _count: true }),
+    singleDay
+      ? prisma.$queryRaw<{ label: string; count: bigint; total: bigint }[]>`
+          SELECT to_char("paidAt" AT TIME ZONE 'Asia/Bangkok', 'HH24') AS label, COUNT(*) AS count, COALESCE(SUM("total"),0) AS total
+          FROM "Order" WHERE status = 'PAID' AND "paidAt" >= ${gte} AND "paidAt" < ${lt}
+          GROUP BY 1 ORDER BY 1`
+      : prisma.$queryRaw<{ label: string; count: bigint; total: bigint }[]>`
+          SELECT to_char("paidAt" AT TIME ZONE 'Asia/Bangkok', 'YYYY-MM-DD') AS label, COUNT(*) AS count, COALESCE(SUM("total"),0) AS total
+          FROM "Order" WHERE status = 'PAID' AND "paidAt" >= ${gte} AND "paidAt" < ${lt}
+          GROUP BY 1 ORDER BY 1`,
+    prisma.$queryRaw<{ name: string; qty: bigint; revenue: bigint }[]>`
+      SELECT oi.name, SUM(oi.qty) AS qty, SUM(oi.price * oi.qty) AS revenue
+      FROM "OrderItem" oi JOIN "Order" o ON o.id = oi."orderId"
+      WHERE o.status = 'PAID' AND o."paidAt" >= ${gte} AND o."paidAt" < ${lt} AND oi.status <> 'CANCELLED'
+      GROUP BY oi.name ORDER BY qty DESC, revenue DESC LIMIT 10`,
+  ]);
+
+  const bills = sum._count;
+  const total = sum._sum.total ?? 0;
+  return {
+    from, to, singleDay,
+    bills,
+    total,
+    average: bills ? Math.round(total / bills) : 0,
+    discount: sum._sum.discount ?? 0,
+    vat: sum._sum.vatAmount ?? 0,
+    service: sum._sum.serviceAmount ?? 0,
+    byMethod: byMethod.map((m) => ({ method: m.payMethod, count: m._count, total: m._sum.total ?? 0 })),
+    series: series.map((s) => ({ label: s.label, count: Number(s.count), total: Number(s.total) })),
+    top: top.map((t) => ({ name: t.name, qty: Number(t.qty), revenue: Number(t.revenue) })),
+  };
+}
