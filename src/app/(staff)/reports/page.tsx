@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { baht } from "@/lib/money";
 import { listBooths } from "@/server/catalog";
+import { boothStyle } from "@/lib/boothColor";
 import { addDays, salesReport, todayInShop } from "@/server/reports";
 import { requireRole } from "@/server/session";
 import { Dashboard, Panel } from "@/components/Dashboard";
@@ -51,7 +52,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
   const chipCls = () => "chip shrink-0";
 
   return (
-    <main className="mx-auto max-w-5xl px-4 py-6 md:px-6">
+    <main className="mx-auto max-w-5xl px-4 py-6 md:px-6" style={boothId ? boothStyle(booths.find((b) => b.id === boothId)?.prefix) : undefined}>
       <div className="flex flex-wrap items-center gap-3">
         <div className="mr-auto">
           <h1 className="text-2xl md:text-3xl">สรุปยอดขาย</h1>

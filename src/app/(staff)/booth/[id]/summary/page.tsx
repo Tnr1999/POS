@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { BoothTint } from "@/components/BoothTint";
 import { Dashboard } from "@/components/Dashboard";
+import { boothStyle } from "@/lib/boothColor";
 import { prisma } from "@/server/db";
 import { salesReport, todayInShop } from "@/server/reports";
 
@@ -11,13 +13,15 @@ export const dynamic = "force-dynamic";
 /** Today's numbers for one booth. Open to staff: it is what a booth needs to see when closing. */
 export default async function BoothSummary({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const booth = await prisma.booth.findUnique({ where: { id }, select: { id: true, name: true, active: true } });
+  const booth = await prisma.booth.findUnique({ where: { id }, select: { id: true, name: true, prefix: true, active: true } });
   if (!booth || !booth.active) notFound();
   const today = todayInShop();
   const r = await salesReport(today, today, id);
   return (
-    <main className="mx-auto max-w-5xl px-4 py-6 md:px-6">
+    <main className="mx-auto max-w-5xl px-4 py-6 md:px-6" style={boothStyle(booth.prefix)}>
+      <BoothTint prefix={booth.prefix} />
       <header className="flex flex-wrap items-center gap-3">
+        <span className="display bg-booth grid h-12 w-12 place-items-center rounded-xl border-2 border-bd text-2xl font-bold" aria-hidden="true">{booth.prefix}</span>
         <div className="mr-auto">
           <h1 className="text-2xl md:text-3xl">{booth.name}</h1>
           <p className="text-sm text-ink-faint">สรุปยอดขายประจำวัน · {today}</p>

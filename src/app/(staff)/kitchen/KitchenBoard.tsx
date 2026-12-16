@@ -99,7 +99,7 @@ export function KitchenBoard({ initial }: { initial: Initial }) {
 
       <main className="px-4 py-6 md:px-6">
         {groups.length === 0 ? (
-          <div className="rounded-md border border-dashed border-line px-6 py-16 text-center">
+          <div className="rounded-2xl border-2 border-dashed border-bd px-6 py-16 text-center">
             <p className="display text-xl">ไม่มีออเดอร์ค้างในครัว</p>
             <p className="mt-1 text-ink-faint">ออเดอร์ใหม่จะขึ้นที่นี่เอง ไม่ต้องรีเฟรช</p>
           </div>
@@ -109,25 +109,24 @@ export function KitchenBoard({ initial }: { initial: Initial }) {
               const oldest = Math.max(...g.items.map((i) => ageMinutes(i.createdAt, now)));
               const late = oldest >= LATE_AFTER_MIN;
               return (
-                <article key={g.orderId} className={`ticket ${late ? "ticket-urgent" : ""}`} aria-label={`ออเดอร์ ${g.title}`}>
-                  <header className="flex items-baseline justify-between gap-2 px-4 pt-4">
-                    <h2 className="display truncate text-[1.7rem] leading-none">{g.title}</h2>
-                    <p className={`num display ${late ? "text-chili" : "text-ink-soft"}`}>{oldest < 1 ? "เพิ่งสั่ง" : ageText(oldest)}</p>
+                <article key={g.orderId} className={`ticket overflow-hidden ${late ? "ticket-urgent" : ""}`} aria-label={`ออเดอร์ ${g.title}`}>
+                  <header className={`flex items-baseline justify-between gap-2 border-b-2 px-4 py-3 text-white ${late ? "border-chili bg-chili" : "border-bd bg-[#10151b]"}`}>
+                    <h2 className="display truncate text-[1.7rem] font-bold leading-none">{g.title}</h2>
+                    <p className="num display font-semibold">{oldest < 1 ? "เพิ่งสั่ง" : ageText(oldest)}{late ? " · ช้าแล้ว" : ""}</p>
                   </header>
-                  <hr className="rule-dash mx-4 mt-3" />
-                  <ul className="px-2 py-1">
+                  <ul className="divide-y-2 divide-dashed divide-line px-2 py-1">
                     {g.items.map((it) => (
                       <li key={it.id}>
                         <button
                           type="button"
                           onClick={() => advance(it)}
                           disabled={busy.has(it.id)}
-                          className="flex min-h-16 w-full items-center gap-3 rounded-md px-2 py-2 text-left hover:bg-paper-deep disabled:opacity-60"
+                          className="flex min-h-[4.5rem] w-full items-center gap-3 rounded-lg px-2 py-2 text-left hover:bg-paper-deep disabled:opacity-60"
                           aria-label={`${it.qty} ${it.name} ${it.status === "PENDING" ? "รอทำ แตะเพื่อเริ่มทำ" : "กำลังทำ แตะเมื่อเสร็จ"}`}
                         >
                           <StatusMark status={it.status} size={28} />
                           <span className="min-w-0 flex-1">
-                            <span className="block text-lg leading-snug"><span className="num display">{it.qty}×</span> {it.name}</span>
+                            <span className="block text-xl font-semibold leading-snug"><span className="num display">{it.qty}×</span> {it.name}</span>
                             {it.note && <span className="block font-bold text-chili-deep">{it.note}</span>}
                           </span>
                           <span className={`btn btn-sm pointer-events-none shrink-0 ${it.status === "PENDING" ? "" : "btn-ink"}`}>
