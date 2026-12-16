@@ -6,20 +6,21 @@ import { useNow } from "@/lib/useNow";
 import { QrSvg } from "@/components/QrSvg";
 import { Sheet } from "@/components/Sheet";
 import { Stepper } from "@/components/Stepper";
-import { ConfirmButton } from "@/components/forms";
 import { OnlineBanner } from "@/components/OnlineBanner";
 import { BoothTint } from "@/components/BoothTint";
 import { IconCheck, IconPlus, IconPrint, IconSearch } from "@/components/icons";
 import { baht, parseBaht } from "@/lib/money";
 import { resolvePicks, type OptionGroup, type Pick } from "@/lib/options";
 import { promptPayPayload } from "@/lib/promptpay";
+import { isLow } from "@/lib/stock";
 import { clock } from "@/lib/time";
 import { calcTotals } from "@/lib/totals";
 import { useLive } from "@/lib/useLive";
 import { boothStyle } from "@/lib/boothColor";
 import type { BoothData } from "@/server/booth";
 import { cashShortcuts, type ShopPay } from "../../shop/CheckoutSheet";
-import { boothSaleAction, voidBoothAction } from "../actions";
+import { boothSaleAction, signOutStaffAction, voidBoothAction } from "../actions";
+import { StaffGate, VoidSheet, type Person } from "./StaffGate";
 
 type Initial = BoothData & { v: string };
 type Method = "CASH" | "PROMPTPAY";
@@ -41,7 +42,9 @@ function shopClock(ms: number) {
 }
 type Done = { orderId: string; queueLabel: string; total: number; change: number };
 
-export function BoothPos({ initial, shop }: { initial: Initial; shop: ShopPay }) {
+export type Identity = { enabled: boolean; who: Person | null; people: Person[] };
+
+export function BoothPos({ initial, shop, identity }: { initial: Initial; shop: ShopPay; identity: Identity }) {
   const { data, stale, refresh } = useLive<Initial>(`/api/live/booth/${initial.booth.id}`, initial, 3000);
   const [cart, setCart] = useState<Cart>({});
   const [cat, setCat] = useState("all");
@@ -53,6 +56,8 @@ export function BoothPos({ initial, shop }: { initial: Initial; shop: ShopPay })
   const [done, setDone] = useState<Done | null>(null);
   const [cleared, setCleared] = useState<Cart | null>(null); // the cart just cleared, so one tap brings it back
   const [choosing, setChoosing] = useState<string | null>(null); // item whose options are being picked
+  const [who, setWho] = useState<Person | null>(identity.who);
+  const [voiding, setVoiding] = useState<{ id: string; label: string; total: number } | null>(null);
 
   const byId = useMemo(() => new Map(data.items.map((i) => [i.id, i])), [data.items]);
   // Quantities are clamped to what is in stock right now (shared by every line of the same item),
@@ -73,6 +78,7 @@ export function BoothPos({ initial, shop }: { initial: Initial; shop: ShopPay })
   const totals = calcTotals({ lines: lines.map((l) => ({ price: l.unit, qty: l.qty })), serviceBp: shop.serviceBp });
 
   const needle = q.trim().toLowerCase();
+  const lowItems = data.items.filter((i) => i.trackStock && isLow(i.stock)).sort((a, b) => a.stock - b.stock);
   const shown = data.items.filter((i) => (cat === "all" || i.categoryId === cat) && (!needle || i.name.toLowerCase().includes(needle)));
   const addLine = (itemId: string, picks: Pick[]) => {
     setCleared(null);
@@ -89,6 +95,7 @@ export function BoothPos({ initial, shop }: { initial: Initial; shop: ShopPay })
 
   return (
     <>
+      {identity.enabled && !who && <StaffGate people={identity.people} onSignedIn={setWho} />}
       <OnlineBanner stale={stale} />
       <BoothTint prefix={data.booth.prefix} />
       <div className="md:grid md:grid-cols-[1fr_24rem]" style={boothStyle(data.booth.prefix)}>
@@ -102,6 +109,12 @@ export function BoothPos({ initial, shop }: { initial: Initial; shop: ShopPay })
               </div>
               <Link href="/event" className="btn btn-sm">เปลี่ยนบูธ</Link>
             </div>
+            {identity.enabled && who && (
+              <p className="flex items-center gap-2 text-sm text-ink-soft">
+                ผู้ขาย: <strong className="text-ink">{who.name}</strong>
+                <button className="btn btn-sm" onClick={async () => { await signOutStaffAction(); setWho(null); setCart({}); }}>เปลี่ยน</button>
+              </p>
+            )}
             <div className="ml-auto text-right">
               <p className="text-sm text-ink-faint">ยอดขายวันนี้ · <span className="num">{data.today.bills}</span> บิล</p>
               <p className="num display text-3xl font-bold leading-tight">฿{baht(data.today.total)}</p>
@@ -112,6 +125,12 @@ export function BoothPos({ initial, shop }: { initial: Initial; shop: ShopPay })
             <span aria-pressed="true">ขาย</span>
             <Link href={`/event/${data.booth.id}/summary`}>สรุปยอดวันนี้</Link>
           </div>
+
+          {lowItems.length > 0 && (
+            <p role="status" className="mt-3 rounded-xl bg-chili-wash px-4 py-2.5 text-sm font-medium text-chili-deep">
+              ของใกล้หมด: {lowItems.map((i) => `${i.name} ${i.stock <= 0 ? "(หมดแล้ว)" : `(เหลือ ${i.stock})`}`).join(" · ")}
+            </p>
+          )}
 
           <div className="mt-3 flex items-center gap-2">
             <div className="relative min-w-0 flex-1">
@@ -158,7 +177,7 @@ export function BoothPos({ initial, shop }: { initial: Initial; shop: ShopPay })
                         )}
                         {n > 0 && <span className="num absolute right-2 top-2 grid h-9 min-w-9 place-items-center rounded-full bg-accent px-2.5 text-lg font-bold text-white" aria-hidden="true">{n}</span>}
                         {it.trackStock && (
-                          <span className={`num absolute bottom-2 left-2 rounded-full px-2.5 py-0.5 text-xs font-semibold ${out ? "bg-ink text-paper" : it.stock <= 5 ? "bg-chili-wash text-chili-deep" : "bg-slip/90 text-ink-soft"}`}>{out ? "หมดแล้ว" : `เหลือ ${it.stock}`}</span>
+                          <span className={`num absolute bottom-2 left-2 rounded-full px-2.5 py-0.5 text-xs font-semibold ${out ? "bg-ink text-paper" : isLow(it.stock) ? "bg-chili-wash text-chili-deep" : "bg-slip/90 text-ink-soft"}`}>{out ? "หมดแล้ว" : `เหลือ ${it.stock}`}</span>
                         )}
                       </span>
                       <span className="flex flex-1 flex-col gap-2 p-3">
@@ -231,24 +250,28 @@ export function BoothPos({ initial, shop }: { initial: Initial; shop: ShopPay })
                   <span className="num block text-xs text-ink-faint">{clock(b.paidAt)} · {b.method ? METHOD_LABEL[b.method] : ""}</span>
                 </span>
                 <span className="num display mr-3">฿{baht(b.total)}</span>
-                <ConfirmButton
-                  className="btn btn-danger btn-sm"
-                  label="ยกเลิก"
-                  title={`ยกเลิกบิล ${b.label}?`}
-                  message={`คืนเงิน ฿${baht(b.total)} ให้ลูกค้า บิลนี้จะไม่ถูกนับในยอดขาย และสต็อกที่ตัดไปจะกลับคืน`}
-                  confirmLabel="ยกเลิกบิล"
-                  onConfirm={async () => {
-                    const r = await voidBoothAction(b.id);
-                    if (!r.ok) return { ok: false, error: r.error };
-                    await refresh();
-                    return { ok: true, message: r.changed ? `ยกเลิกบิล ${b.label} แล้ว` : "บิลนี้ถูกจัดการไปแล้ว" };
-                  }}
-                />
+                <button className="btn btn-danger btn-sm" onClick={() => setVoiding({ id: b.id, label: b.label, total: b.total })}>ยกเลิก</button>
               </li>
             ))}
           </ul>
         )}
       </Sheet>
+
+      {voiding && (
+        <VoidSheet
+          key={voiding.id}
+          open
+          onClose={() => setVoiding(null)}
+          label={voiding.label}
+          total={baht(voiding.total)}
+          onConfirm={async (reason) => {
+            const r = await voidBoothAction(voiding.id, reason);
+            if (!r.ok) return { ok: false, error: r.error };
+            await refresh();
+            return { ok: true, message: r.changed ? `ยกเลิกบิล ${voiding.label} แล้ว` : "บิลนี้ถูกจัดการไปแล้ว" };
+          }}
+        />
+      )}
     </>
   );
 }

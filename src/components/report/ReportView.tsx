@@ -8,6 +8,7 @@ import { Dashboard, Panel } from "@/components/Dashboard";
 import { CashCount } from "./CashCount";
 import { DiffText } from "@/app/(staff)/event/[id]/summary/BoothClose";
 import { closesBetween } from "@/server/closing";
+import { auditBetween, salesByPerson } from "@/server/audit";
 import { dateTime } from "@/lib/time";
 import type { ReportArea } from "@/server/reports";
 
@@ -38,7 +39,12 @@ export async function ReportView({ area, searchParams }: { area: ReportArea; sea
   const { from, to, key } = resolve(sp, today);
   const booths = area === "event" ? await listBooths() : [];
   const boothId = booths.some((b) => b.id === sp.booth) ? sp.booth : undefined;
-  const [r, closes] = await Promise.all([salesReport(from, to, boothId, area), area === "event" ? closesBetween(from, to, boothId) : Promise.resolve([])]);
+  const [r, closes, people, audit] = await Promise.all([
+    salesReport(from, to, boothId, area),
+    area === "event" ? closesBetween(from, to, boothId) : Promise.resolve([]),
+    area === "event" ? salesByPerson(from, to, boothId) : Promise.resolve([]),
+    area === "event" ? auditBetween(from, to, boothId) : Promise.resolve([]),
+  ]);
   const boothName = new Map(booths.map((b) => [b.id as string | null, b.name]));
   const base = `/${area}/reports`;
   // Keeps the chosen period when switching booth, and the booth when switching period.
@@ -109,6 +115,39 @@ export async function ReportView({ area, searchParams }: { area: ReportArea; sea
           </Panel>
         )}
 
+        {area === "event" && people.some((p) => p.name) && (
+          <Panel title="ยอดขายตามพนักงาน">
+            <ul className="num divide-y divide-line">
+              {people.map((p) => (
+                <li key={p.name ?? "none"} className="flex items-center gap-3 py-2.5">
+                  <span className="min-w-0 flex-1">{p.name ?? <span className="text-ink-faint">ไม่ระบุ (ก่อนเปิดใช้ PIN)</span>} <span className="text-ink-faint">· {p.bills} บิล</span></span>
+                  <span className="display w-24 text-right">฿{baht(p.total)}</span>
+                </li>
+              ))}
+            </ul>
+          </Panel>
+        )}
+
+        {area === "event" && (
+          <Panel title="ประวัติยกเลิกบิล">
+            {audit.length === 0 ? (
+              <p className="text-ink-faint">ไม่มีการยกเลิกบิลในช่วงนี้</p>
+            ) : (
+              <ul className="num divide-y divide-line">
+                {audit.map((a) => (
+                  <li key={a.id} className="flex flex-wrap items-baseline gap-x-4 gap-y-0.5 py-2">
+                    <span className="min-w-0 flex-1">
+                      บิล {a.label} · ฿{baht(a.amount ?? 0)}
+                      <span className="block text-sm text-ink-faint">{a.boothId ? boothName.get(a.boothId) ?? "บูธที่ลบแล้ว" : ""} · {dateTime(a.at)}</span>
+                    </span>
+                    <span className="text-sm text-ink-soft">{a.staffName ? `โดย ${a.staffName}` : "ไม่ระบุผู้ทำ"}{a.reason ? ` · ${a.reason}` : ""}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Panel>
+        )}
+
         {area === "event" && (
           <Panel title="ประวัติปิดบูธ (นับเงินสด)">
             {closes.length === 0 ? (
@@ -117,7 +156,7 @@ export async function ReportView({ area, searchParams }: { area: ReportArea; sea
               <ul className="num divide-y divide-line">
                 {closes.map((c) => (
                   <li key={c.id} className="flex flex-wrap items-baseline gap-x-4 gap-y-0.5 py-2">
-                    <span className="min-w-0 flex-1">{boothName.get(c.boothId) ?? "บูธที่ลบแล้ว"} <span className="text-ink-faint">· {c.day} · {dateTime(c.createdAt)}</span>{c.note && <span className="block text-sm text-ink-soft">{c.note}</span>}</span>
+                    <span className="min-w-0 flex-1">{boothName.get(c.boothId) ?? "บูธที่ลบแล้ว"} <span className="text-ink-faint">· {c.day} · {dateTime(c.createdAt)}{c.staffName ? ` · ${c.staffName}` : ""}</span>{c.note && <span className="block text-sm text-ink-soft">{c.note}</span>}</span>
                     <span className="text-sm text-ink-faint">ควรมี ฿{baht(c.expected)} · นับได้ ฿{baht(c.counted)}</span>
                     <DiffText diff={c.diff} className="w-28 text-right" />
                   </li>

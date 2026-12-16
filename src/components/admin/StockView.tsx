@@ -3,6 +3,7 @@ import { StockRow } from "@/app/(staff)/_admin/stock/StockRow";
 import { PageHeader } from "@/components/PageHeader";
 import { IconBox } from "@/components/icons";
 import { dateTime } from "@/lib/time";
+import { isLow } from "@/lib/stock";
 import { stockOverview } from "@/server/catalog";
 
 const REASON = { SALE: "ขาย", RESTORE: "คืนจากการยกเลิก", RESTOCK: "เติมของ", ADJUST: "ปรับตามที่นับ" } as const;
@@ -18,6 +19,12 @@ export async function StockView({ area }: { area: "shop" | "event" }) {
         back={{ href: `/${area}/manage`, label: "จัดการ" }}
         hint={<>ตัดให้อัตโนมัติเมื่อขาย และคืนให้เมื่อยกเลิกบิล ของหมดแล้วจะขึ้นว่า “หมดแล้ว” ทันที เปิดตัดสต็อกของเมนูใหม่ได้ที่ <Link href={`/${area}/menu`} className="font-medium underline">หน้าเมนู</Link></>}
       />
+
+      {items.some((i) => i.active && isLow(i.stock)) && (
+        <p role="status" className="mb-4 rounded-xl bg-chili-wash px-4 py-2.5 text-sm font-medium text-chili-deep">
+          ใกล้หมด: {items.filter((i) => i.active && isLow(i.stock)).map((i) => `${i.name} ${i.stock <= 0 ? "(หมดแล้ว)" : `(เหลือ ${i.stock})`}`).join(" · ")}
+        </p>
+      )}
 
       {items.length === 0 ? (
         <p className="card border-dashed px-4 py-10 text-center text-ink-faint">ยังไม่มีเมนูที่ตัดสต็อก</p>

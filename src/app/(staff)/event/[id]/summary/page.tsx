@@ -38,7 +38,7 @@ export default async function BoothSummary({ params }: { params: Promise<{ id: s
         boothId={id}
         cashSales={cashSales}
         today={today}
-        closes={closes.map((c) => ({ id: c.id, day: c.day, float: c.float, cashSales: c.cashSales, expected: c.expected, counted: c.counted, diff: c.diff, note: c.note, createdAt: c.createdAt.toISOString() }))}
+        closes={closes.map((c) => ({ id: c.id, day: c.day, float: c.float, cashSales: c.cashSales, expected: c.expected, counted: c.counted, diff: c.diff, note: c.note, staffName: c.staffName, createdAt: c.createdAt.toISOString() }))}
       />
     </main>
   );

@@ -62,12 +62,12 @@ model Shop {
 // A sales point at an event (rice stall, beer stall...). Each has its own menu,
 // its own queue numbers and its own cash drawer.
 model Booth {
-  id     String     @id @default(cuid())
+  id     String       @id @default(cuid())
   name   String
   // Letter(s) in front of the queue number on the receipt, e.g. "A" -> A12.
-  prefix String     @default("")
-  sort   Int        @default(0)
-  active Boolean    @default(true)
+  prefix String       @default("")
+  sort   Int          @default(0)
+  active Boolean      @default(true)
   items  MenuItem[]
   orders Order[]
   closes BoothClose[]
@@ -86,9 +86,37 @@ model BoothClose {
   counted   Int
   diff      Int // counted - expected
   note      String?
+  staffName String? // who counted (when staff PINs are in use)
   createdAt DateTime @default(now())
 
   @@index([boothId, day])
+}
+
+// A person who signs in with a PIN so sales and cancellations show who did them.
+// No staff rows = the feature is off and everything works as before.
+model Staff {
+  id        String   @id @default(cuid())
+  name      String
+  pinHash   String // "scrypt$<salt hex>$<hash hex>"
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+}
+
+// Append-only trail of sensitive actions. Names are copied in, so it still reads right after a rename.
+model AuditLog {
+  id        String   @id @default(cuid())
+  at        DateTime @default(now())
+  action    String // "VOID" today; later "MOVE_TABLE", "REFUND"...
+  staffId   String?
+  staffName String?
+  orderId   String?
+  boothId   String?
+  label     String? // what a person recognises: queue label such as "A12"
+  amount    Int? // satang
+  reason    String?
+
+  @@index([at])
+  @@index([boothId, at])
 }
 
 model Category {
@@ -165,32 +193,36 @@ model Order {
   paidAt    DateTime?
 
   // Booth sales: the booth, and a queue number that restarts every shop-local day.
-  boothId   String?
-  booth     Booth?      @relation(fields: [boothId], references: [id], onDelete: SetNull)
-  queueNo   Int?
-  queueDay  String?     // YYYY-MM-DD, shop timezone
+  boothId  String?
+  booth    Booth?  @relation(fields: [boothId], references: [id], onDelete: SetNull)
+  queueNo  Int?
+  queueDay String? // YYYY-MM-DD, shop timezone
+
+  // Who rang it up (copied name, so it survives renames). Null when staff PINs are off.
+  soldById   String?
+  soldByName String?
 
   // Frozen at payment time so a receipt never changes when rates or prices change later.
-  payMethod       PayMethod?
-  subtotal        Int?
-  discount        Int?
-  serviceBp       Int?
-  serviceAmount   Int?
-  vatBp           Int?
-  vatIncluded     Boolean?
-  vatAmount       Int?
-  total           Int?
-  received        Int?
-  change          Int?
+  payMethod     PayMethod?
+  subtotal      Int?
+  discount      Int?
+  serviceBp     Int?
+  serviceAmount Int?
+  vatBp         Int?
+  vatIncluded   Boolean?
+  vatAmount     Int?
+  total         Int?
+  received      Int?
+  change        Int?
 
+  // NULLs are distinct in Postgres, so non-booth orders are unaffected.
+  @@unique([boothId, queueDay, queueNo])
   // Extra DB-level rule, added by hand in the migration SQL:
   //   one OPEN order per table  ->  UNIQUE ("tableId") WHERE status = 'OPEN'
   @@index([status, paidAt])
   @@index([tableId, status])
   @@index([updatedAt])
   @@index([boothId, status, paidAt])
-  // NULLs are distinct in Postgres, so non-booth orders are unaffected.
-  @@unique([boothId, queueDay, queueNo])
 }
 
 model OrderItem {

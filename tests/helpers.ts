@@ -11,7 +11,7 @@ export async function db() {
 export async function reset() {
   const prisma = await db();
   await prisma.$executeRawUnsafe(
-    `TRUNCATE "BoothClose","StockMovement","OrderItem","Order","MenuItem","Category","Booth","Table","Shop" RESTART IDENTITY CASCADE`,
+    `TRUNCATE "BoothClose", "Staff", "AuditLog","StockMovement","OrderItem","Order","MenuItem","Category","Booth","Table","Shop" RESTART IDENTITY CASCADE`,
   );
 }
 

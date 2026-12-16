@@ -5,6 +5,8 @@ import { explain, isDomainError } from "@/server/errors";
 import { saveBoothClose } from "@/server/closing";
 import { boothSale, voidBoothOrder } from "@/server/orders";
 import { requireRole } from "@/server/session";
+import { verifyStaffPin } from "@/server/staff";
+import { forgetWho, rememberWho, whoForAction } from "@/server/who";
 
 export type Result<T = object> = ({ ok: true } & T) | { ok: false; error: string };
 
@@ -26,7 +28,8 @@ export async function boothSaleAction(input: unknown): Promise<Result<{ orderId:
   const p = sale.safeParse(input);
   if (!p.success) return { ok: false, error: "ข้อมูลไม่ถูกต้อง" };
   try {
-    const r = await boothSale(p.data);
+    const who = await whoForAction();
+    const r = await boothSale({ ...p.data, soldBy: who });
     return { ok: true, orderId: r.orderId, queueLabel: r.queueLabel, total: r.total, change: r.change, duplicate: r.duplicate };
   } catch (e) {
     if (!isDomainError(e)) console.error("booth sale failed", e);
@@ -34,10 +37,13 @@ export async function boothSaleAction(input: unknown): Promise<Result<{ orderId:
   }
 }
 
-export async function voidBoothAction(orderId: string): Promise<Result<{ changed: boolean }>> {
+export async function voidBoothAction(orderId: string, reason?: string): Promise<Result<{ changed: boolean }>> {
   await requireRole("STAFF");
   try {
-    return { ok: true, changed: await voidBoothOrder(String(orderId)) };
+    const why = typeof reason === "string" ? reason.trim().slice(0, 100) : "";
+    if (!why) return { ok: false, error: "เลือกเหตุผลที่ยกเลิกบิล" };
+    const who = await whoForAction();
+    return { ok: true, changed: await voidBoothOrder({ orderId: String(orderId), reason: why, by: who }) };
   } catch (e) {
     if (!isDomainError(e)) console.error("void failed", e);
     return { ok: false, error: explain(e) };
@@ -57,10 +63,30 @@ export async function saveCloseAction(input: unknown): Promise<Result<{ diff: nu
   const p = close.safeParse(input);
   if (!p.success) return { ok: false, error: "ข้อมูลไม่ถูกต้อง" };
   try {
-    const r = await saveBoothClose(p.data);
+    const who = await whoForAction();
+    const r = await saveBoothClose({ ...p.data, staffName: who?.name });
     return { ok: true, diff: r.diff, expected: r.expected };
   } catch (e) {
     if (!isDomainError(e)) console.error("booth close failed", e);
     return { ok: false, error: explain(e) };
   }
+}
+
+/** Sign in at the till with a name and PIN. Needs the shop login first. */
+export async function signInStaffAction(staffId: string, pin: string): Promise<Result<{ name: string }>> {
+  await requireRole("STAFF");
+  try {
+    const who = await verifyStaffPin(String(staffId), String(pin).slice(0, 12));
+    await rememberWho(who);
+    return { ok: true, name: who.name };
+  } catch (e) {
+    if (!isDomainError(e)) console.error("staff sign-in failed", e);
+    return { ok: false, error: explain(e) };
+  }
+}
+
+export async function signOutStaffAction(): Promise<Result> {
+  await requireRole("STAFF");
+  await forgetWho();
+  return { ok: true };
 }

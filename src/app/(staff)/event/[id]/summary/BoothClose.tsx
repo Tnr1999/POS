@@ -7,7 +7,7 @@ import { baht, parseBaht } from "@/lib/money";
 import { dateTime } from "@/lib/time";
 import { saveCloseAction } from "../../actions";
 
-export type CloseRow = { id: string; day: string; float: number; cashSales: number; expected: number; counted: number; diff: number; note: string | null; createdAt: string };
+export type CloseRow = { id: string; day: string; float: number; cashSales: number; expected: number; counted: number; diff: number; note: string | null; staffName: string | null; createdAt: string };
 
 export function DiffText({ diff, className = "" }: { diff: number; className?: string }) {
   if (diff === 0) return <span className={`font-semibold text-ok ${className}`}>ตรงพอดี</span>;
@@ -81,7 +81,7 @@ export function BoothClosePanel({ boothId, cashSales, closes, today }: { boothId
               {closes.slice(0, 8).map((c) => (
                 <li key={c.id} className="py-2">
                   <div className="num flex items-baseline justify-between gap-2">
-                    <span>{c.day === today ? "วันนี้" : c.day} <span className="text-ink-faint">{dateTime(c.createdAt)}</span></span>
+                    <span>{c.day === today ? "วันนี้" : c.day} <span className="text-ink-faint">{dateTime(c.createdAt)}{c.staffName ? ` · ${c.staffName}` : ""}</span></span>
                     <DiffText diff={c.diff} />
                   </div>
                   <p className="num text-ink-faint">ควรมี ฿{baht(c.expected)} · นับได้ ฿{baht(c.counted)}</p>

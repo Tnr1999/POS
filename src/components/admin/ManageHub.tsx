@@ -25,7 +25,7 @@ const GROUPS = {
   },
 } as const;
 
-export function ManageHub({ area }: { area: "shop" | "event" }) {
+export function ManageHub({ area, lowStock = 0 }: { area: "shop" | "event"; lowStock?: number }) {
   const g = GROUPS[area];
   return (
     <main className="mx-auto max-w-4xl px-4 py-6 md:px-6">
@@ -37,6 +37,9 @@ export function ManageHub({ area }: { area: "shop" | "event" }) {
               <span className="grid h-12 w-12 place-items-center rounded-xl bg-brand-wash text-brand" aria-hidden="true">{l.icon}</span>
               <span className="display block text-lg font-semibold">{l.label}</span>
               <span className="block text-sm text-ink-faint">{l.hint}</span>
+              {l.href.endsWith("/stock") && lowStock > 0 && (
+                <span className="num w-fit rounded-full bg-chili-wash px-2.5 py-0.5 text-xs font-semibold text-chili-deep">ใกล้หมด/หมด {lowStock} รายการ</span>
+              )}
               <IconArrowRight className="mt-auto text-ink-faint transition-transform group-hover:translate-x-1 group-hover:text-brand" width={20} height={20} aria-hidden="true" />
             </Link>
           </li>

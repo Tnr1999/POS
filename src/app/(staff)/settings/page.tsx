@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { SettingsForm } from "@/app/(staff)/_admin/settings/SettingsForm";
 import { PageHeader } from "@/components/PageHeader";
 import { IconSliders } from "@/components/icons";
@@ -27,6 +28,13 @@ export default async function SettingsPage() {
           }}
         />
       </div>
+      <Link href="/settings/staff" className="card group mt-4 flex items-center gap-3 p-5 transition-colors duration-150 hover:border-brand">
+        <span className="min-w-0 flex-1">
+          <span className="display block text-lg font-semibold">พนักงานและ PIN</span>
+          <span className="block text-sm text-ink-faint">ให้แต่ละคนมี PIN เพื่อดูว่าใครขาย ใครยกเลิกบิล</span>
+        </span>
+        <span aria-hidden="true" className="text-ink-faint group-hover:text-brand">›</span>
+      </Link>
       <section className="mt-8 rounded-2xl bg-paper-deep p-5 text-sm text-ink-soft">
         <h2 className="text-base font-semibold text-ink">รหัสผ่านและความปลอดภัย</h2>
         <p className="mt-2">

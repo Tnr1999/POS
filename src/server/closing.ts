@@ -19,7 +19,7 @@ const okAmount = (n: unknown): n is number => typeof n === "number" && Number.is
  * Record the closing count of a booth's drawer for today. The expected amount is worked out here from
  * the database, never taken from the browser. Counting again later adds another row; the latest one counts.
  */
-export async function saveBoothClose(input: { boothId: string; float: number; counted: number; note?: string | null }) {
+export async function saveBoothClose(input: { boothId: string; float: number; counted: number; note?: string | null; staffName?: string | null }) {
   if (!okAmount(input.float) || !okAmount(input.counted)) throw new DomainError("BAD_AMOUNT", "จำนวนเงินไม่ถูกต้อง");
   const booth = await prisma.booth.findUnique({ where: { id: input.boothId }, select: { id: true } });
   if (!booth) throw new DomainError("NOT_FOUND", "ไม่พบบูธนี้");
@@ -29,7 +29,7 @@ export async function saveBoothClose(input: { boothId: string; float: number; co
   return prisma.boothClose.create({
     data: {
       boothId: booth.id, day, float: input.float, cashSales, expected, counted: input.counted,
-      diff: input.counted - expected, note: input.note?.trim().slice(0, 200) || null,
+      diff: input.counted - expected, staffName: input.staffName ?? null, note: input.note?.trim().slice(0, 200) || null,
     },
   });
 }

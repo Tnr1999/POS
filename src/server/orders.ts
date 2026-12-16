@@ -26,6 +26,8 @@ export type PlaceInput = {
   boothId?: string;
   /** Status the new lines start in. Booth items are handed over at once, so SERVED. */
   itemStatus?: ItemStatus;
+  /** Who rang it up (only when staff PINs are in use). Stored on a new order. */
+  soldBy?: { id: string; name: string } | null;
 };
 
 const MAX_LINES = 40;
@@ -94,6 +96,8 @@ export async function placeInTx(tx: Tx, input: PlaceInput, lines: Line[]): Promi
         type: input.tableId ? "DINE_IN" : (input.type ?? "TAKEAWAY"),
         tableId: input.tableId ?? null,
         note: input.note?.trim().slice(0, 200) || null,
+        soldById: input.soldBy?.id ?? null,
+        soldByName: input.soldBy?.name ?? null,
         ...(booth ?? {}),
       },
       select: { id: true },
@@ -323,6 +327,7 @@ export type BoothSaleInput = {
   received?: number;
   /** One press of "รับเงิน". A retry with the same id returns the same sale. */
   submissionId: string;
+  soldBy?: { id: string; name: string } | null;
 };
 export type BoothSaleResult = PayResult & { queueNo: number; queueLabel: string; duplicate: boolean };
 
@@ -359,7 +364,7 @@ export async function boothSale(input: BoothSaleInput): Promise<BoothSaleResult>
     const orderId = await prisma.$transaction(async (tx) => {
       const id = await placeInTx(
         tx,
-        { boothId: input.boothId, type: "TAKEAWAY", lines, source: "STAFF", submissionId: input.submissionId, itemStatus: "SERVED" },
+        { boothId: input.boothId, type: "TAKEAWAY", lines, source: "STAFF", submissionId: input.submissionId, itemStatus: "SERVED", soldBy: input.soldBy },
         lines,
       );
       await payInTx(tx, id, { method: input.method, discount: input.discount, received: input.received });
@@ -375,12 +380,16 @@ export async function boothSale(input: BoothSaleInput): Promise<BoothSaleResult>
   }
 }
 
+export type VoidInput = { orderId: string; reason?: string | null; by?: { id: string; name: string } | null };
+
 /**
  * Take back a paid booth bill (wrong item, customer changed their mind): the bill
  * is marked cancelled so it drops out of every total, and tracked stock returns.
- * The record stays; nothing is deleted.
+ * The record stays; nothing is deleted - and who did it, and why, is written to the
+ * audit log in the same transaction.
  */
-export async function voidBoothOrder(orderId: string): Promise<boolean> {
+export async function voidBoothOrder(input: VoidInput | string): Promise<boolean> {
+  const { orderId, reason, by } = typeof input === "string" ? { orderId: input, reason: null, by: null } : input;
   return prisma.$transaction(async (tx) => {
     const rows = await tx.$queryRaw<{ status: string; boothId: string | null }[]>`SELECT status::text AS status, "boothId" FROM "Order" WHERE id = ${orderId} FOR UPDATE`;
     if (rows[0]?.status !== "PAID" || !rows[0].boothId) return false;
@@ -390,7 +399,19 @@ export async function voidBoothOrder(orderId: string): Promise<boolean> {
     });
     for (const it of live) await restore(tx, it.menuItemId, it.qty, orderId);
     await tx.orderItem.updateMany({ where: { orderId, status: { not: "CANCELLED" } }, data: { status: "CANCELLED" } });
-    await tx.order.update({ where: { id: orderId }, data: { status: "CANCELLED", note: "ยกเลิกหลังรับเงิน" } });
+    const o = await tx.order.update({
+      where: { id: orderId },
+      data: { status: "CANCELLED", note: "ยกเลิกหลังรับเงิน" },
+      select: { total: true, queueNo: true, booth: { select: { prefix: true } } },
+    });
+    await tx.auditLog.create({
+      data: {
+        action: "VOID", orderId, boothId: rows[0].boothId,
+        staffId: by?.id ?? null, staffName: by?.name ?? null,
+        label: `${o.booth?.prefix ?? ""}${o.queueNo ?? ""}`, amount: o.total ?? 0,
+        reason: reason?.trim().slice(0, 100) || null,
+      },
+    });
     return true;
   });
 }
