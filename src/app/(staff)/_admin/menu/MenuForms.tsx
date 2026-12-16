@@ -2,11 +2,12 @@
 
 import { ActionForm, ConfirmButton, SubmitButton } from "@/components/forms";
 import { satangToInput } from "@/lib/money";
+import { optionsToText, readOptions } from "@/lib/options";
 import { deleteCategoryAction, deleteItemAction, saveCategoryAction, saveItemAction } from "../actions";
 
 type Cat = { id: string; name: string };
 type Booth = { id: string; name: string };
-type Item = { id: string; name: string; description: string | null; price: number; imageUrl: string | null; active: boolean; trackStock: boolean; stock: number; categoryId: string | null; boothId: string | null };
+type Item = { id: string; name: string; description: string | null; price: number; imageUrl: string | null; active: boolean; trackStock: boolean; stock: number; categoryId: string | null; boothId: string | null; options?: unknown };
 
 export function CategoryForm({ category }: { category?: Cat }) {
   return (
@@ -85,6 +86,17 @@ export function ItemForm({ area = "shop", categories, booths = [], item, default
         <label className="label" htmlFor={`i-${k}`}>ลิงก์รูป (ไม่บังคับ)</label>
         <input id={`i-${k}`} name="imageUrl" type="url" className="field" defaultValue={item?.imageUrl ?? ""} placeholder="https://…" maxLength={500} />
       </div>
+      {area === "event" && (
+        <div className="sm:col-span-2">
+          <label className="label" htmlFor={`o-${k}`}>ตัวเลือกตอนขาย (ไม่บังคับ)</label>
+          <textarea
+            id={`o-${k}`} name="options" rows={3} className="field !min-h-24 py-3 font-mono text-[.95rem]" spellCheck={false}
+            defaultValue={optionsToText(readOptions(item?.options))}
+            placeholder={"ความหวาน* : หวานปกติ | หวานน้อย | ไม่หวาน\nท็อปปิ้ง+ : ไข่มุก +10 | วิปครีม +15"}
+          />
+          <p className="mt-1 text-sm text-ink-faint">1 บรรทัด = 1 กลุ่ม แยกตัวเลือกด้วย | ใส่ + หรือ - ท้ายตัวเลือกเพื่อบวก/ลดราคา (บาท) เติม * หลังชื่อกลุ่มถ้าต้องเลือก เติม + ถ้าเลือกได้หลายอย่าง</p>
+        </div>
+      )}
       <label className="flex min-h-12 items-center gap-3">
         <input type="checkbox" name="active" defaultChecked={item?.active ?? true} className="h-6 w-6 accent-[var(--color-brand)]" /> เปิดขาย
       </label>

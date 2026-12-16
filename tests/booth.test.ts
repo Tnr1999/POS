@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { db, reset, seedBooths } from "./helpers";
+import { db, reset, seedBooths, seedMenu } from "./helpers";
 
 const svc = () => import("@/server/orders");
 beforeEach(reset);
@@ -117,6 +117,98 @@ describe("voidBoothOrder", () => {
     const prisma = await db();
     const o = await prisma.order.create({ data: { status: "PAID", total: 100, paidAt: new Date() } });
     expect(await voidBoothOrder(o.id)).toBe(false);
+  });
+});
+
+describe("menu options at a booth", () => {
+  async function teaBooth() {
+    const { parseOptionsText } = await import("@/lib/options");
+    const prisma = await db();
+    const booth = await prisma.booth.create({ data: { name: "บูธน้ำชง", prefix: "C", sort: 3 } });
+    const r = parseOptionsText("หวาน* : ปกติ | น้อย\nท็อปปิ้ง+ : ไข่มุก +10 | วิป +15");
+    if (!r.ok) throw new Error("parse");
+    const tea = await prisma.menuItem.create({ data: { name: "ชาไทย", price: 4000, boothId: booth.id, options: r.groups } });
+    return { booth, tea };
+  }
+
+  it("prices the line with the chosen options and keeps them in the note", async () => {
+    const { boothSale } = await svc();
+    const { booth, tea } = await teaBooth();
+    const r = await boothSale({
+      boothId: booth.id, method: "CASH", received: 20000, submissionId: sid(),
+      lines: [
+        { menuItemId: tea.id, qty: 2, picks: [{ group: "หวาน", choice: "น้อย" }, { group: "ท็อปปิ้ง", choice: "ไข่มุก" }] }, // 50 x 2
+        { menuItemId: tea.id, qty: 1, picks: [{ group: "หวาน", choice: "ปกติ" }] }, // 40
+      ],
+    });
+    expect(r.total).toBe(14000);
+    const prisma = await db();
+    const items = await prisma.orderItem.findMany({ where: { orderId: r.orderId }, orderBy: { price: "desc" } });
+    expect(items.map((i) => [i.price, i.qty, i.note])).toEqual([[5000, 2, "น้อย · ไข่มุก"], [4000, 1, "ปกติ"]]);
+  });
+
+  it("refuses a sale with a missing or unknown option, and leaves nothing behind", async () => {
+    const { boothSale } = await svc();
+    const { booth, tea } = await teaBooth();
+    await expect(boothSale({ boothId: booth.id, method: "CASH", submissionId: sid(), lines: [{ menuItemId: tea.id, qty: 1 }] })).rejects.toMatchObject({ code: "INVALID" });
+    await expect(boothSale({ boothId: booth.id, method: "CASH", submissionId: sid(), lines: [{ menuItemId: tea.id, qty: 1, picks: [{ group: "หวาน", choice: "หวานมาก" }] }] })).rejects.toMatchObject({ code: "INVALID" });
+    const prisma = await db();
+    expect(await prisma.order.count()).toBe(0);
+  });
+
+  it("ignores options sent for a restaurant order", async () => {
+    const { placeOrder } = await svc();
+    const { rice } = await seedMenu();
+    const { orderId } = await placeOrder({ lines: [{ menuItemId: rice.id, qty: 1, picks: [{ group: "x", choice: "y" }] }], source: "STAFF" });
+    const prisma = await db();
+    expect((await prisma.orderItem.findFirstOrThrow({ where: { orderId } })).note).toBeNull();
+  });
+});
+
+describe("booth discount", () => {
+  it("takes the discount off the bill and reports it", async () => {
+    const { boothSale } = await svc();
+    const { riceBooth, rice } = await seedBooths();
+    const { salesReport, todayInShop } = await import("@/server/reports");
+    const r = await boothSale({ boothId: riceBooth.id, method: "CASH", discount: 1000, received: 10000, submissionId: sid(), lines: [{ menuItemId: rice.id, qty: 2 }] }); // 100 - 10
+    expect([r.total, r.change]).toEqual([9000, 1000]);
+    const day = todayInShop();
+    const rep = await salesReport(day, day, riceBooth.id);
+    expect([rep.total, rep.discount]).toEqual([9000, 1000]);
+  });
+});
+
+describe("booth close", () => {
+  it("works out the expected cash itself and keeps every count", async () => {
+    const { boothSale } = await svc();
+    const { saveBoothClose, recentCloses, boothCashSales, closesBetween } = await import("@/server/closing");
+    const { todayInShop } = await import("@/server/reports");
+    const { riceBooth, beerBooth, rice } = await seedBooths();
+    await boothSale({ boothId: riceBooth.id, lines: [{ menuItemId: rice.id, qty: 2 }], method: "CASH", submissionId: sid() }); // 100 cash
+    await boothSale({ boothId: riceBooth.id, lines: [{ menuItemId: rice.id, qty: 1 }], method: "PROMPTPAY", submissionId: sid() }); // transfer, not in the drawer
+    const day = todayInShop();
+    expect(await boothCashSales(riceBooth.id, day)).toBe(10000);
+
+    const a = await saveBoothClose({ boothId: riceBooth.id, float: 50000, counted: 59000, note: " ทอนผิด " });
+    expect([a.expected, a.diff, a.note]).toEqual([60000, -1000, "ทอนผิด"]);
+    const b = await saveBoothClose({ boothId: riceBooth.id, float: 50000, counted: 60000 });
+    expect(b.diff).toBe(0);
+    expect((await recentCloses(riceBooth.id)).map((c) => c.diff)).toEqual([0, -1000]); // newest first
+    expect(await recentCloses(beerBooth.id)).toEqual([]);
+    expect((await closesBetween(day, day)).length).toBe(2);
+    expect((await closesBetween(day, day, beerBooth.id)).length).toBe(0);
+  });
+
+  it("a voided bill leaves the drawer total, and bad amounts are refused", async () => {
+    const { boothSale, voidBoothOrder } = await svc();
+    const { saveBoothClose } = await import("@/server/closing");
+    const { riceBooth, rice } = await seedBooths();
+    const s = await boothSale({ boothId: riceBooth.id, lines: [{ menuItemId: rice.id, qty: 2 }], method: "CASH", submissionId: sid() });
+    await voidBoothOrder(s.orderId);
+    expect((await saveBoothClose({ boothId: riceBooth.id, float: 0, counted: 0 })).expected).toBe(0);
+    await expect(saveBoothClose({ boothId: riceBooth.id, float: -1, counted: 0 })).rejects.toMatchObject({ code: "BAD_AMOUNT" });
+    await expect(saveBoothClose({ boothId: riceBooth.id, float: 0, counted: 1.5 })).rejects.toMatchObject({ code: "BAD_AMOUNT" });
+    await expect(saveBoothClose({ boothId: "nope", float: 0, counted: 0 })).rejects.toMatchObject({ code: "NOT_FOUND" });
   });
 });
 

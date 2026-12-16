@@ -1,4 +1,5 @@
 import "server-only";
+import { readOptions } from "@/lib/options";
 import { prisma } from "./db";
 import { dayStart, todayInShop } from "./reports";
 
@@ -27,7 +28,7 @@ export async function boothData(boothId: string) {
     prisma.menuItem.findMany({
       where: { boothId, active: true },
       orderBy: [{ sort: "asc" }, { name: "asc" }],
-      select: { id: true, name: true, price: true, imageUrl: true, trackStock: true, stock: true, category: { select: { id: true, name: true } } },
+      select: { id: true, name: true, price: true, imageUrl: true, trackStock: true, stock: true, options: true, category: { select: { id: true, name: true } } },
     }),
     prisma.order.findMany({
       where: { boothId, status: "PAID", paidAt: { gte: since } },
@@ -35,7 +36,7 @@ export async function boothData(boothId: string) {
       take: 15,
       select: {
         id: true, queueNo: true, total: true, payMethod: true, paidAt: true,
-        items: { where: { status: { not: "CANCELLED" } }, select: { name: true, qty: true } },
+        items: { where: { status: { not: "CANCELLED" } }, select: { name: true, qty: true, note: true } },
       },
     }),
     prisma.order.groupBy({ by: ["payMethod"], where: { boothId, status: "PAID", paidAt: { gte: since } }, _sum: { total: true }, _count: true }),
@@ -50,14 +51,14 @@ export async function boothData(boothId: string) {
   return {
     booth,
     categories: [...categories].map(([id, name]) => ({ id, name })),
-    items: items.map((i) => ({ id: i.id, name: i.name, price: i.price, imageUrl: i.imageUrl, trackStock: i.trackStock, stock: i.stock, categoryId: i.category?.id ?? null })),
+    items: items.map((i) => ({ id: i.id, name: i.name, price: i.price, imageUrl: i.imageUrl, trackStock: i.trackStock, stock: i.stock, options: readOptions(i.options), categoryId: i.category?.id ?? null })),
     recent: recent.map((o) => ({
       id: o.id,
       label: `${booth.prefix}${o.queueNo ?? ""}`,
       total: o.total ?? 0,
       method: o.payMethod,
       paidAt: (o.paidAt ?? new Date()).toISOString(),
-      summary: o.items.map((i) => `${i.name}${i.qty > 1 ? ` ×${i.qty}` : ""}`).join(", "),
+      summary: o.items.map((i) => `${i.name}${i.note ? ` (${i.note})` : ""}${i.qty > 1 ? ` ×${i.qty}` : ""}`).join(", "),
     })),
     nextQueue: `${booth.prefix}${(lastQueue._max.queueNo ?? 0) + 1}`,
     today: { bills, total, cash: byMethod.find((m) => m.payMethod === "CASH")?._sum.total ?? 0 },

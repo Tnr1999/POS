@@ -6,6 +6,7 @@ import { Stepper } from "@/components/Stepper";
 import { useToast } from "@/components/Toast";
 import { IconPlus } from "@/components/icons";
 import { baht } from "@/lib/money";
+import { isLow } from "@/lib/stock";
 import type { Menu } from "@/server/catalog";
 import { addItemsAction } from "./actions";
 
@@ -104,7 +105,7 @@ export function OrderEditor({ target, menu, onClose, onDone }: { target: EditorT
                   <p className={out ? "text-ink-faint line-through" : ""}>{it.name}</p>
                   <p className="num text-sm text-ink-faint">
                     ฿{baht(it.price)}
-                    {it.trackStock && <span className={it.stock <= 3 ? " font-bold text-chili-deep" : ""}> · {out ? "หมด" : `เหลือ ${it.stock}`}</span>}
+                    {it.trackStock && <span className={isLow(it.stock) ? " font-bold text-chili-deep" : ""}> · {out ? "หมด" : `เหลือ ${it.stock}`}</span>}
                   </p>
                 </div>
                 {qty > 0 ? (

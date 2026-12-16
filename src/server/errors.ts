@@ -13,6 +13,7 @@ export class DomainError extends Error {
       | "UNDERPAID"
       | "BAD_AMOUNT"
       | "NOT_FOUND"
+      | "NEED_PIN"
       | "INVALID",
     message: string,
     public detail?: Record<string, unknown>,

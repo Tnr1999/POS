@@ -4,8 +4,10 @@ import { notFound } from "next/navigation";
 import { BoothTint } from "@/components/BoothTint";
 import { Dashboard } from "@/components/Dashboard";
 import { boothStyle } from "@/lib/boothColor";
+import { boothCashSales, recentCloses } from "@/server/closing";
 import { prisma } from "@/server/db";
 import { salesReport, todayInShop } from "@/server/reports";
+import { BoothClosePanel } from "./BoothClose";
 
 export const metadata: Metadata = { title: "สรุปยอดวันนี้" };
 export const dynamic = "force-dynamic";
@@ -16,7 +18,7 @@ export default async function BoothSummary({ params }: { params: Promise<{ id: s
   const booth = await prisma.booth.findUnique({ where: { id }, select: { id: true, name: true, prefix: true, active: true } });
   if (!booth || !booth.active) notFound();
   const today = todayInShop();
-  const r = await salesReport(today, today, id);
+  const [r, cashSales, closes] = await Promise.all([salesReport(today, today, id), boothCashSales(id, today), recentCloses(id)]);
   return (
     <main className="mx-auto max-w-5xl px-4 py-6 md:px-6" style={boothStyle(booth.prefix)}>
       <BoothTint prefix={booth.prefix} />
@@ -32,6 +34,12 @@ export default async function BoothSummary({ params }: { params: Promise<{ id: s
         </div>
       </header>
       <div className="mt-5"><Dashboard r={r} period="วันนี้" /></div>
+      <BoothClosePanel
+        boothId={id}
+        cashSales={cashSales}
+        today={today}
+        closes={closes.map((c) => ({ id: c.id, day: c.day, float: c.float, cashSales: c.cashSales, expected: c.expected, counted: c.counted, diff: c.diff, note: c.note, staffName: c.staffName, createdAt: c.createdAt.toISOString() }))}
+      />
     </main>
   );
 }

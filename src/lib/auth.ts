@@ -105,3 +105,28 @@ export function canAccess(have: Role | null, need: Role): boolean {
   if (!have) return false;
   return need === "STAFF" ? true : have === "OWNER";
 }
+
+/**
+ * Generic signed value (same HMAC scheme as the session cookie) for small
+ * things like "who is at this till". `data` must be JSON-safe.
+ */
+export async function signData(data: Record<string, string>, ttlSeconds: number, secret = authSecret(), now = Date.now()): Promise<string> {
+  const payload = enc.encode(JSON.stringify({ d: data, e: Math.floor(now / 1000) + ttlSeconds }));
+  return `${b64uEncode(payload)}.${b64uEncode(await hmac(secret, payload))}`;
+}
+
+export async function verifyData(token: string | undefined, secret = authSecret(), now = Date.now()): Promise<Record<string, string> | null> {
+  if (!token) return null;
+  const [p, s] = token.split(".");
+  if (!p || !s) return null;
+  const payload = b64uDecode(p);
+  const sig = b64uDecode(s);
+  if (!payload || !sig || !bytesEqual(await hmac(secret, payload), sig)) return null;
+  try {
+    const { d, e } = JSON.parse(new TextDecoder().decode(payload)) as { d: unknown; e: unknown };
+    if (typeof e !== "number" || e * 1000 < now || typeof d !== "object" || d === null) return null;
+    return d as Record<string, string>;
+  } catch {
+    return null;
+  }
+}

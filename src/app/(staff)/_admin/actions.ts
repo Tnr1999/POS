@@ -4,8 +4,10 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import type { ActionState } from "@/components/forms";
 import { normalizePromptPayId } from "@/lib/promptpay";
+import { parseOptionsText } from "@/lib/options";
 import { parseBaht } from "@/lib/money";
 import * as catalog from "@/server/catalog";
+import * as staff from "@/server/staff";
 import { explain, isDomainError } from "@/server/errors";
 import { requireRole } from "@/server/session";
 
@@ -65,6 +67,9 @@ export async function saveItemAction(_p: ActionState, fd: FormData): Promise<Act
   const area = text(fd, "area") === "event" ? "event" : "shop";
   const boothId = area === "event" ? text(fd, "boothId") : "";
   if (area === "event" && !boothId) return fail("เลือกบูธที่จะขายเมนูนี้");
+  // Options exist for booth items only.
+  const opts = area === "event" ? parseOptionsText(text(fd, "options")) : { ok: true as const, groups: [] };
+  if (!opts.ok) return fail(opts.error);
   return run("/shop/stock", async () => {
     const savedId = await catalog.saveItem(id, {
       name: parsed.data.name,
@@ -75,6 +80,7 @@ export async function saveItemAction(_p: ActionState, fd: FormData): Promise<Act
       boothId: boothId || null,
       active: flag(fd, "active"),
       trackStock,
+      options: opts.groups,
     });
     if (trackStock && stock !== null) await catalog.changeStock(savedId, "ADJUST", stock, "ตั้งจากหน้าเมนู");
   }, "บันทึกเมนูแล้ว");
@@ -166,4 +172,34 @@ export async function saveSettingsAction(_p: ActionState, fd: FormData): Promise
     promptPayId: pp ? pp.replace(/\D/g, "") : null,
     receiptFooter: text(fd, "footer").slice(0, 120) || null,
   }), "บันทึกการตั้งค่าแล้ว");
+}
+
+/* ---------------- staff PINs ---------------- */
+
+const STAFF_PAGES = ["/settings/staff", "/event", "/shop"];
+
+async function runStaff(fn: () => Promise<void>, message: string): Promise<ActionState> {
+  try {
+    await fn();
+    for (const p of STAFF_PAGES) revalidatePath(p);
+    return ok(message);
+  } catch (e) {
+    if (!isDomainError(e)) console.error("staff action failed", e);
+    return fail(explain(e));
+  }
+}
+
+export async function createStaffAction(_p: ActionState, fd: FormData): Promise<ActionState> {
+  await requireRole("OWNER");
+  return runStaff(async () => { await staff.createStaff(text(fd, "name"), text(fd, "pin")); }, "เพิ่มพนักงานแล้ว");
+}
+
+export async function resetPinAction(_p: ActionState, fd: FormData): Promise<ActionState> {
+  await requireRole("OWNER");
+  return runStaff(() => staff.resetStaffPin(text(fd, "id"), text(fd, "pin")), "เปลี่ยน PIN แล้ว");
+}
+
+export async function setStaffActiveAction(id: string, active: boolean): Promise<ActionState> {
+  await requireRole("OWNER");
+  return runStaff(() => staff.setStaffActive(String(id), !!active), active ? "เปิดใช้งานแล้ว" : "ปิดการใช้งานแล้ว");
 }

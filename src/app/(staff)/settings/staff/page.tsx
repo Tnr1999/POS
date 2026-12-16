@@ -1,0 +1,35 @@
+import type { Metadata } from "next";
+import { AddStaffForm, StaffRow } from "@/app/(staff)/_admin/settings/StaffForms";
+import { PageHeader } from "@/components/PageHeader";
+import { IconSliders } from "@/components/icons";
+import { requireRole } from "@/server/session";
+import { listStaff } from "@/server/staff";
+
+export const metadata: Metadata = { title: "พนักงานและ PIN" };
+export const dynamic = "force-dynamic";
+
+export default async function StaffPage() {
+  await requireRole("OWNER");
+  const people = await listStaff();
+  const on = people.some((p) => p.active);
+  return (
+    <main className="mx-auto max-w-xl px-4 py-6 md:px-6">
+      <PageHeader
+        title="พนักงานและ PIN"
+        icon={<IconSliders />}
+        back={{ href: "/settings", label: "ตั้งค่า" }}
+        hint="ให้แต่ละคนมี PIN ของตัวเอง เวลาขายหรือยกเลิกบิลจะรู้ว่าใครทำ ถ้ายังไม่มีใครในรายชื่อ ระบบจะทำงานเหมือนเดิม ไม่ต้องใส่ PIN"
+      />
+      <p className={`mb-5 rounded-xl px-4 py-2.5 text-sm font-medium ${on ? "bg-herb-wash text-ok" : "bg-paper-deep text-ink-soft"}`} role="status">
+        {on ? "เปิดใช้อยู่ — หน้าบูธจะให้เลือกชื่อและใส่ PIN ก่อนขาย ปิดทุกคนเพื่อกลับไปแบบไม่ใช้ PIN" : "ยังไม่ได้เปิดใช้ — เพิ่มพนักงานคนแรกเพื่อเริ่มใช้"}
+      </p>
+      <div className="card p-5"><AddStaffForm /></div>
+      <h2 className="mb-3 mt-8 text-lg font-semibold">รายชื่อ</h2>
+      <ul className="card divide-y divide-line overflow-hidden">
+        {people.length === 0 && <li className="px-4 py-6 text-center text-ink-faint">ยังไม่มีพนักงาน</li>}
+        {people.map((p) => <StaffRow key={p.id} p={p} />)}
+      </ul>
+      <p className="mt-4 text-sm text-ink-faint">ลืม PIN: ให้เจ้าของตั้ง PIN ใหม่ให้ที่นี่ PIN เก็บแบบเข้ารหัสทางเดียว ดูย้อนหลังไม่ได้</p>
+    </main>
+  );
+}

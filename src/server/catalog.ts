@@ -1,5 +1,7 @@
 import "server-only";
 import { randomBytes } from "node:crypto";
+import type { OptionGroup } from "@/lib/options";
+import { LOW_STOCK } from "@/lib/stock";
 import { prisma } from "./db";
 import { DomainError } from "./errors";
 
@@ -13,6 +15,8 @@ export type ItemInput = {
   boothId: string | null;
   active: boolean;
   trackStock: boolean;
+  /** Booth items only; [] for everything else. */
+  options?: OptionGroup[];
 };
 
 /**
@@ -28,7 +32,7 @@ export async function listMenu(opts: { activeOnly?: boolean; boothId?: string | 
       orderBy: [{ sort: "asc" }, { name: "asc" }],
       select: {
         id: true, name: true, description: true, price: true, imageUrl: true,
-        active: true, trackStock: true, stock: true, categoryId: true, boothId: true,
+        active: true, trackStock: true, stock: true, categoryId: true, boothId: true, options: true,
       },
     }),
   ]);
@@ -99,6 +103,16 @@ export async function stockOverview(area: Area) {
     }),
   ]);
   return { items, movements };
+}
+
+/** Tracked items that are low or sold out, emptiest first. `boothId` narrows it to one booth. */
+export async function lowStockItems(area: Area, boothId?: string) {
+  const rows = await prisma.menuItem.findMany({
+    where: { trackStock: true, active: true, stock: { lte: LOW_STOCK }, ...(boothId ? { boothId } : areaBooth(area)) },
+    orderBy: [{ stock: "asc" }, { name: "asc" }],
+    select: { id: true, name: true, stock: true, booth: { select: { name: true } } },
+  });
+  return rows.map((r) => ({ id: r.id, name: r.name, stock: r.stock, where: r.booth?.name ?? null }));
 }
 
 /** Short URL-safe token for table QR codes. 12 bytes = 96 bits: not guessable. */

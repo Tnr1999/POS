@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { baht, parseBaht, satangToInput } from "@/lib/money";
 import { calcTotals } from "@/lib/totals";
 import { crc16, normalizePromptPayId, promptPayPayload } from "@/lib/promptpay";
-import { canAccess, passwordMatches, signSession, verifySession } from "@/lib/auth";
+import { canAccess, passwordMatches, signData, signSession, verifyData, verifySession } from "@/lib/auth";
 import { hit } from "@/lib/rateLimit";
 
 describe("money", () => {
@@ -109,11 +109,62 @@ describe("auth", () => {
   });
 });
 
+describe("signed till identity", () => {
+  const secret = "test-secret-0123456789";
+  it("round-trips, and rejects tampering, a wrong key and expiry", async () => {
+    const t = await signData({ i: "s1", n: "ปอ" }, 60, secret, 1_000_000);
+    expect(await verifyData(t, secret, 1_000_000)).toEqual({ i: "s1", n: "ปอ" });
+    expect(await verifyData(t, "another-secret-0123456", 1_000_000)).toBeNull();
+    expect(await verifyData(t, secret, 1_000_000 + 61_000)).toBeNull();
+    const [p, sig] = t.split(".");
+    const forged = btoa(JSON.stringify({ d: { i: "owner", n: "x" }, e: 9_999_999_999 })).replace(/=+$/, "");
+    expect(await verifyData(`${forged}.${sig}`, secret, 1_000_000)).toBeNull();
+    expect(await verifyData(p, secret)).toBeNull();
+    expect(await verifyData(undefined, secret)).toBeNull();
+  });
+  it("is not interchangeable with the role session cookie", async () => {
+    expect(await verifySession(await signData({ i: "s1" }, 60, secret), secret)).toBeNull();
+    expect(await verifyData(await signSession("OWNER", secret), secret)).toBeNull();
+  });
+});
+
 describe("rateLimit", () => {
   it("allows up to the limit then blocks, then recovers", () => {
     const k = "t-" + Math.random();
     expect([1, 2, 3].map(() => hit(k, 3, 1000, 0))).toEqual([true, true, true]);
     expect(hit(k, 3, 1000, 10)).toBe(false);
     expect(hit(k, 3, 1000, 1001)).toBe(true);
+  });
+});
+
+describe("menu options", () => {
+  it("parses the text format both ways", async () => {
+    const { parseOptionsText, optionsToText } = await import("@/lib/options");
+    const r = parseOptionsText("ความหวาน* : หวานปกติ | หวานน้อย | ไม่หวาน\nท็อปปิ้ง+ : ไข่มุก +10 | วิปครีม +15.5 | ไม่ใส่น้ำแข็ง -5");
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.groups[0]).toMatchObject({ name: "ความหวาน", required: true, multi: false });
+    expect(r.groups[1]).toMatchObject({ name: "ท็อปปิ้ง", required: false, multi: true });
+    expect(r.groups[1].choices).toEqual([{ name: "ไข่มุก", delta: 1000 }, { name: "วิปครีม", delta: 1550 }, { name: "ไม่ใส่น้ำแข็ง", delta: -500 }]);
+    expect(parseOptionsText(optionsToText(r.groups))).toEqual(r);
+  });
+
+  it("rejects broken text with a reason", async () => {
+    const { parseOptionsText } = await import("@/lib/options");
+    for (const bad of ["ไม่มีโคลอน", "หวาน : ", "หวาน : a | a", "หวาน : a\nหวาน : b", ": a"]) expect(parseOptionsText(bad).ok).toBe(false);
+    expect(parseOptionsText("").ok && true).toBe(true); // empty = no options
+  });
+
+  it("resolves picks to a price change and a label", async () => {
+    const { parseOptionsText, resolvePicks, OptionError } = await import("@/lib/options");
+    const r = parseOptionsText("หวาน* : ปกติ | น้อย\nท็อปปิ้ง+ : ไข่มุก +10 | วิป +15");
+    if (!r.ok) throw new Error("parse");
+    expect(resolvePicks(r.groups, [{ group: "หวาน", choice: "น้อย" }, { group: "ท็อปปิ้ง", choice: "วิป" }, { group: "ท็อปปิ้ง", choice: "ไข่มุก" }]))
+      .toEqual({ delta: 2500, label: "น้อย · ไข่มุก · วิป" });
+    expect(() => resolvePicks(r.groups, [])).toThrow(OptionError); // required group missing
+    expect(() => resolvePicks(r.groups, [{ group: "หวาน", choice: "ปกติ" }, { group: "หวาน", choice: "น้อย" }])).toThrow(OptionError); // two of a single group
+    expect(() => resolvePicks(r.groups, [{ group: "หวาน", choice: "x" }])).toThrow(OptionError); // unknown
+    expect(() => resolvePicks([], [{ group: "a", choice: "b" }])).toThrow(OptionError);
+    expect(resolvePicks([], [])).toEqual({ delta: 0, label: "" });
   });
 });

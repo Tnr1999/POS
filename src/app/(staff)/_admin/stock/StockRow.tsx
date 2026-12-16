@@ -1,6 +1,7 @@
 "use client";
 
 import { ActionForm } from "@/components/forms";
+import { isLow } from "@/lib/stock";
 import { useFormStatus } from "react-dom";
 import { stockAction } from "../actions";
 
@@ -10,7 +11,7 @@ function Btn({ mode, children }: { mode: "RESTOCK" | "ADJUST"; children: React.R
 }
 
 export function StockRow({ item, where }: { item: { id: string; name: string; stock: number; active: boolean }; where?: string }) {
-  const low = item.stock <= 3;
+  const low = isLow(item.stock);
   return (
     <li className="px-4 py-3">
       <div className="flex flex-wrap items-center gap-3">

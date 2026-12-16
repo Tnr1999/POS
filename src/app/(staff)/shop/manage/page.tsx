@@ -1,10 +1,14 @@
 import type { Metadata } from "next";
 import { ManageHub } from "@/components/admin/ManageHub";
+import { lowStockItems } from "@/server/catalog";
 import { requireRole } from "@/server/session";
 
 export const metadata: Metadata = { title: "จัดการ" };
 
+export const dynamic = "force-dynamic";
+
 export default async function Page() {
   await requireRole("OWNER");
-  return <ManageHub area="shop" />;
+  const low = await lowStockItems("shop");
+  return <ManageHub area="shop" lowStock={low.length} />;
 }

@@ -1,0 +1,140 @@
+import { beforeEach, describe, expect, it } from "vitest";
+import { db, reset, seedBooths } from "./helpers";
+
+beforeEach(reset);
+const staff = () => import("@/server/staff");
+const orders = () => import("@/server/orders");
+const audit = () => import("@/server/audit");
+
+let n = 0;
+const sid = () => `pin-${++n}-${Math.random().toString(36).slice(2)}`;
+
+describe("pin hashing", () => {
+  it("accepts the right PIN, rejects others, and salts every hash", async () => {
+    const { checkPin, hashPin } = await import("@/lib/pin");
+    const a = await hashPin("1234");
+    const b = await hashPin("1234");
+    expect(a).not.toBe(b);
+    expect(a).not.toContain("1234");
+    expect(await checkPin("1234", a)).toBe(true);
+    expect(await checkPin("1235", a)).toBe(false);
+    expect(await checkPin("1234", "garbage")).toBe(false);
+  });
+});
+
+describe("staff", () => {
+  it("is off until the first person is added, and off again when everyone is disabled", async () => {
+    const { pinsEnabled, createStaff, setStaffActive } = await staff();
+    expect(await pinsEnabled()).toBe(false);
+    const p = await createStaff("  น้อง  ปอ ", "1234");
+    expect(p.name).toBe("น้อง ปอ");
+    expect(await pinsEnabled()).toBe(true);
+    await setStaffActive(p.id, false);
+    expect(await pinsEnabled()).toBe(false);
+  });
+
+  it("validates names and PINs, and refuses a duplicate name", async () => {
+    const { createStaff } = await staff();
+    await expect(createStaff("", "1234")).rejects.toMatchObject({ code: "INVALID" });
+    await expect(createStaff("a".repeat(31), "1234")).rejects.toMatchObject({ code: "INVALID" });
+    await expect(createStaff("ปอ", "12")).rejects.toMatchObject({ code: "INVALID" });
+    await expect(createStaff("ปอ", "12ab")).rejects.toMatchObject({ code: "INVALID" });
+    await createStaff("Bee", "1234");
+    await expect(createStaff("bee", "5678")).rejects.toMatchObject({ code: "INVALID" });
+  });
+
+  it("checks the PIN, locks after five wrong tries, and lets a reset clear the lock", async () => {
+    const { createStaff, verifyStaffPin, resetStaffPin } = await staff();
+    const p = await createStaff("ปอ", "1234");
+    expect(await verifyStaffPin(p.id, "1234")).toEqual({ id: p.id, name: "ปอ" });
+    for (let i = 0; i < 5; i++) await expect(verifyStaffPin(p.id, "0000")).rejects.toMatchObject({ code: "INVALID" });
+    await expect(verifyStaffPin(p.id, "1234")).rejects.toThrow(/หลายครั้ง/); // locked, even with the right PIN
+    await resetStaffPin(p.id, "9999");
+    expect((await verifyStaffPin(p.id, "9999")).name).toBe("ปอ");
+    await expect(verifyStaffPin(p.id, "1234")).rejects.toMatchObject({ code: "INVALID" });
+  });
+
+  it("turns a disabled person away", async () => {
+    const { createStaff, verifyStaffPin, setStaffActive, stillActive } = await staff();
+    const p = await createStaff("ปอ", "1234");
+    await setStaffActive(p.id, false);
+    await expect(verifyStaffPin(p.id, "1234")).rejects.toMatchObject({ code: "INVALID" });
+    expect(await stillActive(p.id)).toBeNull();
+  });
+
+  it("never stores the PIN itself", async () => {
+    const { createStaff } = await staff();
+    const p = await createStaff("ปอ", "482913");
+    const row = await (await db()).staff.findUniqueOrThrow({ where: { id: p.id } });
+    expect(row.pinHash.startsWith("scrypt$")).toBe(true);
+    expect(row.pinHash).not.toContain("482913");
+  });
+});
+
+describe("who sold and who cancelled", () => {
+  it("records the seller on the bill and shows sales per person", async () => {
+    const { boothSale } = await orders();
+    const { salesByPerson } = await audit();
+    const { riceBooth, rice } = await seedBooths();
+    const pop = { id: "s1", name: "ปอ" };
+    const bee = { id: "s2", name: "บี" };
+    await boothSale({ boothId: riceBooth.id, lines: [{ menuItemId: rice.id, qty: 1 }], method: "CASH", submissionId: sid(), soldBy: pop });
+    await boothSale({ boothId: riceBooth.id, lines: [{ menuItemId: rice.id, qty: 2 }], method: "CASH", submissionId: sid(), soldBy: pop });
+    await boothSale({ boothId: riceBooth.id, lines: [{ menuItemId: rice.id, qty: 1 }], method: "CASH", submissionId: sid(), soldBy: bee });
+    await boothSale({ boothId: riceBooth.id, lines: [{ menuItemId: rice.id, qty: 1 }], method: "CASH", submissionId: sid() });
+    const day = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Bangkok" }).format(new Date());
+    const rows = await salesByPerson(day, day);
+    const by = Object.fromEntries(rows.map((r) => [r.name ?? "none", r]));
+    expect(by["ปอ"].bills).toBe(2);
+    expect(by["บี"].bills).toBe(1);
+    expect(by.none.bills).toBe(1);
+    expect(by["ปอ"].total).toBeGreaterThan(by["บี"].total);
+  });
+
+  it("writes who cancelled, why, and how much to the audit log; an unchanged bill logs nothing", async () => {
+    const { boothSale, voidBoothOrder } = await orders();
+    const { auditBetween } = await audit();
+    const { riceBooth, rice } = await seedBooths();
+    const s = await boothSale({ boothId: riceBooth.id, lines: [{ menuItemId: rice.id, qty: 1 }], method: "CASH", submissionId: sid(), soldBy: { id: "s1", name: "ปอ" } });
+    expect(await voidBoothOrder({ orderId: s.orderId, reason: "ทอนเงินผิด", by: { id: "s2", name: "บี" } })).toBe(true);
+    expect(await voidBoothOrder({ orderId: s.orderId, reason: "อีกที", by: { id: "s2", name: "บี" } })).toBe(false);
+    const day = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Bangkok" }).format(new Date());
+    const log = await auditBetween(day, day);
+    expect(log).toHaveLength(1);
+    expect(log[0]).toMatchObject({ action: "VOID", staffName: "บี", reason: "ทอนเงินผิด", label: s.queueLabel, amount: s.total, boothId: riceBooth.id });
+    expect((await auditBetween(day, day, "other-booth"))).toHaveLength(0);
+  });
+
+  it("still voids when PINs are off (no name recorded)", async () => {
+    const { boothSale, voidBoothOrder } = await orders();
+    const { auditBetween } = await audit();
+    const { riceBooth, rice } = await seedBooths();
+    const s = await boothSale({ boothId: riceBooth.id, lines: [{ menuItemId: rice.id, qty: 1 }], method: "CASH", submissionId: sid() });
+    expect(await voidBoothOrder(s.orderId)).toBe(true);
+    const day = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Bangkok" }).format(new Date());
+    expect((await auditBetween(day, day))[0].staffName).toBeNull();
+  });
+
+  it("keeps the counter's name on a closing count", async () => {
+    const { saveBoothClose } = await import("@/server/closing");
+    const { riceBooth } = await seedBooths();
+    const c = await saveBoothClose({ boothId: riceBooth.id, float: 0, counted: 0, staffName: "ปอ" });
+    expect(c.staffName).toBe("ปอ");
+  });
+});
+
+describe("low stock", () => {
+  it("lists tracked items at or under the threshold, emptiest first, and can narrow to one booth", async () => {
+    const { lowStockItems } = await import("@/server/catalog");
+    const { LOW_STOCK } = await import("@/lib/stock");
+    const { beerBooth, beer } = await seedBooths();
+    const prisma = await db();
+    await prisma.menuItem.update({ where: { id: beer.id }, data: { stock: LOW_STOCK + 1 } });
+    expect(await lowStockItems("event")).toHaveLength(0);
+    await prisma.menuItem.update({ where: { id: beer.id }, data: { stock: LOW_STOCK } });
+    expect((await lowStockItems("event")).map((i) => i.id)).toEqual([beer.id]);
+    expect(await lowStockItems("event", beerBooth.id)).toHaveLength(1);
+    expect(await lowStockItems("event", "nope")).toHaveLength(0);
+    expect(await lowStockItems("shop")).toHaveLength(0); // booth items never count as the restaurant's
+  });
+});

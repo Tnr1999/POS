@@ -1,12 +1,14 @@
 import "server-only";
 import type { ItemSource, ItemStatus, OrderType, PayMethod } from "@/generated/prisma/client";
+import { OptionError, readOptions, resolvePicks, type OptionGroup, type Pick } from "@/lib/options";
 import { calcTotals } from "@/lib/totals";
 import { prisma, type Tx } from "./db";
 import { DomainError } from "./errors";
 import { todayInShop } from "./reports";
 import { getShop } from "./shop";
 
-export type Line = { menuItemId: string; qty: number; note?: string | null };
+/** `picks` = chosen menu options (booth items only); see src/lib/options.ts. */
+export type Line = { menuItemId: string; qty: number; note?: string | null; picks?: Pick[] };
 
 export type PlaceInput = {
   /** Add to this existing OPEN order... */
@@ -24,6 +26,8 @@ export type PlaceInput = {
   boothId?: string;
   /** Status the new lines start in. Booth items are handed over at once, so SERVED. */
   itemStatus?: ItemStatus;
+  /** Who rang it up (only when staff PINs are in use). Stored on a new order. */
+  soldBy?: { id: string; name: string } | null;
 };
 
 const MAX_LINES = 40;
@@ -37,7 +41,8 @@ function cleanLines(lines: Line[]): Line[] {
       throw new DomainError("BAD_QTY", "จำนวนไม่ถูกต้อง");
     }
     const note = l.note?.trim().slice(0, 120) || null;
-    return { menuItemId: l.menuItemId, qty: l.qty, note };
+    const picks = (l.picks ?? []).slice(0, 20).map((p) => ({ group: String(p.group).slice(0, 40), choice: String(p.choice).slice(0, 40) }));
+    return { menuItemId: l.menuItemId, qty: l.qty, note, picks };
   });
 }
 
@@ -91,6 +96,8 @@ export async function placeInTx(tx: Tx, input: PlaceInput, lines: Line[]): Promi
         type: input.tableId ? "DINE_IN" : (input.type ?? "TAKEAWAY"),
         tableId: input.tableId ?? null,
         note: input.note?.trim().slice(0, 200) || null,
+        soldById: input.soldBy?.id ?? null,
+        soldByName: input.soldBy?.name ?? null,
         ...(booth ?? {}),
       },
       select: { id: true },
@@ -101,13 +108,13 @@ export async function placeInTx(tx: Tx, input: PlaceInput, lines: Line[]): Promi
   // 2. Take stock - rows in a fixed order so concurrent orders can't deadlock.
   const wanted = new Map<string, number>();
   for (const l of lines) wanted.set(l.menuItemId, (wanted.get(l.menuItemId) ?? 0) + l.qty);
-  const snapshot = new Map<string, { name: string; price: number }>();
+  const snapshot = new Map<string, { name: string; price: number; options: OptionGroup[] }>();
 
   for (const id of [...wanted.keys()].sort()) {
     const qty = wanted.get(id)!;
     const mi = await tx.menuItem.findUnique({
       where: { id },
-      select: { name: true, price: true, active: true, trackStock: true, boothId: true },
+      select: { name: true, price: true, active: true, trackStock: true, boothId: true, options: true },
     });
     if (!mi || !mi.active) throw new DomainError("ITEM_UNAVAILABLE", "เมนูนี้ไม่มีแล้ว", { menuItemId: id });
     if (input.boothId && mi.boothId !== input.boothId) throw new DomainError("ITEM_UNAVAILABLE", `${mi.name} ไม่ได้ขายที่บูธนี้`, { menuItemId: id });
@@ -119,18 +126,28 @@ export async function placeInTx(tx: Tx, input: PlaceInput, lines: Line[]): Promi
       if (taken.count === 0) throw new DomainError("SOLD_OUT", `${mi.name} หมดแล้ว`, { menuItemId: id });
       await moveStock(tx, id, -qty, "SALE", orderId);
     }
-    snapshot.set(id, { name: mi.name, price: mi.price });
+    snapshot.set(id, { name: mi.name, price: mi.price, options: input.boothId ? readOptions(mi.options) : [] });
   }
 
-  // 3. Write the lines.
+  // 3. Price each line (base + chosen options) and write them. The chosen options are kept in the line's note.
+  const priced = lines.map((l) => {
+    const s = snapshot.get(l.menuItemId)!;
+    try {
+      const o = resolvePicks(s.options, input.boothId ? (l.picks ?? []) : []);
+      return { price: Math.max(0, s.price + o.delta), note: [o.label, l.note].filter(Boolean).join(" · ").slice(0, 200) || null };
+    } catch (e) {
+      if (e instanceof OptionError) throw new DomainError("INVALID", `${s.name}: ${e.message}`, { menuItemId: l.menuItemId });
+      throw e;
+    }
+  });
   await tx.orderItem.createMany({
     data: lines.map((l, i) => ({
       orderId: orderId!,
       menuItemId: l.menuItemId,
       name: snapshot.get(l.menuItemId)!.name,
-      price: snapshot.get(l.menuItemId)!.price,
+      price: priced[i].price,
       qty: l.qty,
-      note: l.note,
+      note: priced[i].note,
       source: input.source,
       ...(input.itemStatus ? { status: input.itemStatus } : {}),
       submissionKey: input.submissionId ? `${input.submissionId}:${i}` : null,
@@ -310,6 +327,7 @@ export type BoothSaleInput = {
   received?: number;
   /** One press of "รับเงิน". A retry with the same id returns the same sale. */
   submissionId: string;
+  soldBy?: { id: string; name: string } | null;
 };
 export type BoothSaleResult = PayResult & { queueNo: number; queueLabel: string; duplicate: boolean };
 
@@ -346,7 +364,7 @@ export async function boothSale(input: BoothSaleInput): Promise<BoothSaleResult>
     const orderId = await prisma.$transaction(async (tx) => {
       const id = await placeInTx(
         tx,
-        { boothId: input.boothId, type: "TAKEAWAY", lines, source: "STAFF", submissionId: input.submissionId, itemStatus: "SERVED" },
+        { boothId: input.boothId, type: "TAKEAWAY", lines, source: "STAFF", submissionId: input.submissionId, itemStatus: "SERVED", soldBy: input.soldBy },
         lines,
       );
       await payInTx(tx, id, { method: input.method, discount: input.discount, received: input.received });
@@ -362,12 +380,16 @@ export async function boothSale(input: BoothSaleInput): Promise<BoothSaleResult>
   }
 }
 
+export type VoidInput = { orderId: string; reason?: string | null; by?: { id: string; name: string } | null };
+
 /**
  * Take back a paid booth bill (wrong item, customer changed their mind): the bill
  * is marked cancelled so it drops out of every total, and tracked stock returns.
- * The record stays; nothing is deleted.
+ * The record stays; nothing is deleted - and who did it, and why, is written to the
+ * audit log in the same transaction.
  */
-export async function voidBoothOrder(orderId: string): Promise<boolean> {
+export async function voidBoothOrder(input: VoidInput | string): Promise<boolean> {
+  const { orderId, reason, by } = typeof input === "string" ? { orderId: input, reason: null, by: null } : input;
   return prisma.$transaction(async (tx) => {
     const rows = await tx.$queryRaw<{ status: string; boothId: string | null }[]>`SELECT status::text AS status, "boothId" FROM "Order" WHERE id = ${orderId} FOR UPDATE`;
     if (rows[0]?.status !== "PAID" || !rows[0].boothId) return false;
@@ -377,7 +399,19 @@ export async function voidBoothOrder(orderId: string): Promise<boolean> {
     });
     for (const it of live) await restore(tx, it.menuItemId, it.qty, orderId);
     await tx.orderItem.updateMany({ where: { orderId, status: { not: "CANCELLED" } }, data: { status: "CANCELLED" } });
-    await tx.order.update({ where: { id: orderId }, data: { status: "CANCELLED", note: "ยกเลิกหลังรับเงิน" } });
+    const o = await tx.order.update({
+      where: { id: orderId },
+      data: { status: "CANCELLED", note: "ยกเลิกหลังรับเงิน" },
+      select: { total: true, queueNo: true, booth: { select: { prefix: true } } },
+    });
+    await tx.auditLog.create({
+      data: {
+        action: "VOID", orderId, boothId: rows[0].boothId,
+        staffId: by?.id ?? null, staffName: by?.name ?? null,
+        label: `${o.booth?.prefix ?? ""}${o.queueNo ?? ""}`, amount: o.total ?? 0,
+        reason: reason?.trim().slice(0, 100) || null,
+      },
+    });
     return true;
   });
 }
