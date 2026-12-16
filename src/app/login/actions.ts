@@ -18,7 +18,7 @@ export async function loginAction(_prev: ActionState, fd: FormData): Promise<Act
   await startSession(role);
   const next = String(fd.get("next") ?? "");
   // Only ever bounce back to a path on this site.
-  redirect(next.startsWith("/") && !next.startsWith("//") ? next : "/pos");
+  redirect(next.startsWith("/") && !next.startsWith("//") ? next : "/");
 }
 
 export async function logoutAction() {

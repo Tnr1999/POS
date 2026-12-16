@@ -17,8 +17,10 @@ export async function GET(req: NextRequest) {
   const to = ymd.test(p.get("to") ?? "") ? p.get("to")! : from;
 
   const booth = p.get("booth") || undefined;
+  const area = p.get("area");
+  const areaWhere = area === "shop" ? { boothId: null } : area === "event" ? { boothId: { not: null } } : {};
   const orders = await prisma.order.findMany({
-    where: { status: "PAID", paidAt: { gte: dayStart(from), lt: dayStart(addDays(to, 1)) }, ...(booth ? { boothId: booth } : {}) },
+    where: { status: "PAID", paidAt: { gte: dayStart(from), lt: dayStart(addDays(to, 1)) }, ...areaWhere, ...(booth ? { boothId: booth } : {}) },
     orderBy: { paidAt: "asc" },
     take: 20000,
     select: {
@@ -46,7 +48,7 @@ export async function GET(req: NextRequest) {
   return new NextResponse("﻿" + rows.join("\r\n"), {
     headers: {
       "Content-Type": "text/csv; charset=utf-8",
-      "Content-Disposition": `attachment; filename="sales-${from}_${to}.csv"`,
+      "Content-Disposition": `attachment; filename="sales${area ? `-${area}` : ""}-${from}_${to}.csv"`,
       "Cache-Control": "private, no-store",
     },
   });

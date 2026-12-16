@@ -7,7 +7,7 @@ import { LoginForm } from "./LoginForm";
 export const metadata: Metadata = { title: "เข้าสู่ระบบ" };
 
 export default async function LoginPage({ searchParams }: { searchParams: Promise<{ next?: string }> }) {
-  if (await currentRole()) redirect("/pos");
+  if (await currentRole()) redirect("/");
   const { next } = await searchParams;
   const shop = await getShop().catch(() => null);
 

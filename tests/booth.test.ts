@@ -144,6 +144,34 @@ describe("reports by booth", () => {
   });
 });
 
+describe("reports by area", () => {
+  it("keeps restaurant sales and booth sales apart", async () => {
+    const { boothSale } = await svc();
+    const { salesReport, todayInShop } = await import("@/server/reports");
+    const { stockOverview } = await import("@/server/catalog");
+    const { riceBooth, beerBooth, rice, beer } = await seedBooths();
+    const prisma = await db();
+    await boothSale({ boothId: riceBooth.id, lines: [{ menuItemId: rice.id, qty: 2 }], method: "CASH", submissionId: sid() }); // 100
+    await boothSale({ boothId: beerBooth.id, lines: [{ menuItemId: beer.id, qty: 1 }], method: "CASH", submissionId: sid() }); // 80
+    await prisma.order.create({ data: { status: "PAID", total: 7000, paidAt: new Date(), payMethod: "CASH", subtotal: 7000 } }); // restaurant bill
+    const day = todayInShop();
+
+    expect((await salesReport(day, day)).total).toBe(25000);
+    const shop = await salesReport(day, day, undefined, "shop");
+    const event = await salesReport(day, day, undefined, "event");
+    expect([shop.bills, shop.total]).toEqual([1, 7000]);
+    expect([event.bills, event.total]).toEqual([2, 18000]);
+    expect(event.byBooth.length).toBe(2);
+    expect(shop.byBooth.every((b) => b.boothId === null)).toBe(true);
+    expect(shop.series.reduce((x, y) => x + y.total, 0)).toBe(7000);
+    expect(event.byMethod.reduce((x, y) => x + y.total, 0)).toBe(18000);
+
+    // stock: the beer is a booth item, so only the event view lists it
+    expect((await stockOverview("event")).items.map((i) => i.name)).toEqual([beer.name]);
+    expect((await stockOverview("shop")).items).toEqual([]);
+  });
+});
+
 describe("report time buckets", () => {
   it("buckets by Bangkok time (UTC+7), not by the raw UTC clock", async () => {
     const { salesReport } = await import("@/server/reports");

@@ -24,10 +24,15 @@ export type Report = Awaited<ReturnType<typeof salesReport>>;
  * Paid sales from `from` to `to` inclusive (shop-local YYYY-MM-DD).
  * `boothId`: omit = the whole shop, a string = that booth only.
  */
-export async function salesReport(from: string, to: string, boothId?: string) {
+export type ReportArea = "shop" | "event";
+
+export async function salesReport(from: string, to: string, boothId?: string, area?: ReportArea) {
   const gte = dayStart(from);
   const lt = dayStart(addDays(to, 1));
-  const where = { status: "PAID" as const, paidAt: { gte, lt }, ...(boothId ? { boothId } : {}) };
+  // area filter: shop = bills with no booth (tables / takeaway), event = bills sold at any booth.
+  const areaWhere = area === "shop" ? { boothId: null } : area === "event" ? { boothId: { not: null } } : {};
+  const where = { status: "PAID" as const, paidAt: { gte, lt }, ...areaWhere, ...(boothId ? { boothId } : {}) };
+  const ar = area ?? null;
   const singleDay = from === to;
   // The raw queries below take the same filter. `IS NOT DISTINCT FROM` with a null parameter means "any booth".
   const booth = boothId ?? null;
@@ -35,25 +40,25 @@ export async function salesReport(from: string, to: string, boothId?: string) {
   const [sum, byMethod, byBooth, series, top, sold, recent] = await Promise.all([
     prisma.order.aggregate({ where, _sum: { total: true, discount: true, vatAmount: true, serviceAmount: true }, _count: true }),
     prisma.order.groupBy({ by: ["payMethod"], where, _sum: { total: true }, _count: true }),
-    prisma.order.groupBy({ by: ["boothId", "payMethod"], where: { status: "PAID", paidAt: { gte, lt } }, _sum: { total: true }, _count: true }),
+    prisma.order.groupBy({ by: ["boothId", "payMethod"], where: { status: "PAID", paidAt: { gte, lt }, ...areaWhere }, _sum: { total: true }, _count: true }),
     singleDay
       ? prisma.$queryRaw<{ label: string; count: bigint; total: bigint }[]>`
           SELECT to_char("paidAt" AT TIME ZONE 'UTC' AT TIME ZONE 'Asia/Bangkok', 'HH24') AS label, COUNT(*) AS count, COALESCE(SUM("total"),0) AS total
-          FROM "Order" WHERE status = 'PAID' AND "paidAt" >= ${gte} AND "paidAt" < ${lt} AND (${booth}::text IS NULL OR "boothId" = ${booth})
+          FROM "Order" WHERE status = 'PAID' AND "paidAt" >= ${gte} AND "paidAt" < ${lt} AND (${booth}::text IS NULL OR "boothId" = ${booth}) AND (${ar}::text IS NULL OR (${ar}::text = 'shop' AND "boothId" IS NULL) OR (${ar}::text = 'event' AND "boothId" IS NOT NULL))
           GROUP BY 1 ORDER BY 1`
       : prisma.$queryRaw<{ label: string; count: bigint; total: bigint }[]>`
           SELECT to_char("paidAt" AT TIME ZONE 'UTC' AT TIME ZONE 'Asia/Bangkok', 'YYYY-MM-DD') AS label, COUNT(*) AS count, COALESCE(SUM("total"),0) AS total
-          FROM "Order" WHERE status = 'PAID' AND "paidAt" >= ${gte} AND "paidAt" < ${lt} AND (${booth}::text IS NULL OR "boothId" = ${booth})
+          FROM "Order" WHERE status = 'PAID' AND "paidAt" >= ${gte} AND "paidAt" < ${lt} AND (${booth}::text IS NULL OR "boothId" = ${booth}) AND (${ar}::text IS NULL OR (${ar}::text = 'shop' AND "boothId" IS NULL) OR (${ar}::text = 'event' AND "boothId" IS NOT NULL))
           GROUP BY 1 ORDER BY 1`,
     prisma.$queryRaw<{ name: string; qty: bigint; revenue: bigint }[]>`
       SELECT oi.name, SUM(oi.qty) AS qty, SUM(oi.price * oi.qty) AS revenue
       FROM "OrderItem" oi JOIN "Order" o ON o.id = oi."orderId"
-      WHERE o.status = 'PAID' AND o."paidAt" >= ${gte} AND o."paidAt" < ${lt} AND (${booth}::text IS NULL OR o."boothId" = ${booth}) AND oi.status <> 'CANCELLED'
+      WHERE o.status = 'PAID' AND o."paidAt" >= ${gte} AND o."paidAt" < ${lt} AND (${booth}::text IS NULL OR o."boothId" = ${booth}) AND (${ar}::text IS NULL OR (${ar}::text = 'shop' AND o."boothId" IS NULL) OR (${ar}::text = 'event' AND o."boothId" IS NOT NULL)) AND oi.status <> 'CANCELLED'
       GROUP BY oi.name ORDER BY qty DESC, revenue DESC LIMIT 10`,
     prisma.$queryRaw<{ qty: bigint }[]>`
       SELECT COALESCE(SUM(oi.qty), 0) AS qty
       FROM "OrderItem" oi JOIN "Order" o ON o.id = oi."orderId"
-      WHERE o.status = 'PAID' AND o."paidAt" >= ${gte} AND o."paidAt" < ${lt} AND (${booth}::text IS NULL OR o."boothId" = ${booth}) AND oi.status <> 'CANCELLED'`,
+      WHERE o.status = 'PAID' AND o."paidAt" >= ${gte} AND o."paidAt" < ${lt} AND (${booth}::text IS NULL OR o."boothId" = ${booth}) AND (${ar}::text IS NULL OR (${ar}::text = 'shop' AND o."boothId" IS NULL) OR (${ar}::text = 'event' AND o."boothId" IS NOT NULL)) AND oi.status <> 'CANCELLED'`,
     prisma.order.findMany({
       where, orderBy: { paidAt: "desc" }, take: 8,
       select: { id: true, no: true, queueNo: true, total: true, payMethod: true, paidAt: true, booth: { select: { prefix: true } } },

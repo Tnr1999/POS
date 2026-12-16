@@ -2,6 +2,24 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  // Old bookmarks and installed home-screen shortcuts keep working.
+  async redirects() {
+    return [
+      { source: "/pos", destination: "/shop", permanent: true },
+      { source: "/kitchen", destination: "/shop/kitchen", permanent: true },
+      { source: "/booth", destination: "/event", permanent: true },
+      { source: "/booth/:id", destination: "/event/:id", permanent: true },
+      { source: "/booth/:id/summary", destination: "/event/:id/summary", permanent: true },
+      { source: "/reports", destination: "/shop/reports", permanent: true },
+      { source: "/admin", destination: "/shop/manage", permanent: true },
+      { source: "/admin/menu", destination: "/shop/menu", permanent: true },
+      { source: "/admin/stock", destination: "/shop/stock", permanent: true },
+      { source: "/admin/tables", destination: "/shop/tables", permanent: true },
+      { source: "/admin/tables/qr", destination: "/shop/tables/qr", permanent: true },
+      { source: "/admin/booths", destination: "/event/booths", permanent: true },
+      { source: "/admin/settings", destination: "/settings", permanent: true },
+    ];
+  },
   async headers() {
     return [
       {
@@ -23,7 +41,7 @@ const nextConfig: NextConfig = {
       },
       {
         // Staff and receipt pages hold business data: never let a shared cache keep them.
-        source: "/:path(pos|kitchen|admin|reports|receipt)/:rest*",
+        source: "/:path(shop|event|settings|receipt)/:rest*",
         headers: [{ key: "Cache-Control", value: "private, no-store" }],
       },
     ];
