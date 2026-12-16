@@ -20,10 +20,10 @@ export function Panel({ title, aside, children, className = "" }: { title: strin
 
 function Kpi({ label, value, hint, primary }: { label: string; value: string; hint?: string; primary?: boolean }) {
   return (
-    <div className={`rounded-2xl border-2 border-bd p-4 ${primary ? "bg-booth shadow-[5px_5px_0_var(--color-bd)]" : "bg-slip"}`}>
-      <p className={`text-sm font-medium ${primary ? "opacity-70" : "text-ink-faint"}`}>{label}</p>
+    <div className={`rounded-2xl p-4 ${primary ? "bg-ink text-paper" : "border border-line bg-slip"}`}>
+      <p className={`text-sm font-medium ${primary ? "opacity-80" : "text-ink-faint"}`}>{label}</p>
       <p className="num display mt-1 text-3xl font-bold leading-tight md:text-4xl">{value}</p>
-      {hint && <p className={`num mt-0.5 text-sm ${primary ? "opacity-70" : "text-ink-faint"}`}>{hint}</p>}
+      {hint && <p className={`num mt-0.5 text-sm ${primary ? "opacity-80" : "text-ink-faint"}`}>{hint}</p>}
     </div>
   );
 }
@@ -57,10 +57,10 @@ export function Dashboard({ r, period }: { r: Report; period: string }) {
               <ol className="divide-y divide-line">
                 {r.top.map((t, i) => (
                   <li key={t.name} className="flex items-center gap-3 py-2">
-                    <span className="num display grid h-7 w-7 shrink-0 place-items-center rounded-full border-2 border-bd text-sm text-ink">{i + 1}</span>
+                    <span className="num display grid h-7 w-7 shrink-0 place-items-center rounded-full bg-paper-deep text-sm font-semibold text-ink">{i + 1}</span>
                     <span className="min-w-0 flex-1">
                       <span className="block leading-tight">{t.name}</span>
-                      <span className="mt-1 block h-2.5 overflow-hidden rounded-full border-2 border-bd bg-paper"><span className="bg-booth block h-full" style={{ width: `${(t.qty / topMax) * 100}%` }} /></span>
+                      <span className="mt-1.5 block h-2 overflow-hidden rounded-full bg-paper-deep"><span className="block h-full rounded-full bg-ink" style={{ width: `${(t.qty / topMax) * 100}%` }} /></span>
                     </span>
                     <span className="num text-sm text-ink-soft">{t.qty} ชิ้น</span>
                     <span className="num display w-20 text-right">฿{baht(t.revenue)}</span>
@@ -79,8 +79,8 @@ export function Dashboard({ r, period }: { r: Report; period: string }) {
                         <span>{METHOD[m.method!]} <span className="text-sm text-ink-faint">· {m.count} บิล</span></span>
                         <span className="display">฿{baht(m.total)} <span className="text-sm text-ink-faint">{pct}%</span></span>
                       </div>
-                      <div className="mt-1 h-3 overflow-hidden rounded-full border-2 border-bd bg-paper" role="img" aria-label={`${METHOD[m.method!]} ${pct}%`}>
-                        <div className="bg-booth h-full" style={{ width: `${pct}%` }} />
+                      <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-paper-deep" role="img" aria-label={`${METHOD[m.method!]} ${pct}%`}>
+                        <div className="h-full rounded-full bg-ink" style={{ width: `${pct}%` }} />
                       </div>
                     </li>
                   );

@@ -2,7 +2,7 @@
 
 import { IconMinus, IconPlus } from "./icons";
 
-const KEY = "grid h-11 w-11 place-items-center rounded-[10px] border-2 border-bd bg-slip active:translate-y-px disabled:opacity-35";
+const KEY = "grid h-11 w-11 place-items-center rounded-full border border-bd bg-slip active:scale-95 transition-transform disabled:opacity-35";
 
 /** [−] 2 [+]  with 44px square targets. `min` 0 lets the minus remove the line. */
 export function Stepper({ value, onChange, min = 0, max = 99, label }: { value: number; onChange: (n: number) => void; min?: number; max?: number; label: string }) {

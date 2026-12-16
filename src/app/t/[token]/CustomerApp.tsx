@@ -138,33 +138,30 @@ export function CustomerApp({ token, shopName, menu, initial, extras }: { token:
                   const left = stockOf(it.id);
                   const out = left <= 0;
                   return (
-                    <li key={it.id} className="flex gap-3 border-b border-line/70 py-3.5 last:border-b-0">
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-baseline gap-2">
-                          <h3 className={`display text-[1.05rem] ${out ? "text-ink-faint line-through" : ""}`}>{it.name}</h3>
-                          <span className="leader" aria-hidden="true" />
-                          <span className="num display shrink-0">{baht(it.price)}</span>
-                        </div>
-                        <div className="mt-1 flex items-end gap-3">
-                          <div className="min-w-0 flex-1 pb-1">
-                            {it.description && <p className="text-[.92rem] leading-snug text-ink-faint">{it.description}</p>}
-                            {(out || left <= 3) && <p className="text-sm font-bold text-chili-deep">{out ? "หมดแล้ว" : `เหลือ ${left} ที่สุดท้าย`}</p>}
-                          </div>
-                          {qty > 0 ? (
-                            <Stepper value={qty} onChange={(n) => setQty(it.id, n)} max={Math.min(left, 20)} label={it.name} />
-                          ) : (
-                            <button className="btn" disabled={out} onClick={() => setQty(it.id, 1)} aria-label={`เพิ่ม ${it.name}`}>
-                              <IconPlus width={18} height={18} /> เพิ่ม
-                            </button>
-                          )}
-                        </div>
-                      </div>
+                    <li key={it.id} className="flex items-center gap-3 border-b border-line py-4 last:border-b-0">
                       {it.imageUrl && (
                         // eslint-disable-next-line @next/next/no-img-element
-                        <img src={it.imageUrl} alt="" width={84} height={84} loading="lazy" decoding="async" referrerPolicy="no-referrer"
-                          className="h-[84px] w-[84px] shrink-0 rounded-sm bg-paper-deep object-cover"
+                        <img src={it.imageUrl} alt="" width={72} height={72} loading="lazy" decoding="async" referrerPolicy="no-referrer"
+                          className={`h-[72px] w-[72px] shrink-0 rounded-xl bg-paper-deep object-cover ${out ? "opacity-50 grayscale" : ""}`}
                           onError={(e) => { e.currentTarget.style.display = "none"; }} />
                       )}
+                      <div className="min-w-0 flex-1">
+                        <h3 className={`text-base font-medium leading-snug ${out ? "text-ink-faint line-through" : ""}`}>{it.name}</h3>
+                        {it.description && <p className="mt-0.5 text-sm leading-snug text-ink-faint">{it.description}</p>}
+                        <p className="mt-1 flex flex-wrap items-baseline gap-x-2">
+                          <span className="num display text-lg font-bold">฿{baht(it.price)}</span>
+                          {(out || left <= 3) && <span className="text-sm font-semibold text-chili-deep">{out ? "หมดแล้ว" : `เหลือ ${left} ที่สุดท้าย`}</span>}
+                        </p>
+                      </div>
+                      <div className="shrink-0">
+                        {qty > 0 ? (
+                          <Stepper value={qty} onChange={(n) => setQty(it.id, n)} max={Math.min(left, 20)} label={it.name} />
+                        ) : (
+                          <button className="btn" disabled={out} onClick={() => setQty(it.id, 1)} aria-label={`เพิ่ม ${it.name}`}>
+                            <IconPlus width={18} height={18} aria-hidden="true" /> เพิ่ม
+                          </button>
+                        )}
+                      </div>
                     </li>
                   );
                 })}
