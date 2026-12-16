@@ -61,14 +61,19 @@ export function KitchenBoard({ initial }: { initial: Initial }) {
     if (fresh.length > 0 && sound) chime();
   }, [data.items, sound]);
 
-  const groups = useMemo(() => {
-    const m = new Map<string, { orderId: string; no: number; title: string; items: KitchenItem[] }>();
-    for (const it of data.items) {
-      const g = m.get(it.orderId) ?? { orderId: it.orderId, no: it.orderNo, title: it.tableName ?? "กลับบ้าน", items: [] };
-      g.items.push(it);
-      m.set(it.orderId, g);
-    }
-    return [...m.values()];
+  const [lane, setLane] = useState<"PENDING" | "PREPARING">("PENDING");
+  /** Tickets per lane: the same order can appear in both lanes when some of its items are already cooking. */
+  const lanes = useMemo(() => {
+    const build = (status: string) => {
+      const m = new Map<string, { orderId: string; no: number; title: string; items: KitchenItem[] }>();
+      for (const it of data.items.filter((x) => x.status === status)) {
+        const g = m.get(it.orderId) ?? { orderId: it.orderId, no: it.orderNo, title: it.tableName ?? "กลับบ้าน", items: [] };
+        g.items.push(it);
+        m.set(it.orderId, g);
+      }
+      return [...m.values()];
+    };
+    return { PENDING: build("PENDING"), PREPARING: build("PREPARING") };
   }, [data.items]);
 
   const waiting = data.items.filter((i) => i.status === "PENDING").length;
@@ -101,45 +106,63 @@ export function KitchenBoard({ initial }: { initial: Initial }) {
           </button>
         </header>
 
-        {groups.length === 0 ? (
+        {data.items.length === 0 ? (
           <EmptyState icon={<IconSound />} title="ไม่มีออเดอร์ค้างในครัว" hint="ออเดอร์ใหม่จะขึ้นที่นี่เอง ไม่ต้องรีเฟรช" />
         ) : (
-          <div className="grid items-start gap-4 [grid-template-columns:repeat(auto-fill,minmax(min(100%,19rem),1fr))]">
-            {groups.map((g) => {
-              const oldest = Math.max(...g.items.map((i) => ageMinutes(i.createdAt, now)));
-              const late = oldest >= LATE_AFTER_MIN;
-              return (
-                <article key={g.orderId} className={`ticket overflow-hidden ${late ? "ticket-urgent" : ""}`} aria-label={`ออเดอร์ ${g.title}`}>
-                  <header className="flex items-center justify-between gap-2 px-4 pt-4">
-                    <h2 className="display truncate text-2xl leading-none">{g.title}</h2>
-                    <Badge tone={late ? "danger" : "neutral"} className="num">{late ? "ช้าแล้ว · " : ""}{oldest < 1 ? "เพิ่งสั่ง" : ageText(oldest)}</Badge>
-                  </header>
-                  <ul className="mt-2 divide-y divide-line px-2 pb-1">
-                    {g.items.map((it) => (
-                      <li key={it.id}>
-                        <button
-                          type="button"
-                          onClick={() => advance(it)}
-                          disabled={busy.has(it.id)}
-                          className="flex min-h-[4.5rem] w-full items-center gap-3 rounded-lg px-2 py-2 text-left hover:bg-paper-deep disabled:opacity-60"
-                          aria-label={`${it.qty} ${it.name} ${it.status === "PENDING" ? "รอทำ แตะเพื่อเริ่มทำ" : "กำลังทำ แตะเมื่อเสร็จ"}`}
-                        >
-                          <StatusMark status={it.status} size={28} />
-                          <span className="min-w-0 flex-1">
-                            <span className="block text-xl font-semibold leading-snug"><span className="num display">{it.qty}×</span> {it.name}</span>
-                            {it.note && <span className="block font-bold text-chili-deep">{it.note}</span>}
-                          </span>
-                          <span className={`btn btn-sm pointer-events-none shrink-0 ${it.status === "PENDING" ? "" : "btn-brand"}`}>
-                            {it.status === "PENDING" ? "เริ่มทำ" : "เสร็จแล้ว"}
-                          </span>
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                </article>
-              );
-            })}
-          </div>
+          <>
+            <div className="mb-4 min-[900px]:hidden"><div className="seg w-full" role="tablist" aria-label="สถานะ">
+              {([["PENDING", "รอทำ", waiting], ["PREPARING", "กำลังทำ", cooking]] as const).map(([k, label, n]) => (
+                <button key={k} role="tab" aria-selected={lane === k} onClick={() => setLane(k)} className="flex flex-1 items-center justify-center gap-2">{label} <span className="num">{n}</span></button>
+              ))}
+            </div></div>
+            <div className="grid items-start gap-6 min-[900px]:grid-cols-2">
+              {([["PENDING", "รอทำ", "warn", lanes.PENDING], ["PREPARING", "กำลังทำ", "info", lanes.PREPARING]] as const).map(([k, label, tone, list]) => (
+                <section key={k} aria-label={label} className={lane === k ? "" : "hidden min-[900px]:block"}>
+                  <h2 className="mb-3 hidden items-center gap-2 text-lg min-[900px]:flex">{label} <Badge tone={tone} className="num">{list.length}</Badge></h2>
+                  {list.length === 0 ? (
+                    <p className="empty">ไม่มีรายการ{label}</p>
+                  ) : (
+                    <div className="grid items-start gap-4 [grid-template-columns:repeat(auto-fill,minmax(min(100%,18rem),1fr))]">
+                      {list.map((g) => {
+                        const oldest = Math.max(...g.items.map((i) => ageMinutes(i.createdAt, now)));
+                        const late = oldest >= LATE_AFTER_MIN;
+                        return (
+                          <article key={g.orderId} className={`ticket overflow-hidden ${late ? "ticket-urgent" : ""}`} aria-label={`ออเดอร์ ${g.title}`}>
+                            <header className="flex items-center justify-between gap-2 px-4 pt-4">
+                              <h2 className="display truncate text-2xl leading-none">{g.title}</h2>
+                              <Badge tone={late ? "danger" : "neutral"} className="num">{late ? "ช้าแล้ว · " : ""}{oldest < 1 ? "เพิ่งสั่ง" : ageText(oldest)}</Badge>
+                            </header>
+                            <ul className="mt-2 divide-y divide-line px-2 pb-1">
+                              {g.items.map((it) => (
+                                <li key={it.id}>
+                                  <button
+                                    type="button"
+                                    onClick={() => advance(it)}
+                                    disabled={busy.has(it.id)}
+                                    className="flex min-h-[4.5rem] w-full items-center gap-3 rounded-lg px-2 py-2 text-left hover:bg-paper-deep disabled:opacity-60"
+                                    aria-label={`${it.qty} ${it.name} ${it.status === "PENDING" ? "รอทำ แตะเพื่อเริ่มทำ" : "กำลังทำ แตะเมื่อเสร็จ"}`}
+                                  >
+                                    <StatusMark status={it.status} size={28} />
+                                    <span className="min-w-0 flex-1">
+                                      <span className="block text-xl font-semibold leading-snug"><span className="num display">{it.qty}×</span> {it.name}</span>
+                                      {it.note && <span className="block font-bold text-chili-deep">{it.note}</span>}
+                                    </span>
+                                    <span className={`btn btn-sm pointer-events-none shrink-0 ${it.status === "PENDING" ? "" : "btn-brand"}`}>
+                                      {it.status === "PENDING" ? "เริ่มทำ" : "เสร็จแล้ว"}
+                                    </span>
+                                  </button>
+                                </li>
+                              ))}
+                            </ul>
+                          </article>
+                        );
+                      })}
+                    </div>
+                  )}
+                </section>
+              ))}
+            </div>
+          </>
         )}
       </PageContainer>
     </>
