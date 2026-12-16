@@ -2,9 +2,12 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { IconBag, IconPlus } from "@/components/icons";
+import { IconBag, IconChevronLeft, IconPlus } from "@/components/icons";
 import { OnlineBanner } from "@/components/OnlineBanner";
-import { EmptyState, PageContainer } from "@/components/ui";
+import { Badge, EmptyState, PageContainer } from "@/components/ui";
+import { baht } from "@/lib/money";
+import { ageMinutes, ageText } from "@/lib/time";
+import { useNow } from "@/lib/useNow";
 import type { BoardData, BoardOrder } from "@/server/live";
 import { useLive } from "@/lib/useLive";
 import { CheckoutSheet, type ShopPay } from "./CheckoutSheet";
@@ -16,6 +19,8 @@ type Initial = BoardData & { v: string };
 export function PosBoard({ initial, shop }: { initial: Initial; shop: ShopPay }) {
   const { data, stale, refresh } = useLive<Initial>("/api/live/pos", initial);
   const [filter, setFilter] = useState<Filter>("all");
+  const [sel, setSel] = useState<string | null>(null);
+  const now = useNow();
   // A snapshot, not a live view: the amount on screen must not change under the cashier's finger.
   const [pay, setPay] = useState<BoardOrder | null>(null);
 
@@ -25,6 +30,10 @@ export function PosBoard({ initial, shop }: { initial: Initial; shop: ShopPay })
     [data.orders],
   );
   const shown = data.orders.filter((o) => (filter === "all" ? true : filter === "cook" ? needsCooking(o) : !needsCooking(o)));
+
+  // Master-detail: on a wide screen the first bill is open by default; on a phone the list comes first.
+  const current = shown.find((o) => o.id === sel) ?? (sel ? null : shown[0] ?? null);
+  const showDetail = sel !== null && shown.some((o) => o.id === sel);
 
   const busyTables = new Set(data.orders.map((o) => o.tableId).filter(Boolean));
   const freeTables = data.tables.filter((t) => !busyTables.has(t.id));
@@ -59,16 +68,46 @@ export function PosBoard({ initial, shop }: { initial: Initial; shop: ShopPay })
             hint={data.orders.length === 0 ? "เลือกโต๊ะว่างด้านล่าง หรือรอลูกค้าสแกน QR สั่งอาหาร" : "ลองเลือกหมวดอื่น"}
           />
         ) : (
-          <div className="grid items-start gap-4 [grid-template-columns:repeat(auto-fill,minmax(min(100%,19rem),1fr))]">
-            {shown.map((o) => (
-              <Ticket
-                key={o.id}
-                order={o}
-                href={`/shop?order=${o.id}`}
-                onPay={() => setPay(o)}
-                refresh={refresh}
-              />
-            ))}
+          <div className="grid items-start gap-4 md:grid-cols-[minmax(17rem,22rem)_1fr] min-[1200px]:grid-cols-[23.75rem_1fr]">
+            <ul className={`card divide-y divide-line overflow-hidden ${showDetail ? "hidden md:block" : ""}`} aria-label="รายการบิล">
+              {shown.map((o) => {
+                const waiting = o.items.filter((i) => i.status === "PENDING");
+                const mins = waiting[0] ? ageMinutes(waiting[0].createdAt, now) : 0;
+                const late = mins >= 15;
+                const done = o.items.every((i) => i.status === "SERVED");
+                const total = o.items.reduce((sum, i) => sum + i.price * i.qty, 0);
+                const on = current?.id === o.id;
+                return (
+                  <li key={o.id}>
+                    <button
+                      type="button"
+                      onClick={() => setSel(o.id)}
+                      aria-current={on ? "true" : undefined}
+                      className={`flex min-h-16 w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-paper-deep ${on ? "bg-brand-wash md:shadow-[inset_3px_0_0_var(--color-brand)]" : ""}`}
+                    >
+                      <span className="min-w-0 flex-1">
+                        <span className="display block truncate text-lg leading-tight">{o.tableName ?? "กลับบ้าน"}</span>
+                        <span className="num text-sm text-ink-faint">#{o.no}{waiting.length > 0 ? ` · ${mins < 1 ? "เพิ่งสั่ง" : `รอ ${ageText(mins)}`}` : ""}</span>
+                      </span>
+                      <span className="flex flex-col items-end gap-1">
+                        <span className="num display text-lg">฿{baht(total)}</span>
+                        {late ? <Badge tone="danger">ช้าแล้ว</Badge> : done ? <Badge tone="ok">รอเก็บเงิน</Badge> : waiting.length > 0 ? <Badge tone="warn">รอทำ</Badge> : <Badge tone="info">กำลังทำ</Badge>}
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+            <div className={showDetail ? "" : "hidden md:block"}>
+              <div className="mb-2 md:hidden">
+                <button type="button" className="btn btn-quiet btn-sm" onClick={() => setSel(null)}>
+                  <IconChevronLeft width={18} height={18} aria-hidden="true" /> กลับไปรายการบิล
+                </button>
+              </div>
+              {current && (
+                <Ticket key={current.id} order={current} href={`/shop?order=${current.id}`} onPay={() => setPay(current)} refresh={refresh} />
+              )}
+            </div>
           </div>
         )}
 
