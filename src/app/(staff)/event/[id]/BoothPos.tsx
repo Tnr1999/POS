@@ -9,6 +9,7 @@ import { Stepper } from "@/components/Stepper";
 import { OnlineBanner } from "@/components/OnlineBanner";
 import { BoothTint } from "@/components/BoothTint";
 import { IconCheck, IconPlus, IconPrint, IconSearch } from "@/components/icons";
+import { letterOf } from "@/lib/letter";
 import { baht, parseBaht } from "@/lib/money";
 import { resolvePicks, type OptionGroup, type Pick } from "@/lib/options";
 import { promptPayPayload } from "@/lib/promptpay";
@@ -170,7 +171,7 @@ export function BoothPos({ initial, shop, sellerName }: { initial: Initial; shop
                           // eslint-disable-next-line @next/next/no-img-element
                           <img src={it.imageUrl} alt="" loading="lazy" width={320} height={240} className="h-full w-full object-cover" />
                         ) : (
-                          <span className="display text-booth grid h-full w-full place-items-center text-6xl font-semibold leading-none" aria-hidden="true">{Array.from(it.name)[0]}</span>
+                          <span className="display text-booth grid h-full w-full place-items-center text-6xl font-semibold leading-none" aria-hidden="true">{letterOf(it.name)}</span>
                         )}
                         {n > 0 && <span className="num absolute right-2 top-2 grid h-9 min-w-9 place-items-center rounded-full bg-accent px-2.5 text-lg font-bold text-white" aria-hidden="true">{n}</span>}
                         {it.trackStock && (

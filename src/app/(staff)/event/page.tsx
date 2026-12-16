@@ -1,3 +1,4 @@
+import { letterOf } from "@/lib/letter";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { PageHeader } from "@/components/PageHeader";
@@ -29,7 +30,7 @@ export default async function BoothPicker() {
             <li key={b.id} style={boothStyle(b.prefix)}>
               <Link href={`/event/${b.id}`} className="card group block overflow-hidden transition-colors duration-150 hover:border-bd">
                 <span className="tile-booth flex items-center justify-center border-t-[6px] border-[var(--color-booth)] py-6">
-                  <span className="display text-booth text-7xl font-bold leading-none" aria-hidden="true">{b.prefix || Array.from(b.name)[0]}</span>
+                  <span className="display text-booth text-7xl font-bold leading-none" aria-hidden="true">{b.prefix || letterOf(b.name)}</span>
                 </span>
                 <span className="block px-5 py-4">
                   <span className="display block text-xl font-semibold">{b.name}</span>

@@ -1,25 +1,20 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import Link from "next/link";
+import { useMemo, useState } from "react";
 import { IconBag, IconPlus } from "@/components/icons";
 import { OnlineBanner } from "@/components/OnlineBanner";
-import type { Menu } from "@/server/catalog";
 import type { BoardData, BoardOrder } from "@/server/live";
 import { useLive } from "@/lib/useLive";
 import { CheckoutSheet, type ShopPay } from "./CheckoutSheet";
-import { OrderEditor, type EditorTarget } from "./OrderEditor";
 import { Ticket } from "./Ticket";
 
 type Filter = "all" | "cook" | "ready";
 type Initial = BoardData & { v: string };
 
-export function PosBoard({ initial, menu, shop }: { initial: Initial; menu: Menu; shop: ShopPay }) {
+export function PosBoard({ initial, shop }: { initial: Initial; shop: ShopPay }) {
   const { data, stale, refresh } = useLive<Initial>("/api/live/pos", initial);
   const [filter, setFilter] = useState<Filter>("all");
-  // `n` makes every open a fresh mount, so the editor/checkout always start clean.
-  const [editor, setEditor] = useState<(EditorTarget & { n: number }) | null>(null);
-  const seq = useRef(0);
-  const openEditor = (t: EditorTarget) => setEditor({ ...t, n: ++seq.current });
   // A snapshot, not a live view: the amount on screen must not change under the cashier's finger.
   const [pay, setPay] = useState<BoardOrder | null>(null);
 
@@ -39,7 +34,7 @@ export function PosBoard({ initial, menu, shop }: { initial: Initial; menu: Menu
     <>
       <OnlineBanner stale={stale} />
       <header className="flex flex-wrap items-center gap-3 px-4 pt-4 md:px-6 md:pt-6">
-        <h1 className="mr-auto text-2xl sm:mr-0 md:text-3xl">หน้าขาย</h1>
+        <h1 className="mr-auto text-2xl sm:mr-0 md:text-3xl">บิลและโต๊ะ</h1>
         <div className="order-last flex w-full gap-1.5 overflow-x-auto sm:order-none sm:w-auto sm:flex-1" role="tablist" aria-label="กรองบิล">
           {chips.map(([k, label]) => (
             <button
@@ -53,9 +48,9 @@ export function PosBoard({ initial, menu, shop }: { initial: Initial; menu: Menu
             </button>
           ))}
         </div>
-        <button className="btn btn-brand" onClick={() => openEditor({ kind: "takeaway" })}>
-          <IconBag width={20} height={20} /> สั่งกลับบ้าน
-        </button>
+        <Link href="/shop" className="btn btn-brand">
+          <IconBag width={20} height={20} /> สั่งอาหาร / กลับบ้าน
+        </Link>
       </header>
 
       <main className="px-4 py-6 md:px-6">
@@ -72,7 +67,7 @@ export function PosBoard({ initial, menu, shop }: { initial: Initial; menu: Menu
               <Ticket
                 key={o.id}
                 order={o}
-                onAdd={() => openEditor({ kind: "order", orderId: o.id, label: o.tableName ?? `กลับบ้าน #${o.no}` })}
+                href={`/shop?order=${o.id}`}
                 onPay={() => setPay(o)}
                 refresh={refresh}
               />
@@ -86,9 +81,9 @@ export function PosBoard({ initial, menu, shop }: { initial: Initial; menu: Menu
             <ul className="mt-3 flex flex-wrap gap-2">
               {freeTables.map((t) => (
                 <li key={t.id}>
-                  <button className="btn" onClick={() => openEditor({ kind: "table", tableId: t.id, label: t.name })}>
+                  <Link className="btn" href={`/shop?table=${t.id}`}>
                     {t.name} <IconPlus width={16} height={16} />
-                  </button>
+                  </Link>
                 </li>
               ))}
             </ul>
@@ -96,7 +91,6 @@ export function PosBoard({ initial, menu, shop }: { initial: Initial; menu: Menu
         )}
       </main>
 
-      {editor && <OrderEditor key={editor.n} target={editor} menu={menu} onClose={() => setEditor(null)} onDone={refresh} />}
       {pay && (
         <CheckoutSheet
           key={pay.id}

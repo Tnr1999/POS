@@ -9,7 +9,7 @@ import { IconClose } from "./icons";
  * free. Children are only mounted while open, so every open starts fresh.
  */
 export function Sheet({
-  open, onClose, title, children, footer, wide,
+  open, onClose, title, children, footer, wide, full,
 }: {
   open: boolean;
   onClose: () => void;
@@ -17,6 +17,8 @@ export function Sheet({
   children: React.ReactNode;
   footer?: React.ReactNode;
   wide?: boolean;
+  /** A big work surface (two panes): fills most of the screen and lets the children manage their own scrolling. */
+  full?: boolean;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
 
@@ -30,7 +32,7 @@ export function Sheet({
   return (
     <dialog
       ref={ref}
-      className={`sheet ${wide ? "wide" : ""}`}
+      className={`sheet ${wide ? "wide" : ""} ${full ? "full" : ""}`}
       onClose={onClose}
       onClick={(e) => { if (e.target === ref.current) onClose(); }}
       aria-label={typeof title === "string" ? title : undefined}
@@ -43,7 +45,7 @@ export function Sheet({
               <IconClose />
             </button>
           </header>
-          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4">{children}</div>
+          <div className={full ? "flex min-h-0 flex-1 flex-col overflow-hidden" : "min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4"}>{children}</div>
           {footer && <footer className="safe-b border-t border-line bg-slip px-4 pt-3">{footer}</footer>}
         </>
       )}

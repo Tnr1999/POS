@@ -13,7 +13,8 @@ type Item = { href: string; label: string; icon: React.ReactNode; owner?: boolea
 const MANAGE = /^\/(shop|event)\/(manage|menu|stock|tables|booths)(\/|$)/;
 const NAV: Record<Exclude<Area, "neutral">, Item[]> = {
   shop: [
-    { href: "/shop", label: "โต๊ะ", icon: <IconBoard />, active: (p) => p === "/shop" },
+    { href: "/shop", label: "ขาย", icon: <IconBag />, active: (p) => p === "/shop" },
+    { href: "/shop/bills", label: "บิล/โต๊ะ", icon: <IconBoard />, active: (p) => p.startsWith("/shop/bills") },
     { href: "/shop/kitchen", label: "ครัว", icon: <IconPot />, active: (p) => p.startsWith("/shop/kitchen") },
     { href: "/shop/reports", label: "รายงาน", icon: <IconChart />, owner: true, active: (p) => p.startsWith("/shop/reports") },
     { href: "/shop/manage", label: "จัดการ", icon: <IconGear />, owner: true, active: (p) => MANAGE.test(p) },
