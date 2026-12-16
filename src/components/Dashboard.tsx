@@ -20,10 +20,10 @@ export function Panel({ title, aside, children, className = "" }: { title: strin
 
 function Kpi({ label, value, hint, primary }: { label: string; value: string; hint?: string; primary?: boolean }) {
   return (
-    <div className={`rounded-lg p-4 ${primary ? "bg-brand text-white" : "card"}`}>
-      <p className={`text-sm font-bold ${primary ? "text-white/85" : "text-ink-faint"}`}>{label}</p>
+    <div className={`rounded-lg p-4 ${primary ? "bg-ink text-paper" : "card"}`}>
+      <p className={`text-sm font-medium ${primary ? "opacity-70" : "text-ink-faint"}`}>{label}</p>
       <p className="num display mt-1 text-3xl leading-tight md:text-4xl">{value}</p>
-      {hint && <p className={`num mt-0.5 text-sm ${primary ? "text-white/85" : "text-ink-faint"}`}>{hint}</p>}
+      {hint && <p className={`num mt-0.5 text-sm ${primary ? "opacity-70" : "text-ink-faint"}`}>{hint}</p>}
     </div>
   );
 }
@@ -57,7 +57,7 @@ export function Dashboard({ r, period }: { r: Report; period: string }) {
               <ol className="divide-y divide-line">
                 {r.top.map((t, i) => (
                   <li key={t.name} className="flex items-center gap-3 py-2">
-                    <span className="num display grid h-7 w-7 shrink-0 place-items-center rounded-full bg-brand-wash text-sm text-brand">{i + 1}</span>
+                    <span className="num display grid h-7 w-7 shrink-0 place-items-center rounded-full bg-brand-wash text-sm text-ink">{i + 1}</span>
                     <span className="min-w-0 flex-1">
                       <span className="block leading-tight">{t.name}</span>
                       <span className="mt-1 block h-1.5 overflow-hidden rounded-full bg-paper"><span className="block h-full rounded-full bg-brand" style={{ width: `${(t.qty / topMax) * 100}%` }} /></span>

@@ -19,7 +19,7 @@ export default async function BoothSummary({ params }: { params: Promise<{ id: s
     <main className="mx-auto max-w-5xl px-4 py-6 md:px-6">
       <header className="flex flex-wrap items-center gap-3">
         <div className="mr-auto">
-          <h1 className="text-2xl text-brand md:text-3xl">{booth.name}</h1>
+          <h1 className="text-2xl md:text-3xl">{booth.name}</h1>
           <p className="text-sm text-ink-faint">สรุปยอดขายประจำวัน · {today}</p>
         </div>
         <div className="seg" role="group" aria-label="มุมมอง">

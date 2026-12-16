@@ -2,45 +2,73 @@
 
 /*
  * Design language: a calm counter screen.
- * Pale sage page, white cards with hairline borders, one deep green for every
- * "go" action and selected state, red kept only for errors and destructive acts.
+ * Pale sage page (or charcoal after dark), white cards with hairline borders, a dark icon rail,
+ * deep green for selection, ONE orange reserved for taking money, red only for errors.
+ * Every colour is a CSS variable so the dark theme is a single override block below.
  */
 @theme {
-  --color-paper: #e9efe6;
-  --color-paper-deep: #dbe6dd;
+  --color-paper: #eef1ee;
+  --color-paper-deep: #e1e8e2;
   --color-slip: #ffffff;
-  --color-ink: #1f2a24;
-  --color-ink-soft: #3b4a41;
-  --color-ink-faint: #56655c;
-  --color-line: #cfdbd1;
-  --color-brand: #1f5c3f;
-  --color-brand-deep: #174a32;
-  --color-brand-wash: #d7e8dc;
+  --color-ink: #0f1a14;
+  --color-ink-soft: #3a4a41;
+  --color-ink-faint: #5a675f;
+  --color-line: #d9dfd9;
+  --color-brand: #14513a;
+  --color-brand-deep: #0e3d2b;
+  --color-brand-wash: #dbe9e0;
+  --color-onbrand: #ffffff;
+  --color-accent: #d45a08;
+  --color-accent-deep: #b94c06;
+  --color-rail: #0f1a14;
   --color-chili: #c8472b;
   --color-chili-deep: #a63620;
   --color-chili-wash: #f7ddd5;
   --color-mustard: #94620a;
   --color-mustard-wash: #f3e4bf;
   --color-herb: #2f7a55;
-  --color-herb-wash: #d7e8dc;
+  --color-herb-wash: #dbe9e0;
   --color-tile-brown: #6b4226;
   --color-tile-green: #2f7a55;
   --color-tile-red: #c8472b;
   --color-tile-mustard: #9a6b1c;
 
-  --font-display: "Kanit", "Sarabun", ui-sans-serif, system-ui, sans-serif;
-  --font-sans: "Sarabun", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Prompt", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Prompt", ui-sans-serif, system-ui, sans-serif;
 
-  --radius-sm: 6px;
-  --radius-md: 10px;
-  --radius-lg: 14px;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 18px;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --color-paper: #161719;
+  --color-paper-deep: #2c2f31;
+  --color-slip: #212325;
+  --color-ink: #f1f2f1;
+  --color-ink-soft: #cfd4d0;
+  --color-ink-faint: #9aa09b;
+  --color-line: #34373a;
+  --color-brand: #7fd0a3;
+  --color-brand-deep: #6bc293;
+  --color-brand-wash: #2c3a33;
+  --color-onbrand: #0f1a14;
+  --color-rail: #0d0e0f;
+  --color-chili: #ef7a5f;
+  --color-chili-deep: #f4967f;
+  --color-chili-wash: #3a2420;
+  --color-mustard: #e0b255;
+  --color-mustard-wash: #3a3220;
+  --color-herb: #7fd0a3;
+  --color-herb-wash: #26362d;
 }
 
 html {
   background: var(--color-paper);
   color: var(--color-ink);
   font-family: var(--font-sans);
-  font-size: 17px;
+  font-size: 16px;
   line-height: 1.55;
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
@@ -76,8 +104,11 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 600; line-height: 1.
 .btn:hover:not(:disabled) { background: var(--color-paper); border-color: var(--color-ink-faint); }
 .btn:active:not(:disabled) { transform: translateY(1px); }
 .btn:disabled { opacity: .5; }
-.btn-ink, .btn-brand { background: var(--color-brand); border-color: var(--color-brand); color: #fff; }
+.btn-ink, .btn-brand { background: var(--color-brand); border-color: var(--color-brand); color: var(--color-onbrand); }
 .btn-ink:hover:not(:disabled), .btn-brand:hover:not(:disabled) { background: var(--color-brand-deep); border-color: var(--color-brand-deep); }
+/* the one orange button: money changes hands */
+.btn-pay { background: var(--color-accent); border-color: var(--color-accent); color: #fff; }
+.btn-pay:hover:not(:disabled) { background: var(--color-accent-deep); border-color: var(--color-accent-deep); }
 .btn-danger { color: var(--color-chili-deep); border-color: var(--color-chili-wash); background: var(--color-slip); }
 .btn-danger:hover:not(:disabled) { background: var(--color-chili-wash); border-color: var(--color-chili); }
 .btn-quiet { border-color: transparent; background: transparent; }
@@ -105,9 +136,22 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 600; line-height: 1.
 /* the table tag */
 .stamp {
   display: inline-block; padding: .15rem .75rem; border-radius: 999px;
-  background: var(--color-brand); color: #fff; font-family: var(--font-display); font-weight: 600;
+  background: var(--color-brand); color: var(--color-onbrand); font-family: var(--font-display); font-weight: 600;
   letter-spacing: .02em;
 }
+
+/* ---------- the receipt panel: paper with a torn top and bottom ---------- */
+.receipt {
+  position: relative; background: var(--color-slip); border-radius: 6px; box-shadow: 0 10px 30px rgb(15 26 20 / .08);
+}
+.receipt::before, .receipt::after { content: ""; position: absolute; left: 0; right: 0; height: 10px; background-size: 16px 10px; background-repeat: repeat-x; }
+.receipt::before { top: -9px; background-image: linear-gradient(135deg, transparent 5.5px, var(--color-slip) 0), linear-gradient(225deg, transparent 5.5px, var(--color-slip) 0); }
+.receipt::after { bottom: -9px; background-image: linear-gradient(315deg, transparent 5.5px, var(--color-slip) 0), linear-gradient(45deg, transparent 5.5px, var(--color-slip) 0); }
+:root[data-theme="dark"] .receipt { box-shadow: 0 10px 30px rgb(0 0 0 / .4); }
+
+.theme-moon { display: none; }
+:root[data-theme="dark"] .theme-moon { display: inline; }
+:root[data-theme="dark"] .theme-sun { display: none; }
 
 /* ---------- chips / segmented toggle ---------- */
 .chip {
@@ -116,10 +160,10 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 600; line-height: 1.
   font-weight: 600; white-space: nowrap; transition: background-color .12s, color .12s;
 }
 .chip:hover { border-color: var(--color-ink-faint); }
-.chip[aria-pressed="true"], .chip[aria-selected="true"] { background: var(--color-brand); border-color: var(--color-brand); color: #fff; }
+.chip[aria-pressed="true"], .chip[aria-selected="true"] { background: var(--color-ink); border-color: var(--color-ink); color: var(--color-paper); }
 .seg { display: inline-flex; padding: 3px; gap: 2px; background: var(--color-paper-deep); border-radius: 999px; }
 .seg > * { display: inline-flex; align-items: center; min-height: 2.25rem; padding: 0 1rem; border-radius: 999px; font-weight: 600; color: var(--color-ink-soft); }
-.seg > [aria-current="page"], .seg > [aria-pressed="true"] { background: var(--color-slip); color: var(--color-brand); box-shadow: 0 1px 2px rgb(31 42 36 / .12); }
+.seg > [aria-current="page"], .seg > [aria-pressed="true"] { background: var(--color-slip); color: var(--color-ink); box-shadow: 0 1px 3px rgb(15 26 20 / .14); }
 
 /* ---------- dialog as bottom sheet (mobile) / modal (desktop) ---------- */
 dialog.sheet {
@@ -128,7 +172,7 @@ dialog.sheet {
   border: none; border-radius: 18px 18px 0 0; overflow: hidden;
 }
 dialog.sheet[open] { display: flex; flex-direction: column; animation: sheet-in .2s ease-out; }
-dialog.sheet::backdrop { background: rgb(31 42 36 / .5); }
+dialog.sheet::backdrop { background: rgb(15 26 20 / .55); }
 @media (min-width: 768px) {
   dialog.sheet { margin: auto; border-radius: 16px; max-height: 88dvh; }
   dialog.sheet.wide { max-width: 960px; }

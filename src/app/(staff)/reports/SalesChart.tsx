@@ -33,7 +33,7 @@ export function SalesChart({ series, hourly, from, to }: { series: Point[]; hour
           return (
             <g key={p.label}>
               <title>{`${hourly ? p.label + ":00" : p.label} · ${p.count} บิล · ฿${baht(p.total)}`}</title>
-              {p.total > 0 && <rect x={x} y={H - padB - h} width={barW} height={h} fill={p === peak ? "var(--color-brand)" : "#a9cdb6"} rx="4" />}
+              {p.total > 0 && <rect x={x} y={H - padB - h} width={barW} height={h} fill={p === peak ? "var(--color-accent)" : "var(--color-brand-wash)"} rx="6" />}
               {p.total > 0 && points.length <= 16 && (
                 <text x={x + barW / 2} y={H - padB - h - 5} textAnchor="middle" fontSize="11" fontWeight="600" fill="var(--color-ink-soft)" fontFamily="var(--font-sans)">{baht(p.total)}</text>
               )}
@@ -47,7 +47,7 @@ export function SalesChart({ series, hourly, from, to }: { series: Point[]; hour
         })}
       </svg>
       <figcaption className="num text-sm text-ink-faint">
-        {hourly ? "ชั่วโมงของวัน" : "วันที่"} · แท่งเขียวเข้ม = {hourly ? "ช่วงที่ขายดีที่สุด" : "วันที่ขายดีที่สุด"} (฿{baht(peak.total)})
+        {hourly ? "ชั่วโมงของวัน" : "วันที่"} · แท่งสีส้ม = {hourly ? "ช่วงที่ขายดีที่สุด" : "วันที่ขายดีที่สุด"} (฿{baht(peak.total)})
       </figcaption>
     </figure>
   );

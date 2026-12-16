@@ -27,7 +27,7 @@ export async function boothData(boothId: string) {
     prisma.menuItem.findMany({
       where: { boothId, active: true },
       orderBy: [{ sort: "asc" }, { name: "asc" }],
-      select: { id: true, name: true, price: true, trackStock: true, stock: true, category: { select: { id: true, name: true } } },
+      select: { id: true, name: true, price: true, imageUrl: true, trackStock: true, stock: true, category: { select: { id: true, name: true } } },
     }),
     prisma.order.findMany({
       where: { boothId, status: "PAID", paidAt: { gte: since } },
@@ -50,7 +50,7 @@ export async function boothData(boothId: string) {
   return {
     booth,
     categories: [...categories].map(([id, name]) => ({ id, name })),
-    items: items.map((i) => ({ id: i.id, name: i.name, price: i.price, trackStock: i.trackStock, stock: i.stock, categoryId: i.category?.id ?? null })),
+    items: items.map((i) => ({ id: i.id, name: i.name, price: i.price, imageUrl: i.imageUrl, trackStock: i.trackStock, stock: i.stock, categoryId: i.category?.id ?? null })),
     recent: recent.map((o) => ({
       id: o.id,
       label: `${booth.prefix}${o.queueNo ?? ""}`,

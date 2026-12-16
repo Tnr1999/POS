@@ -101,7 +101,7 @@ export function CheckoutSheet({ order, latest, shop, onClose, onPaid }: { order:
       footer={
         <div className="space-y-2">
           {error && <p role="alert" className="font-bold text-chili-deep">{error}</p>}
-          <button className="btn btn-brand btn-lg w-full" onClick={confirm} disabled={pending || short || changed}>
+          <button className="btn btn-pay btn-lg w-full" onClick={confirm} disabled={pending || short || changed}>
             {pending ? "กำลังบันทึก…" : `ยืนยันรับเงิน ฿${baht(t.total)}`}
           </button>
         </div>
