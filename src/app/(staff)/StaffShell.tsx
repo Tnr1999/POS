@@ -37,7 +37,7 @@ export function StaffShell({ role, shopName, children }: { role: Role; shopName:
   return (
     <div className="min-h-dvh md:grid md:grid-cols-[13.5rem_1fr] print:block">
       {/* tablet / desktop rail */}
-      <aside className="no-print sticky top-0 hidden h-dvh flex-col border-r border-line bg-paper-deep/60 px-3 py-5 md:flex">
+      <aside className="no-print sticky top-0 hidden h-dvh flex-col border-r border-line bg-slip px-3 py-5 md:flex">
         <div className="px-2">
           <p className="display text-xl leading-tight">{shopName}</p>
           <p className="mt-1 text-xs font-bold text-ink-faint">{owner ? "เจ้าของ" : "พนักงาน"}</p>
@@ -49,7 +49,7 @@ export function StaffShell({ role, shopName, children }: { role: Role; shopName:
               <Link
                 href={i.href}
                 aria-current={on(i) ? "page" : undefined}
-                className={`flex min-h-11 items-center gap-3 rounded-md px-3 font-display text-[.95rem] ${on(i) ? "bg-ink text-paper" : "text-ink-soft hover:bg-paper-deep"}`}
+                className={`flex min-h-11 items-center gap-3 rounded-md px-3 font-display text-[.95rem] ${on(i) ? "bg-brand text-white" : "text-ink-soft hover:bg-paper-deep"}`}
               >
                 {i.icon}
                 {i.label}
@@ -73,7 +73,7 @@ export function StaffShell({ role, shopName, children }: { role: Role; shopName:
             key={i.href}
             href={i.href}
             aria-current={barOn(i) ? "page" : undefined}
-            className={`flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 pt-2 font-display text-[.72rem] ${barOn(i) ? "text-chili" : "text-ink-faint"}`}
+            className={`flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 pt-2 font-display text-[.72rem] ${barOn(i) ? "text-brand" : "text-ink-faint"}`}
           >
             {i.icon}
             {i.label}

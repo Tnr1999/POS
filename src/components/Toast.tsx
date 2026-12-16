@@ -24,8 +24,8 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
         {items.map((t) => (
           <div
             key={t.id}
-            className={`pointer-events-auto max-w-md rounded-md border-[1.5px] px-4 py-2.5 text-[.95rem] font-bold ${
-              t.kind === "error" ? "border-chili bg-chili-wash text-chili-deep" : "border-ink bg-ink text-paper"
+            className={`pointer-events-auto max-w-md rounded-md border px-4 py-2.5 text-[.95rem] font-bold ${
+              t.kind === "error" ? "border-chili bg-chili-wash text-chili-deep" : "border-brand bg-brand text-white"
             }`}
           >
             {t.text}

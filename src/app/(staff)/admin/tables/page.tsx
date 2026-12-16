@@ -20,7 +20,7 @@ export default async function TablesAdmin() {
       </div>
       <p className="mt-2 text-ink-soft">ลูกค้าสแกน QR ที่โต๊ะเพื่อดูเมนูและสั่งอาหาร ออเดอร์จะเข้าบิลของโต๊ะนั้นอัตโนมัติ</p>
 
-      <div className="mt-5 rounded-md border-[1.5px] border-ink bg-slip p-4"><AddTable /></div>
+      <div className="mt-5 rounded-lg border border-line bg-slip p-4"><AddTable /></div>
 
       <ul className="mt-6 divide-y divide-line border-y border-line">
         {tables.length === 0 && <li className="py-6 text-center text-ink-faint">ยังไม่มีโต๊ะ เพิ่มโต๊ะแรกด้านบนได้เลย</li>}

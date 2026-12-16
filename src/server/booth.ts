@@ -22,7 +22,8 @@ export async function boothData(boothId: string) {
   if (!booth) return null;
   const since = dayStart(todayInShop());
 
-  const [items, recent, byMethod] = await Promise.all([
+  const queueDay = todayInShop();
+  const [items, recent, byMethod, lastQueue] = await Promise.all([
     prisma.menuItem.findMany({
       where: { boothId, active: true },
       orderBy: [{ sort: "asc" }, { name: "asc" }],
@@ -38,6 +39,7 @@ export async function boothData(boothId: string) {
       },
     }),
     prisma.order.groupBy({ by: ["payMethod"], where: { boothId, status: "PAID", paidAt: { gte: since } }, _sum: { total: true }, _count: true }),
+    prisma.order.aggregate({ where: { boothId, queueDay }, _max: { queueNo: true } }),
   ]);
 
   const categories = new Map<string, string>();
@@ -57,6 +59,7 @@ export async function boothData(boothId: string) {
       paidAt: (o.paidAt ?? new Date()).toISOString(),
       summary: o.items.map((i) => `${i.name}${i.qty > 1 ? ` ×${i.qty}` : ""}`).join(", "),
     })),
+    nextQueue: `${booth.prefix}${(lastQueue._max.queueNo ?? 0) + 1}`,
     today: { bills, total, cash: byMethod.find((m) => m.payMethod === "CASH")?._sum.total ?? 0 },
   };
 }

@@ -47,3 +47,4 @@ export function StatusMark({ status, size = 20 }: { status: "PENDING" | "PREPARI
 }
 
 export const STATUS_TEXT = { PENDING: "รอทำ", PREPARING: "กำลังทำ", SERVED: "เสิร์ฟแล้ว", CANCELLED: "ยกเลิก" } as const;
+export const IconSearch = (p: P) => <Svg {...p}><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></Svg>;

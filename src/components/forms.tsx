@@ -81,7 +81,7 @@ export function ConfirmButton({
             <button type="button" className="btn btn-lg flex-1" onClick={() => setOpen(false)} disabled={pending}>ไม่ทำ</button>
             <button
               type="button"
-              className="btn btn-chili btn-lg flex-1"
+              className="btn btn-brand btn-lg flex-1"
               disabled={pending}
               onClick={() =>
                 start(async () => {

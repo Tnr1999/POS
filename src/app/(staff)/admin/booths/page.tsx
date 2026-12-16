@@ -18,7 +18,7 @@ export default async function BoothsAdmin() {
         จากนั้นเปิดหน้า <Link className="underline" href="/booth">บูธ</Link> บนเครื่องที่จะใช้ขายและเลือกบูธของเครื่องนั้น
       </p>
 
-      <details className="mt-5 rounded-md border-[1.5px] border-ink bg-slip">
+      <details className="mt-5 rounded-lg border border-line bg-slip">
         <summary className="btn btn-quiet min-h-12 w-full cursor-pointer justify-start px-4 text-lg">+ เพิ่มบูธ</summary>
         <div className="border-t border-line p-4"><BoothForm /></div>
       </details>

@@ -99,7 +99,7 @@ export function KitchenBoard({ initial }: { initial: Initial }) {
 
       <main className="px-4 py-6 md:px-6">
         {groups.length === 0 ? (
-          <div className="rounded-md border-[1.5px] border-dashed border-line px-6 py-16 text-center">
+          <div className="rounded-md border border-dashed border-line px-6 py-16 text-center">
             <p className="display text-xl">ไม่มีออเดอร์ค้างในครัว</p>
             <p className="mt-1 text-ink-faint">ออเดอร์ใหม่จะขึ้นที่นี่เอง ไม่ต้องรีเฟรช</p>
           </div>

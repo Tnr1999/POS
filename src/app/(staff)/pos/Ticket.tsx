@@ -135,7 +135,7 @@ export function Ticket({ order, onAdd, onPay, refresh }: { order: BoardOrder; on
         <button className="btn" onClick={onAdd}>
           <IconPlus width={18} height={18} /> เพิ่ม
         </button>
-        <button className="btn btn-chili" onClick={onPay} disabled={subtotal === 0}>คิดเงิน</button>
+        <button className="btn btn-brand" onClick={onPay} disabled={subtotal === 0}>คิดเงิน</button>
       </footer>
     </article>
   );

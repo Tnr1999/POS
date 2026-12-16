@@ -1,0 +1,113 @@
+import { baht } from "@/lib/money";
+import { clock } from "@/lib/time";
+import type { Report } from "@/server/reports";
+import { SalesChart } from "@/app/(staff)/reports/SalesChart";
+
+const METHOD = { CASH: "เงินสด", PROMPTPAY: "พร้อมเพย์", CARD: "บัตร" } as const;
+
+/** Section card used by the whole dashboard. */
+export function Panel({ title, aside, children, className = "" }: { title: string; aside?: React.ReactNode; children: React.ReactNode; className?: string }) {
+  return (
+    <section className={`card p-4 md:p-5 ${className}`}>
+      <div className="flex items-baseline justify-between gap-3">
+        <h2 className="text-lg">{title}</h2>
+        {aside && <span className="text-sm text-ink-faint">{aside}</span>}
+      </div>
+      <div className="mt-3">{children}</div>
+    </section>
+  );
+}
+
+function Kpi({ label, value, hint, primary }: { label: string; value: string; hint?: string; primary?: boolean }) {
+  return (
+    <div className={`rounded-lg p-4 ${primary ? "bg-brand text-white" : "card"}`}>
+      <p className={`text-sm font-bold ${primary ? "text-white/85" : "text-ink-faint"}`}>{label}</p>
+      <p className="num display mt-1 text-3xl leading-tight md:text-4xl">{value}</p>
+      {hint && <p className={`num mt-0.5 text-sm ${primary ? "text-white/85" : "text-ink-faint"}`}>{hint}</p>}
+    </div>
+  );
+}
+
+/**
+ * The summary screen shared by the owner's report and each booth's "สรุปยอดวันนี้":
+ * four numbers, the hour-by-hour bars, best sellers, latest bills and how people paid.
+ */
+export function Dashboard({ r, period }: { r: Report; period: string }) {
+  const methodTotal = r.byMethod.reduce((s, m) => s + m.total, 0) || 1;
+  const topMax = Math.max(1, ...r.top.map((t) => t.qty));
+  return (
+    <div className="space-y-3 md:space-y-4">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <Kpi primary label="ยอดขายรวม" value={`฿${baht(r.total)}`} hint={period} />
+        <Kpi label="จำนวนบิล" value={String(r.bills)} hint="บิลที่ชำระแล้ว" />
+        <Kpi label="เฉลี่ยต่อบิล" value={`฿${baht(r.average)}`} />
+        <Kpi label="จำนวนชิ้นที่ขาย" value={String(r.itemsSold)} />
+      </div>
+
+      {r.bills === 0 ? (
+        <p className="card border-dashed px-4 py-10 text-center text-ink-faint">ไม่มีบิลที่ชำระในช่วงนี้</p>
+      ) : (
+        <>
+          <Panel title={r.singleDay ? "ยอดขายรายชั่วโมง" : "ยอดขายรายวัน"}>
+            <SalesChart series={r.series} hourly={r.singleDay} from={r.from} to={r.to} />
+          </Panel>
+
+          <div className="grid gap-3 md:gap-4 lg:grid-cols-2">
+            <Panel title="เมนูขายดี">
+              <ol className="divide-y divide-line">
+                {r.top.map((t, i) => (
+                  <li key={t.name} className="flex items-center gap-3 py-2">
+                    <span className="num display grid h-7 w-7 shrink-0 place-items-center rounded-full bg-brand-wash text-sm text-brand">{i + 1}</span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block leading-tight">{t.name}</span>
+                      <span className="mt-1 block h-1.5 overflow-hidden rounded-full bg-paper"><span className="block h-full rounded-full bg-brand" style={{ width: `${(t.qty / topMax) * 100}%` }} /></span>
+                    </span>
+                    <span className="num text-sm text-ink-soft">{t.qty} ชิ้น</span>
+                    <span className="num display w-20 text-right">฿{baht(t.revenue)}</span>
+                  </li>
+                ))}
+              </ol>
+            </Panel>
+
+            <Panel title="ช่องทางชำระเงิน">
+              <ul className="num space-y-3">
+                {r.byMethod.map((m) => {
+                  const pct = Math.round((m.total / methodTotal) * 100);
+                  return (
+                    <li key={m.method}>
+                      <div className="flex items-baseline justify-between">
+                        <span>{METHOD[m.method!]} <span className="text-sm text-ink-faint">· {m.count} บิล</span></span>
+                        <span className="display">฿{baht(m.total)} <span className="text-sm text-ink-faint">{pct}%</span></span>
+                      </div>
+                      <div className="mt-1 h-2 overflow-hidden rounded-full bg-paper" role="img" aria-label={`${METHOD[m.method!]} ${pct}%`}>
+                        <div className="h-full rounded-full bg-brand" style={{ width: `${pct}%` }} />
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            </Panel>
+          </div>
+
+          <Panel title="บิลล่าสุด">
+            <table className="num w-full text-left">
+              <thead className="text-sm text-ink-faint">
+                <tr><th className="pb-2 font-bold">บิล</th><th className="pb-2 font-bold">เวลา</th><th className="pb-2 font-bold">ชำระ</th><th className="pb-2 text-right font-bold">ยอด</th></tr>
+              </thead>
+              <tbody className="divide-y divide-line">
+                {r.recent.map((b) => (
+                  <tr key={b.id}>
+                    <td className="display py-2">{b.label}</td>
+                    <td className="py-2 text-ink-soft">{clock(b.paidAt)}</td>
+                    <td className="py-2 text-ink-soft">{b.method ? METHOD[b.method] : ""}</td>
+                    <td className="display py-2 text-right">฿{baht(b.total)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </Panel>
+        </>
+      )}
+    </div>
+  );
+}

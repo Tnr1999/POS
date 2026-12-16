@@ -14,14 +14,14 @@ export default async function BoothPicker() {
       <h1 className="text-2xl md:text-3xl">เลือกบูธของเครื่องนี้</h1>
       <p className="mt-2 text-ink-soft">เลือกครั้งเดียว แล้วกด “เพิ่มลงหน้าจอหลัก” ของเบราว์เซอร์ จะเปิดเข้าบูธนี้ได้ทันทีโดยไม่ต้องเลือกซ้ำ</p>
       {booths.length === 0 ? (
-        <p className="mt-8 rounded-md border-[1.5px] border-dashed border-line px-4 py-10 text-center text-ink-faint">
+        <p className="mt-8 rounded-md border border-dashed border-line px-4 py-10 text-center text-ink-faint">
           ยังไม่มีบูธ{role === "OWNER" ? <> — <Link className="underline" href="/admin/booths">สร้างบูธที่นี่</Link></> : " ให้เจ้าของร้านสร้างบูธก่อน"}
         </p>
       ) : (
         <ul className="mt-6 grid gap-3 sm:grid-cols-2">
           {booths.map((b) => (
             <li key={b.id}>
-              <Link href={`/booth/${b.id}`} className="flex min-h-24 items-center gap-4 rounded-md border-[1.5px] border-ink bg-slip px-5 py-4 hover:bg-paper-deep/60">
+              <Link href={`/booth/${b.id}`} className="flex min-h-24 items-center gap-4 rounded-lg border border-line bg-slip px-5 py-4 hover:bg-paper-deep/60">
                 <IconBag width={28} height={28} />
                 <span>
                   <span className="display block text-xl">{b.name}</span>

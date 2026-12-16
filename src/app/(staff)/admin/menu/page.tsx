@@ -20,7 +20,7 @@ export default async function MenuAdmin() {
     <main className="mx-auto max-w-3xl px-4 py-6 md:px-6">
       <h1 className="text-2xl md:text-3xl">เมนู</h1>
 
-      <details className="mt-5 rounded-md border-[1.5px] border-ink bg-slip">
+      <details className="mt-5 rounded-lg border border-line bg-slip">
         <summary className="btn btn-quiet min-h-12 w-full cursor-pointer justify-start px-4 text-lg">+ เพิ่มเมนูใหม่</summary>
         <div className="border-t border-line p-4"><ItemForm categories={menu.categories} booths={booths} /></div>
       </details>
