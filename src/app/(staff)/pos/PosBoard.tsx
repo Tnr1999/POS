@@ -60,7 +60,7 @@ export function PosBoard({ initial, menu, shop }: { initial: Initial; menu: Menu
 
       <main className="px-4 py-6 md:px-6">
         {shown.length === 0 ? (
-          <div className="rounded-md border border-dashed border-line px-6 py-14 text-center">
+          <div className="rounded-md border-2 border-dashed border-bd px-6 py-14 text-center">
             <p className="display text-xl">{data.orders.length === 0 ? "ยังไม่มีบิลที่เปิดอยู่" : "ไม่มีบิลในหมวดนี้"}</p>
             <p className="mt-1 text-ink-faint">
               {data.orders.length === 0 ? "เลือกโต๊ะว่างด้านล่าง หรือรอลูกค้าสแกน QR สั่งอาหาร" : "ลองเลือกหมวดอื่น"}

@@ -110,7 +110,7 @@ export function CustomerApp({ token, shopName, menu, initial, extras }: { token:
               className={`display relative min-h-12 flex-1 border-b-[3px] px-3 text-[1.02rem] ${tab === k ? "border-brand text-brand" : "border-transparent text-ink-faint"}`}
             >
               {label}
-              {k === "order" && billItems.length > 0 && <span className="num ml-1.5 rounded-full bg-brand px-2 text-xs text-onbrand">{billItems.length}</span>}
+              {k === "order" && billItems.length > 0 && <span className="num ml-1.5 rounded-full bg-accent px-2 text-xs text-white">{billItems.length}</span>}
             </button>
           ))}
         </div>
