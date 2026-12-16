@@ -1,180 +1,49 @@
-// Small shared line-icon set — inline SVG, stroke-based, currentColor, no
-// icon library dependency. Kept minimal on purpose: these back the bottom
-// nav, search field, and a few buttons, not a general icon system.
+import type { SVGProps } from "react";
 
-type IconProps = { className?: string };
-
-const base = {
-  viewBox: "0 0 24 24",
-  fill: "none",
-  stroke: "currentColor",
-  strokeWidth: 1.8,
-  strokeLinecap: "round" as const,
-  strokeLinejoin: "round" as const,
-};
-
-export function SearchIcon({ className }: IconProps) {
+/** A small hand-set icon family: 24px grid, 1.75 stroke, round joins. */
+function Svg({ children, ...p }: SVGProps<SVGSVGElement>) {
   return (
-    <svg {...base} className={className} aria-hidden="true">
-      <circle cx="11" cy="11" r="7" />
-      <path d="m21 21-4.3-4.3" />
+    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" {...p}>
+      {children}
+    </svg>
+  );
+}
+type P = SVGProps<SVGSVGElement>;
+
+export const IconBoard = (p: P) => <Svg {...p}><rect x="3.5" y="4" width="7" height="9" rx="1"/><rect x="13.5" y="4" width="7" height="5" rx="1"/><rect x="13.5" y="12" width="7" height="8" rx="1"/><rect x="3.5" y="16" width="7" height="4" rx="1"/></Svg>;
+export const IconPot = (p: P) => <Svg {...p}><path d="M4 11h16v5a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4v-5Z"/><path d="M2.5 11h19M9 7c0-1.5 1.2-1.5 1.2-3M14 7c0-1.5 1.2-1.5 1.2-3"/></Svg>;
+export const IconChart = (p: P) => <Svg {...p}><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></Svg>;
+export const IconMenu = (p: P) => <Svg {...p}><path d="M5 5h14M5 12h14M5 19h9"/></Svg>;
+export const IconTable = (p: P) => <Svg {...p}><path d="M3 9h18M6 9v10M18 9v10M5 5h14l1 4H4l1-4Z"/></Svg>;
+export const IconBox = (p: P) => <Svg {...p}><path d="M3.5 7.5 12 3l8.5 4.5v9L12 21l-8.5-4.5v-9Z"/><path d="M3.5 7.5 12 12l8.5-4.5M12 12v9"/></Svg>;
+export const IconGear = (p: P) => <Svg {...p}><circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M18.7 5.3l-2.1 2.1M7.4 16.6l-2.1 2.1"/></Svg>;
+export const IconPlus = (p: P) => <Svg {...p}><path d="M12 5v14M5 12h14"/></Svg>;
+export const IconMinus = (p: P) => <Svg {...p}><path d="M5 12h14"/></Svg>;
+export const IconClose = (p: P) => <Svg {...p}><path d="M6 6l12 12M18 6 6 18"/></Svg>;
+export const IconCheck = (p: P) => <Svg {...p}><path d="m5 12.5 4.5 4.5L19 7.5"/></Svg>;
+export const IconPrint = (p: P) => <Svg {...p}><path d="M7 9V3.5h10V9M7 17H4.5v-6.5h15V17H17"/><rect x="7" y="14" width="10" height="6.5"/></Svg>;
+export const IconUndo = (p: P) => <Svg {...p}><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></Svg>;
+export const IconBag = (p: P) => <Svg {...p}><path d="M5 8h14l-1 12H6L5 8Z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></Svg>;
+export const IconLogout = (p: P) => <Svg {...p}><path d="M14 4h5v16h-5M10 8l-4 4 4 4M6 12h10"/></Svg>;
+export const IconWifiOff = (p: P) => <Svg {...p}><path d="M3 3l18 18M8.5 16.5a5 5 0 0 1 7 0M5 12.5a10 10 0 0 1 3-2M12 20h.01M19 12.5a10 10 0 0 0-8-2.8"/></Svg>;
+export const IconSound = (p: P) => <Svg {...p}><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5H4Z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/></Svg>;
+export const IconSoundOff = (p: P) => <Svg {...p}><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5H4Z"/><path d="m16 9.5 5 5M21 9.5l-5 5"/></Svg>;
+export const IconQr = (p: P) => <Svg {...p}><rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><path d="M14 14h3v3M20 14v.01M14 20h3M20 17v3"/></Svg>;
+
+/**
+ * Item status as a filling plate, so state never depends on colour alone:
+ * empty = waiting, half = cooking, full = served.
+ */
+export function StatusMark({ status, size = 20 }: { status: "PENDING" | "PREPARING" | "SERVED" | "CANCELLED"; size?: number }) {
+  const color = status === "SERVED" ? "var(--color-herb)" : status === "PREPARING" ? "var(--color-mustard)" : "var(--color-ink-faint)";
+  return (
+    <svg viewBox="0 0 20 20" width={size} height={size} aria-hidden="true" style={{ color }}>
+      <circle cx="10" cy="10" r="8" fill="none" stroke="currentColor" strokeWidth="1.8" />
+      {status === "PREPARING" && <path d="M10 2a8 8 0 0 1 0 16Z" fill="currentColor" />}
+      {status === "SERVED" && <circle cx="10" cy="10" r="5" fill="currentColor" />}
+      {status === "CANCELLED" && <path d="M5 5l10 10" stroke="currentColor" strokeWidth="1.8" />}
     </svg>
   );
 }
 
-export function PlusIcon({ className }: IconProps) {
-  return (
-    <svg {...base} className={className} aria-hidden="true">
-      <path d="M12 5v14M5 12h14" />
-    </svg>
-  );
-}
-
-export function EditIcon({ className }: IconProps) {
-  return (
-    <svg {...base} className={className} aria-hidden="true">
-      <path d="M12 20h9" />
-      <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z" />
-    </svg>
-  );
-}
-
-export function TrashIcon({ className }: IconProps) {
-  return (
-    <svg {...base} className={className} aria-hidden="true">
-      <path d="M3 6h18" />
-      <path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
-      <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
-      <path d="M10 11v6M14 11v6" />
-    </svg>
-  );
-}
-
-export function CopyIcon({ className }: IconProps) {
-  return (
-    <svg {...base} className={className} aria-hidden="true">
-      <rect x="9" y="9" width="12" height="12" rx="2" />
-      <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
-    </svg>
-  );
-}
-
-export function CloseIcon({ className }: IconProps) {
-  return (
-    <svg {...base} className={className} aria-hidden="true">
-      <path d="M18 6 6 18M6 6l12 12" />
-    </svg>
-  );
-}
-
-/** Small dish/bowl mark — the restaurant identity glyph next to "บ้านอร่อย". */
-export function DishMarkIcon({ className }: IconProps) {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
-      <path
-        d="M4 13a8 8 0 0 0 16 0"
-        stroke="currentColor"
-        strokeWidth="1.8"
-        strokeLinecap="round"
-      />
-      <path
-        d="M2 13h20"
-        stroke="currentColor"
-        strokeWidth="1.8"
-        strokeLinecap="round"
-      />
-      <path
-        d="M12 4c1.4 1.4 1.4 3.4 0 4.8"
-        stroke="currentColor"
-        strokeWidth="1.8"
-        strokeLinecap="round"
-      />
-    </svg>
-  );
-}
-
-export function UtensilsIcon({ className }: IconProps) {
-  return (
-    <svg {...base} className={className} aria-hidden="true">
-      <path d="M7 2v6a2 2 0 0 0 2 2v12" />
-      <path d="M7 2v6M11 2v6" />
-      <path d="M17 2c-1.5 1.5-2 4-2 7 0 1.5.5 2.5 2 3v10" />
-    </svg>
-  );
-}
-
-export function MenuBookIcon({ className }: IconProps) {
-  return (
-    <svg {...base} className={className} aria-hidden="true">
-      <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
-      <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2Z" />
-      <path d="M9 7h7M9 11h7" />
-    </svg>
-  );
-}
-
-export function BoxIcon({ className }: IconProps) {
-  return (
-    <svg {...base} className={className} aria-hidden="true">
-      <path d="M21 8 12 3 3 8l9 5 9-5Z" />
-      <path d="M3 8v9l9 5 9-5V8" />
-      <path d="M12 13v9" />
-    </svg>
-  );
-}
-
-export function QrIcon({ className }: IconProps) {
-  return (
-    <svg {...base} className={className} aria-hidden="true">
-      <rect x="3" y="3" width="7" height="7" rx="1" />
-      <rect x="14" y="3" width="7" height="7" rx="1" />
-      <rect x="3" y="14" width="7" height="7" rx="1" />
-      <path d="M14 14h3v3h-3zM19 14h2M14 19h2M19 19h2v2" />
-    </svg>
-  );
-}
-
-export function ChartIcon({ className }: IconProps) {
-  return (
-    <svg {...base} className={className} aria-hidden="true">
-      <path d="M3 3v18h18" />
-      <path d="M7 15v3M12 10v8M17 6v12" />
-    </svg>
-  );
-}
-
-export function HomeIcon({ className }: IconProps) {
-  return (
-    <svg {...base} className={className} aria-hidden="true">
-      <path d="M3 11l9-8 9 8" />
-      <path d="M5 10v10a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1V10" />
-    </svg>
-  );
-}
-
-export function ReceiptIcon({ className }: IconProps) {
-  return (
-    <svg {...base} className={className} aria-hidden="true">
-      <path d="M6 2h12v19l-3-2-3 2-3-2-3 2V2Z" />
-      <path d="M9 8h6M9 12h6" />
-    </svg>
-  );
-}
-
-export function ChatIcon({ className }: IconProps) {
-  return (
-    <svg {...base} className={className} aria-hidden="true">
-      <path d="M4 4h16v12H8l-4 4V4Z" />
-      <path d="M8 9h8M8 12h5" />
-    </svg>
-  );
-}
-
-export function BellIcon({ className }: IconProps) {
-  return (
-    <svg {...base} className={className} aria-hidden="true">
-      <path d="M6 10a6 6 0 0 1 12 0c0 4 1.5 5.5 2 6H4c.5-.5 2-2 2-6Z" />
-      <path d="M10 20a2 2 0 0 0 4 0" />
-    </svg>
-  );
-}
+export const STATUS_TEXT = { PENDING: "รอทำ", PREPARING: "กำลังทำ", SERVED: "เสิร์ฟแล้ว", CANCELLED: "ยกเลิก" } as const;

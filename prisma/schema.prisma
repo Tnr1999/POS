@@ -1,5 +1,6 @@
-// Prisma schema for the POS app.
-// Money amounts are stored as integers in satang (1 THB = 100 satang) to avoid float rounding errors.
+// POS schema.
+// Money is stored as integer satang (1 THB = 100 satang) so nothing ever rounds as a float.
+// Rates (VAT, service charge) are integer basis points: 700 = 7.00 %.
 
 generator client {
   provider = "prisma-client"
@@ -10,83 +11,159 @@ datasource db {
   provider = "postgresql"
 }
 
+enum OrderType {
+  DINE_IN
+  TAKEAWAY
+}
+
+enum OrderStatus {
+  OPEN
+  PAID
+  CANCELLED
+}
+
+enum ItemStatus {
+  PENDING
+  PREPARING
+  SERVED
+  CANCELLED
+}
+
+enum ItemSource {
+  STAFF
+  CUSTOMER
+}
+
+enum PayMethod {
+  CASH
+  PROMPTPAY
+  CARD
+}
+
+enum StockReason {
+  SALE
+  RESTORE
+  RESTOCK
+  ADJUST
+}
+
+// One row only (id = 1). Edited from /admin/settings.
+model Shop {
+  id            Int     @id @default(1)
+  name          String  @default("ร้านของฉัน")
+  vatBp         Int     @default(0)
+  // true: menu prices already include VAT (VAT is only shown on the receipt)
+  vatIncluded   Boolean @default(true)
+  serviceBp     Int     @default(0)
+  promptPayId   String? // phone number or 13-digit tax/citizen id
+  receiptFooter String? @default("ขอบคุณที่มาอุดหนุนครับ")
+}
+
 model Category {
-  id        String     @id @default(cuid())
-  name      String
-  sortOrder Int        @default(0)
-  menuItems MenuItem[]
+  id    String     @id @default(cuid())
+  name  String
+  sort  Int        @default(0)
+  items MenuItem[]
 }
 
 model MenuItem {
-  id             String          @id @default(cuid())
-  name           String
-  description    String?
-  price          Int
-  imageUrl       String?
-  active         Boolean         @default(true)
-  isFeatured     Boolean         @default(false)
-  trackStock     Boolean         @default(false)
-  stock          Int             @default(0)
-  categoryId     String?
-  category       Category?       @relation(fields: [categoryId], references: [id])
-  orderItems     OrderItem[]
-  stockMovements StockMovement[]
-  createdAt      DateTime        @default(now())
+  id          String          @id @default(cuid())
+  name        String
+  description String?
+  price       Int
+  imageUrl    String?
+  active      Boolean         @default(true)
+  sort        Int             @default(0)
+  trackStock  Boolean         @default(false)
+  stock       Int             @default(0)
+  categoryId  String?
+  category    Category?       @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  orderItems  OrderItem[]
+  movements   StockMovement[]
+  createdAt   DateTime        @default(now())
 
   @@index([categoryId])
+  @@index([active, sort])
 }
 
-// type: SALE (order placed) | RESTORE (order/item cancelled) | RESTOCK | ADJUSTMENT
 model StockMovement {
-  id         String   @id @default(cuid())
+  id         String      @id @default(cuid())
   menuItemId String
-  menuItem   MenuItem @relation(fields: [menuItemId], references: [id], onDelete: Cascade)
-  type       String
-  qtyChange  Int
+  menuItem   MenuItem    @relation(fields: [menuItemId], references: [id], onDelete: Cascade)
+  reason     StockReason
+  delta      Int
+  balance    Int
   note       String?
-  createdAt  DateTime @default(now())
+  orderId    String?
+  createdAt  DateTime    @default(now())
 
-  @@index([menuItemId])
+  @@index([menuItemId, createdAt])
 }
 
 model Table {
-  id        String   @id @default(cuid())
-  name      String
-  token     String   @unique
-  orders    Order[]
-  createdAt DateTime @default(now())
+  id     String  @id @default(cuid())
+  name   String
+  sort   Int     @default(0)
+  // Static QR identity printed on the table. Rotating it invalidates the old QR.
+  token  String  @unique
+  orders Order[]
+
+  @@index([sort])
 }
 
-// status: OPEN | PAID | CANCELLED
-// type: DINE_IN | TAKEAWAY
 model Order {
   id        String      @id @default(cuid())
+  // Human-friendly running number, printed on the receipt.
+  no        Int         @unique @default(autoincrement())
+  type      OrderType   @default(DINE_IN)
+  status    OrderStatus @default(OPEN)
   tableId   String?
   table     Table?      @relation(fields: [tableId], references: [id], onDelete: SetNull)
-  type      String      @default("DINE_IN")
-  status    String      @default("OPEN")
   note      String?
   items     OrderItem[]
   createdAt DateTime    @default(now())
+  updatedAt DateTime    @updatedAt
   paidAt    DateTime?
 
-  @@index([tableId])
-  @@index([status])
+  // Frozen at payment time so a receipt never changes when rates or prices change later.
+  payMethod       PayMethod?
+  subtotal        Int?
+  discount        Int?
+  serviceBp       Int?
+  serviceAmount   Int?
+  vatBp           Int?
+  vatIncluded     Boolean?
+  vatAmount       Int?
+  total           Int?
+  received        Int?
+  change          Int?
+
+  // Extra DB-level rule, added by hand in the migration SQL:
+  //   one OPEN order per table  ->  UNIQUE ("tableId") WHERE status = 'OPEN'
+  @@index([status, paidAt])
+  @@index([tableId, status])
+  @@index([updatedAt])
 }
 
-// status: PENDING | PREPARING | SERVED | CANCELLED
 model OrderItem {
-  id         String    @id @default(cuid())
-  orderId    String
-  order      Order     @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  menuItemId String?
-  menuItem   MenuItem? @relation(fields: [menuItemId], references: [id], onDelete: SetNull)
-  name       String
-  price      Int
-  qty        Int       @default(1)
-  note       String?
-  status     String    @default("PENDING")
-  createdAt  DateTime  @default(now())
+  id            String     @id @default(cuid())
+  orderId       String
+  order         Order      @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  menuItemId    String?
+  menuItem      MenuItem?  @relation(fields: [menuItemId], references: [id], onDelete: SetNull)
+  // name/price are snapshots: editing the menu never rewrites history.
+  name          String
+  price         Int
+  qty           Int        @default(1)
+  note          String?
+  status        ItemStatus @default(PENDING)
+  source        ItemSource @default(STAFF)
+  // "<submissionId>:<lineIndex>" - lets a retried request be recognised and ignored.
+  submissionKey String?    @unique
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
 
   @@index([orderId])
+  @@index([status, createdAt])
+  @@index([updatedAt])
 }

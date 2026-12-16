@@ -1,12 +1,18 @@
 "use client";
 
-export function PrintButton({ label = "พิมพ์" }: { label?: string }) {
+import { useEffect } from "react";
+import { IconPrint } from "@/components/icons";
+
+export function PrintButton({ auto }: { auto: boolean }) {
+  useEffect(() => {
+    if (auto) {
+      const t = setTimeout(() => window.print(), 300); // let fonts settle first
+      return () => clearTimeout(t);
+    }
+  }, [auto]);
   return (
-    <button
-      onClick={() => window.print()}
-      className="no-print bg-(--brand) text-(--brand-foreground) rounded-lg px-4 py-2 font-medium"
-    >
-      {label}
+    <button className="btn btn-ink flex-1" onClick={() => window.print()}>
+      <IconPrint width={20} height={20} /> พิมพ์
     </button>
   );
 }

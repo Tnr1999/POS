@@ -1,95 +1,69 @@
-import { PrismaClient } from "../src/generated/prisma/client";
+import "dotenv/config";
+import { randomBytes } from "node:crypto";
 import { PrismaPg } from "@prisma/adapter-pg";
-import { nanoid } from "nanoid";
+import { PrismaClient } from "../src/generated/prisma/client";
 
-const adapter = new PrismaPg({ connectionString: process.env.DATABASE_URL });
-const prisma = new PrismaClient({ adapter });
+const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }) });
 
+/** Sample data so a fresh install can be tried straight away. Safe to re-run: does nothing if a menu exists. */
 async function main() {
-  const drinks = await prisma.category.upsert({
-    where: { id: "cat-drinks" },
-    update: { name: "เครื่องดื่ม", sortOrder: 1 },
-    create: { id: "cat-drinks", name: "เครื่องดื่ม", sortOrder: 1 },
-  });
-  const food = await prisma.category.upsert({
-    where: { id: "cat-food" },
-    update: { name: "อาหารจานเดียว", sortOrder: 0 },
-    create: { id: "cat-food", name: "อาหารจานเดียว", sortOrder: 0 },
-  });
-
-  const menuItems = [
-    {
-      id: "item-fried-rice",
-      name: "ข้าวผัดหมู",
-      description: "ข้าวผัดหอม ๆ คลุกเคล้ากับหมูสับ ไข่ และผักสด เสิร์ฟร้อน ๆ",
-      price: 5000,
-      categoryId: food.id,
-      isFeatured: true,
-    },
-    {
-      id: "item-pad-thai",
-      name: "ผัดไทย",
-      description: "เส้นจันท์ผัดรสเปรี้ยวหวานกำลังดี ใส่กุ้งสด ถั่วงอก และไข่",
-      price: 6000,
-      categoryId: food.id,
-      isFeatured: true,
-    },
-    {
-      id: "item-som-tum",
-      name: "ส้มตำ",
-      description: "ส้มตำมะละกอรสแซ่บ เผ็ดปรับได้ตามใจคนกิน",
-      price: 4500,
-      categoryId: food.id,
-      isFeatured: false,
-    },
-    {
-      id: "item-tea",
-      name: "ชาเย็น",
-      description: "ชาไทยเข้มข้น หวานมัน เสิร์ฟเย็นชื่นใจ",
-      price: 2500,
-      categoryId: drinks.id,
-      isFeatured: false,
-    },
-    {
-      id: "item-water",
-      name: "น้ำเปล่า",
-      description: null,
-      price: 1000,
-      categoryId: drinks.id,
-      isFeatured: false,
-    },
-  ];
-
-  for (const item of menuItems) {
-    await prisma.menuItem.upsert({
-      where: { id: item.id },
-      update: item,
-      create: item,
-    });
+  if ((await prisma.menuItem.count()) > 0) {
+    console.log("Menu already has items - seed skipped.");
+    return;
   }
 
-  const tables = [
-    { id: "table-1", name: "โต๊ะ 1" },
-    { id: "table-2", name: "โต๊ะ 2" },
-    { id: "table-3", name: "โต๊ะ 3" },
-  ];
+  await prisma.shop.upsert({
+    where: { id: 1 },
+    update: {},
+    create: { id: 1, name: "ครัวบ้านสวน", vatBp: 0, serviceBp: 0, vatIncluded: true, receiptFooter: "ขอบคุณที่มาอุดหนุนครับ แวะมาอีกนะ" },
+  });
 
-  for (const table of tables) {
-    await prisma.table.upsert({
-      where: { id: table.id },
-      update: {},
-      create: { ...table, token: nanoid(12) },
-    });
+  const menu: Record<string, { name: string; price: number; desc?: string; stock?: number }[]> = {
+    "จานเดียว": [
+      { name: "ข้าวกะเพราหมูสับไข่ดาว", price: 6000, desc: "เผ็ดกลาง ราดไข่ดาวกรอบ" },
+      { name: "ข้าวผัดปู", price: 8000, desc: "เนื้อปูแท้ ไม่ใส่ผงชูรส" },
+      { name: "ผัดไทยกุ้งสด", price: 7500 },
+      { name: "ข้าวหมูกรอบผัดพริกเกลือ", price: 7000 },
+    ],
+    "กับข้าว": [
+      { name: "ต้มยำกุ้งน้ำข้น", price: 18000, desc: "กุ้งแม่น้ำ 4 ตัว เหมาะแบ่งกัน 2–3 คน" },
+      { name: "ปลากะพงทอดน้ำปลา", price: 29000, desc: "ตัวเล็ก ทอดกรอบทั้งตัว", stock: 4 },
+      { name: "ยำวุ้นเส้นทะเล", price: 12000 },
+      { name: "ไข่เจียวหมูสับ", price: 5000 },
+    ],
+    "เครื่องดื่ม": [
+      { name: "ชาเย็น", price: 4500 },
+      { name: "มะนาวโซดา", price: 4000 },
+      { name: "น้ำเปล่า", price: 1500 },
+      { name: "กาแฟเย็น", price: 5500 },
+    ],
+    "ของหวาน": [
+      { name: "ข้าวเหนียวมะม่วง", price: 9000, desc: "มะม่วงน้ำดอกไม้ ตามฤดูกาล", stock: 6 },
+      { name: "บัวลอยไข่หวาน", price: 6000 },
+    ],
+  };
+
+  let catSort = 0;
+  let itemSort = 0;
+  for (const [catName, items] of Object.entries(menu)) {
+    const cat = await prisma.category.create({ data: { name: catName, sort: catSort++ } });
+    for (const it of items) {
+      const created = await prisma.menuItem.create({
+        data: {
+          name: it.name, price: it.price, description: it.desc ?? null, categoryId: cat.id, sort: itemSort++,
+          trackStock: it.stock !== undefined, stock: it.stock ?? 0,
+        },
+      });
+      if (it.stock !== undefined) {
+        await prisma.stockMovement.create({ data: { menuItemId: created.id, reason: "ADJUST", delta: it.stock, balance: it.stock, note: "สต็อกเริ่มต้น" } });
+      }
+    }
   }
 
-  console.log("Seed complete.");
+  for (let n = 1; n <= 6; n++) {
+    await prisma.table.create({ data: { name: `โต๊ะ ${n}`, sort: n, token: randomBytes(12).toString("base64url") } });
+  }
+  console.log("Seeded sample menu and 6 tables.");
 }
 
-main()
-  .catch((e) => {
-    console.error(e);
-    process.exit(1);
-  })
-  .finally(async () => {
-    await prisma.$disconnect();
-  });
+main().catch((e) => { console.error(e); process.exit(1); }).finally(() => prisma.$disconnect());

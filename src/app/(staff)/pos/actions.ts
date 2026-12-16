@@ -1,127 +1,79 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
-import { prisma } from "@/lib/prisma";
-import { requireStaff } from "@/lib/session";
-import { consumeStock, restoreStock } from "@/lib/stock";
+import { z } from "zod";
+import { explain, isDomainError } from "@/server/errors";
+import { cancelItem, cancelOrder, payOrder, placeOrder, stepItem } from "@/server/orders";
+import { requireRole } from "@/server/session";
 
-const ITEM_STATUS_ORDER = ["PENDING", "PREPARING", "SERVED"];
+export type Result<T = object> = ({ ok: true } & T) | { ok: false; error: string };
 
-export async function advanceOrderItemStatus(orderItemId: string) {
-  await requireStaff();
-  const item = await prisma.orderItem.findUnique({ where: { id: orderItemId } });
-  if (!item) return;
-
-  const currentIndex = ITEM_STATUS_ORDER.indexOf(item.status);
-  const next = ITEM_STATUS_ORDER[currentIndex + 1];
-  if (!next) return;
-
-  await prisma.orderItem.update({ where: { id: orderItemId }, data: { status: next } });
-  revalidatePath("/pos");
+async function guarded<T extends object>(fn: () => Promise<T>): Promise<Result<T>> {
+  try {
+    return { ok: true, ...(await fn()) };
+  } catch (e) {
+    if (!isDomainError(e)) console.error("staff action failed", e);
+    return { ok: false, error: explain(e) };
+  }
 }
 
-export async function addItemToOrder(orderId: string, menuItemId: string, qty: number) {
-  await requireStaff();
-  if (!Number.isInteger(qty) || qty <= 0) return;
+const line = z.object({
+  menuItemId: z.string().min(1).max(40),
+  qty: z.number().int().min(1).max(99),
+  note: z.string().max(120).nullish(),
+});
+const addInput = z.object({
+  orderId: z.string().max(40).optional(),
+  tableId: z.string().max(40).optional(),
+  type: z.enum(["TAKEAWAY", "DINE_IN"]).optional(),
+  note: z.string().max(200).nullish(),
+  submissionId: z.string().min(8).max(64),
+  lines: z.array(line).min(1).max(40),
+});
 
-  await prisma.$transaction(async (tx) => {
-    const [order, menuItem] = await Promise.all([
-      tx.order.findUnique({ where: { id: orderId } }),
-      tx.menuItem.findUnique({ where: { id: menuItemId } }),
-    ]);
-    if (!order || order.status !== "OPEN" || !menuItem) return;
-
-    const boundedQty = Math.min(qty, 50);
-    const ok = await consumeStock(tx, menuItem, boundedQty);
-    if (!ok) {
-      throw new Error(`${menuItem.name} มีสต็อกไม่พอ (เหลือ ${menuItem.stock})`);
-    }
-
-    await tx.orderItem.create({
-      data: {
-        orderId,
-        menuItemId: menuItem.id,
-        name: menuItem.name,
-        price: menuItem.price,
-        qty: boundedQty,
-        status: "PENDING",
-      },
-    });
+export async function addItemsAction(input: unknown): Promise<Result<{ orderId: string }>> {
+  await requireRole("STAFF");
+  const p = addInput.safeParse(input);
+  if (!p.success) return { ok: false, error: "ข้อมูลไม่ถูกต้อง" };
+  return guarded(async () => {
+    const r = await placeOrder({ ...p.data, source: "STAFF" });
+    return { orderId: r.orderId };
   });
-  revalidatePath("/pos");
 }
 
-export async function createWalkInOrder(
-  type: "DINE_IN" | "TAKEAWAY",
-  lines: { menuItemId: string; qty: number }[]
-): Promise<{ orderId: string | null; unavailable: string[] }> {
-  await requireStaff();
-  const validLines = lines.filter((l) => Number.isInteger(l.qty) && l.qty > 0);
-  if (validLines.length === 0) return { orderId: null, unavailable: [] };
+const status = z.enum(["PENDING", "PREPARING", "SERVED"]);
 
-  const menuItems = await prisma.menuItem.findMany({
-    where: { id: { in: validLines.map((l) => l.menuItemId) } },
-  });
-  const menuItemById = new Map(menuItems.map((m) => [m.id, m]));
-  const unavailable: string[] = [];
-
-  const orderId = await prisma.$transaction(async (tx) => {
-    const order = await tx.order.create({ data: { type, status: "OPEN" } });
-
-    for (const line of validLines) {
-      const menuItem = menuItemById.get(line.menuItemId);
-      if (!menuItem) continue;
-
-      const qty = Math.min(line.qty, 50);
-      const ok = await consumeStock(tx, menuItem, qty);
-      if (!ok) {
-        unavailable.push(menuItem.name);
-        continue;
-      }
-
-      await tx.orderItem.create({
-        data: {
-          orderId: order.id,
-          menuItemId: menuItem.id,
-          name: menuItem.name,
-          price: menuItem.price,
-          qty,
-          status: "PENDING",
-        },
-      });
-    }
-
-    return order.id;
-  });
-
-  revalidatePath("/pos");
-  return { orderId, unavailable };
+/** `changed:false` means someone else already moved it - the screen just refreshes. */
+export async function stepItemAction(itemId: string, from: string, dir: "forward" | "back" = "forward"): Promise<Result<{ changed: boolean }>> {
+  await requireRole("STAFF");
+  const s = status.safeParse(from);
+  if (!s.success || typeof itemId !== "string") return { ok: false, error: "ข้อมูลไม่ถูกต้อง" };
+  return guarded(async () => ({ changed: await stepItem(itemId, s.data, dir === "back" ? "back" : "forward") }));
 }
 
-export async function payOrder(orderId: string): Promise<void> {
-  await requireStaff();
-  await prisma.order.update({
-    where: { id: orderId },
-    data: { status: "PAID", paidAt: new Date() },
-  });
-  revalidatePath("/pos");
-  revalidatePath("/reports");
+export async function cancelItemAction(itemId: string): Promise<Result<{ changed: boolean }>> {
+  await requireRole("STAFF");
+  return guarded(async () => ({ changed: await cancelItem(String(itemId)) }));
 }
 
-export async function cancelOrder(orderId: string): Promise<void> {
-  await requireStaff();
-  await prisma.$transaction(async (tx) => {
-    const order = await tx.order.update({
-      where: { id: orderId },
-      data: { status: "CANCELLED" },
-      include: { items: true },
-    });
+export async function cancelOrderAction(orderId: string): Promise<Result<{ changed: boolean }>> {
+  await requireRole("STAFF");
+  return guarded(async () => ({ changed: await cancelOrder(String(orderId)) }));
+}
 
-    for (const item of order.items) {
-      if (item.menuItemId && item.status !== "CANCELLED") {
-        await restoreStock(tx, item.menuItemId, item.qty, "ยกเลิกออเดอร์");
-      }
-    }
+const payInput = z.object({
+  orderId: z.string().min(1).max(40),
+  method: z.enum(["CASH", "PROMPTPAY", "CARD"]),
+  discount: z.number().int().min(0).max(100_000_000).optional(),
+  received: z.number().int().min(0).max(1_000_000_000).optional(),
+});
+
+export async function payOrderAction(input: unknown): Promise<Result<{ orderId: string; total: number; change: number }>> {
+  await requireRole("STAFF");
+  const p = payInput.safeParse(input);
+  if (!p.success) return { ok: false, error: "ข้อมูลไม่ถูกต้อง" };
+  return guarded(async () => {
+    const { orderId, ...rest } = p.data;
+    const r = await payOrder(orderId, rest);
+    return { orderId: r.orderId, total: r.total, change: r.change };
   });
-  revalidatePath("/pos");
 }
