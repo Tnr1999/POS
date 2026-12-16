@@ -93,9 +93,9 @@ export function CustomerApp({ token, shopName, menu, initial, extras }: { token:
   const TONE = { PENDING: "neutral", PREPARING: "warn", SERVED: "ok", CANCELLED: "danger" } as const;
 
   return (
-    <div className="mx-auto min-h-dvh max-w-3xl pb-28">
+    <div className="mx-auto min-h-dvh max-w-3xl pb-28 min-[900px]:max-w-6xl min-[900px]:pb-10">
       <OnlineBanner stale={stale} />
-      <header className="flex items-center justify-between gap-3 px-4 pb-4 pt-6 sm:px-6">
+      <header className="flex items-center justify-between gap-3 px-4 pb-4 pt-6 sm:px-6 min-[900px]:px-8">
         <div className="min-w-0">
           <p className="hint">เมนูอาหาร</p>
           <h1 className="display truncate text-3xl leading-tight">{shopName}</h1>
@@ -103,17 +103,17 @@ export function CustomerApp({ token, shopName, menu, initial, extras }: { token:
         <Badge tone="sun" className="shrink-0 !min-h-10 !px-4 !text-base">{data.table.name}</Badge>
       </header>
 
-      <div className="sticky top-0 z-30 bg-paper/95 px-4 pb-2 pt-1 backdrop-blur-[2px] sm:px-6">
-        <div className="seg flex w-full" role="tablist" aria-label="เมนูหรือออเดอร์">
+      <div className="sticky top-0 z-30 bg-paper/95 px-4 pb-2 pt-1 backdrop-blur-[2px] sm:px-6 min-[900px]:px-8">
+        <div className="min-[900px]:hidden"><div className="seg flex w-full" role="tablist" aria-label="เมนูหรือออเดอร์">
           {([["menu", "เมนู"], ["order", "ออเดอร์ของโต๊ะ"]] as const).map(([k, label]) => (
             <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className="flex-1 justify-center gap-2">
               {label}
               {k === "order" && billItems.length > 0 && <span className="num grid h-6 min-w-6 place-items-center rounded-full bg-brand px-1.5 text-xs font-bold text-onbrand">{billItems.length}</span>}
             </button>
           ))}
-        </div>
-        {tab === "menu" && sections.length > 1 && (
-          <nav className="-mx-4 mt-3 flex gap-2 overflow-x-auto px-4 pb-1 sm:-mx-6 sm:px-6" aria-label="หมวดหมู่">
+        </div></div>
+        {sections.length > 1 && (
+          <nav className={`-mx-4 mt-3 gap-2 ${tab === "menu" ? "flex" : "flex max-[899px]:hidden"} overflow-x-auto px-4 pb-1 sm:-mx-6 sm:px-6 min-[900px]:mx-0 min-[900px]:px-0`} aria-label="หมวดหมู่">
             {sections.map((c) => (
               <a key={c.id} href={`#cat-${c.id}`} className="chip shrink-0">{c.name}</a>
             ))}
@@ -121,13 +121,13 @@ export function CustomerApp({ token, shopName, menu, initial, extras }: { token:
         )}
       </div>
 
-      {tab === "menu" ? (
-        <main className="px-4 sm:px-6">
+      <div className="min-[900px]:grid min-[900px]:grid-cols-[minmax(0,1fr)_25rem] min-[900px]:items-start min-[900px]:gap-8 min-[900px]:px-8">
+        <main className={`px-4 sm:max-[899px]:px-6 min-[900px]:px-0 ${tab === "menu" ? "" : "max-[899px]:hidden"}`}>
           {sections.length === 0 && <div className="mt-8"><EmptyState icon={<IconBag />} title="ร้านยังไม่ได้ใส่เมนู" hint="กรุณาเรียกพนักงานเพื่อสั่งอาหาร" /></div>}
           {sections.map((c) => (
             <section key={c.id} id={`cat-${c.id}`} className="scroll-mt-28 pt-6" aria-labelledby={`h-${c.id}`}>
               <h2 id={`h-${c.id}`} className="mb-3 flex items-baseline gap-2 text-xl">{c.name} <span className="num text-sm font-normal text-ink-faint">{c.items.length}</span></h2>
-              <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+              <ul className="grid grid-cols-2 gap-3 sm:max-[899px]:grid-cols-3 min-[900px]:grid-cols-[repeat(auto-fill,minmax(11rem,1fr))]">
                 {c.items.map((it) => {
                   const qty = qtyOf(it.id);
                   const left = stockOf(it.id);
@@ -163,15 +163,25 @@ export function CustomerApp({ token, shopName, menu, initial, extras }: { token:
             </section>
           ))}
         </main>
-      ) : (
-        <main className="px-4 pt-4 sm:px-6">
+        <aside className={`px-4 pt-4 sm:max-[899px]:px-6 min-[900px]:sticky min-[900px]:top-4 min-[900px]:px-0 min-[900px]:pt-6 ${tab === "order" ? "" : "max-[899px]:hidden"}`} aria-label="ออเดอร์ของโต๊ะ">
+          {count > 0 && (
+            <div className="mb-4 hidden min-[900px]:block">
+              <button className="btn btn-brand btn-lg w-full justify-between" onClick={() => { setError(null); setOpen(true); }}>
+                <span className="flex items-center gap-3">
+                  <span className="num grid h-8 min-w-8 place-items-center rounded-full bg-onbrand px-2 text-base font-bold text-brand">{count}</span>
+                  ดูตะกร้า
+                </span>
+                <span className="num display text-xl">฿{baht(total)}</span>
+              </button>
+            </div>
+          )}
           {sentNote && (
             <p role="status" className="mb-4 flex items-center gap-2 rounded-2xl bg-herb-wash px-4 py-3 font-semibold text-herb">
               <IconCheck width={20} height={20} aria-hidden="true" /> ส่งออเดอร์ให้ครัวแล้ว กำลังเตรียมให้ครับ
             </p>
           )}
           {billItems.length === 0 ? (
-            <EmptyState icon={<IconBag />} title="ยังไม่ได้สั่งอะไร" hint="เลือกเมนูที่อยากทาน แล้วส่งให้ครัวได้เลย" action={<button className="btn btn-brand mt-2" onClick={() => setTab("menu")}>ไปเลือกเมนู</button>} />
+            <EmptyState icon={<IconBag />} title="ยังไม่ได้สั่งอะไร" hint="เลือกเมนูที่อยากทาน แล้วส่งให้ครัวได้เลย" action={<div className="mt-2 min-[900px]:hidden"><button className="btn btn-brand" onClick={() => setTab("menu")}>ไปเลือกเมนู</button></div>} />
           ) : (
             <article className="card">
               <header className="flex items-center justify-between gap-3 px-4 pt-4">
@@ -199,11 +209,11 @@ export function CustomerApp({ token, shopName, menu, initial, extras }: { token:
               </p>
             </article>
           )}
-        </main>
-      )}
+        </aside>
+      </div>
 
       {tab === "menu" && count > 0 && (
-        <div className="safe-b fixed inset-x-0 bottom-0 z-40 mx-auto max-w-3xl px-4 pt-2 sm:px-6">
+        <div className="safe-b fixed min-[900px]:hidden inset-x-0 bottom-0 z-40 mx-auto max-w-3xl px-4 pt-2 sm:px-6">
           <button className="btn btn-brand btn-lg w-full justify-between" onClick={() => { setError(null); setOpen(true); }}>
             <span className="flex items-center gap-3">
               <span className="num grid h-8 min-w-8 place-items-center rounded-full bg-onbrand px-2 text-base font-bold text-brand">{count}</span>
