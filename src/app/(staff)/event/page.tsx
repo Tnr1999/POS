@@ -6,6 +6,7 @@ import { IconTent } from "@/components/icons";
 import { boothStyle } from "@/lib/boothColor";
 import { listBooths } from "@/server/catalog";
 import { currentRole } from "@/server/session";
+import { Badge, EmptyState, PageContainer } from "@/components/ui";
 
 export const metadata: Metadata = { title: "เลือกบูธ" };
 export const dynamic = "force-dynamic";
@@ -13,7 +14,7 @@ export const dynamic = "force-dynamic";
 export default async function BoothPicker() {
   const [booths, role] = await Promise.all([listBooths({ activeOnly: true }), currentRole()]);
   return (
-    <main className="mx-auto max-w-4xl px-4 py-6 md:px-6">
+    <PageContainer width="lg">
       <PageHeader
         title="เลือกบูธของเครื่องนี้"
         icon={<IconTent />}
@@ -21,22 +22,18 @@ export default async function BoothPicker() {
         actions={role === "OWNER" ? <Link href="/event/booths" className="btn">จัดการบูธ</Link> : undefined}
       />
       {booths.length === 0 ? (
-        <p className="rounded-2xl border border-dashed border-bd px-4 py-10 text-center text-ink-faint">
-          ยังไม่มีบูธ{role === "OWNER" ? <> — <Link className="underline" href="/event/booths">สร้างบูธที่นี่</Link></> : " ให้เจ้าของร้านสร้างบูธก่อน"}
-        </p>
+        <EmptyState icon={<IconTent />} title="ยังไม่มีบูธ" hint={role === "OWNER" ? undefined : "ให้เจ้าของร้านสร้างบูธก่อน"} action={role === "OWNER" ? <Link className="btn btn-brand" href="/event/booths">สร้างบูธ</Link> : undefined} />
       ) : (
         <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {booths.map((b) => (
             <li key={b.id} style={boothStyle(b.prefix)}>
-              <Link href={`/event/${b.id}`} className="card group block overflow-hidden transition-colors duration-150 hover:border-bd">
-                <span className="tile-booth flex items-center justify-center border-t-[6px] border-[var(--color-booth)] py-6">
-                  <span className="display text-booth text-7xl font-bold leading-none" aria-hidden="true">{b.prefix || letterOf(b.name)}</span>
-                </span>
-                <span className="block px-5 py-4">
-                  <span className="display block text-xl font-semibold">{b.name}</span>
-                  <span className="mt-2 flex flex-wrap gap-1.5 text-xs font-semibold">
-                    <span className="rounded-full bg-paper-deep px-2.5 py-0.5 text-ink-soft">{b._count.items} เมนู</span>
-                    {b.prefix && <span className="num rounded-full bg-paper-deep px-2.5 py-0.5 text-ink-soft">คิว {b.prefix}1, {b.prefix}2…</span>}
+              <Link href={`/event/${b.id}`} className="card group flex items-center gap-4 p-4 transition-colors duration-150 hover:border-brand">
+                <span className="bg-booth display grid h-16 w-16 shrink-0 place-items-center rounded-2xl text-3xl font-bold leading-none" aria-hidden="true">{b.prefix || letterOf(b.name)}</span>
+                <span className="min-w-0">
+                  <span className="display block truncate text-xl font-semibold">{b.name}</span>
+                  <span className="mt-1.5 flex flex-wrap gap-1.5">
+                    <Badge>{b._count.items} เมนู</Badge>
+                    {b.prefix && <Badge className="num">คิว {b.prefix}1, {b.prefix}2…</Badge>}
                   </span>
                 </span>
               </Link>
@@ -44,6 +41,6 @@ export default async function BoothPicker() {
           ))}
         </ul>
       )}
-    </main>
+    </PageContainer>
   );
 }

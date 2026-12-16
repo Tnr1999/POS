@@ -4,6 +4,7 @@ import { PageHeader } from "@/components/PageHeader";
 import { IconSliders } from "@/components/icons";
 import { requireRole } from "@/server/session";
 import { listStaff } from "@/server/staff";
+import { PageContainer } from "@/components/ui";
 
 export const metadata: Metadata = { title: "พนักงานและ PIN" };
 export const dynamic = "force-dynamic";
@@ -13,7 +14,7 @@ export default async function StaffPage() {
   const people = await listStaff();
   const on = people.some((p) => p.active);
   return (
-    <main className="mx-auto max-w-xl px-4 py-6 md:px-6">
+    <PageContainer width="sm">
       <PageHeader
         title="พนักงานและ PIN"
         icon={<IconSliders />}
@@ -30,6 +31,6 @@ export default async function StaffPage() {
         {people.map((p) => <StaffRow key={p.id} p={p} />)}
       </ul>
       <p className="mt-4 text-sm text-ink-faint">แต่ละคนต้องใช้ PIN ไม่ซ้ำกัน เพราะระบบดูจาก PIN อย่างเดียวว่าใครขาย ลืม PIN: ให้เจ้าของตั้งใหม่ให้ที่นี่ PIN เก็บแบบเข้ารหัสทางเดียว ดูย้อนหลังไม่ได้</p>
-    </main>
+    </PageContainer>
   );
 }

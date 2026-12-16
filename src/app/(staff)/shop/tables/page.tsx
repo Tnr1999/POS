@@ -6,6 +6,7 @@ import { IconQr, IconTable } from "@/components/icons";
 import { baseUrl } from "@/server/baseUrl";
 import { listTables } from "@/server/catalog";
 import { requireRole } from "@/server/session";
+import { EmptyState, PageContainer } from "@/components/ui";
 
 export const metadata: Metadata = { title: "โต๊ะและ QR" };
 export const dynamic = "force-dynamic";
@@ -14,7 +15,7 @@ export default async function TablesAdmin() {
   await requireRole("OWNER");
   const [tables, base] = await Promise.all([listTables(), baseUrl()]);
   return (
-    <main className="mx-auto max-w-3xl px-4 py-6 md:px-6">
+    <PageContainer width="md">
       <PageHeader
         title="โต๊ะและ QR"
         icon={<IconTable />}
@@ -24,9 +25,9 @@ export default async function TablesAdmin() {
       />
       <div className="card p-4"><AddTable /></div>
       <ul className="card mt-5 divide-y divide-line overflow-hidden">
-        {tables.length === 0 && <li className="px-4 py-8 text-center text-ink-faint">ยังไม่มีโต๊ะ เพิ่มโต๊ะแรกด้านบนได้เลย</li>}
+        {tables.length === 0 && <li className="p-3"><EmptyState icon={<IconTable />} title="ยังไม่มีโต๊ะ" hint="เพิ่มโต๊ะแรกด้านบนได้เลย" /></li>}
         {tables.map((t) => <TableRow key={t.id} table={t} link={`${base}/t/${t.token}`} />)}
       </ul>
-    </main>
+    </PageContainer>
   );
 }

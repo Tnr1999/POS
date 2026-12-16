@@ -161,7 +161,7 @@ export function BoothPos({ initial, shop, sellerName }: { initial: Initial; shop
         </section>
 
         {/* tablet / desktop: the cart sits beside the menu */}
-        <aside className="no-print sticky top-0 hidden h-dvh bg-slip shadow-[var(--shadow-card)] md:flex md:rounded-l-[2rem]" aria-label="ตะกร้า"><div className="flex min-h-0 flex-1 flex-col">{cartBody}</div></aside>
+        <aside className="no-print sticky top-0 hidden h-dvh border-l border-line bg-slip md:flex" aria-label="ตะกร้า"><div className="flex min-h-0 flex-1 flex-col">{cartBody}</div></aside>
       </div>
 
       {/* phone: a bar above the bottom nav, opens the cart */}

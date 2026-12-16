@@ -7,6 +7,7 @@ import { IconClose, IconPlus, IconUndo, StatusMark, STATUS_TEXT } from "@/compon
 import { useToast } from "@/components/Toast";
 import { baht } from "@/lib/money";
 import { ageMinutes, ageText, clock } from "@/lib/time";
+import { Badge } from "@/components/ui";
 import { useNow } from "@/lib/useNow";
 import type { BoardItem, BoardOrder } from "@/server/live";
 import { cancelItemAction, cancelOrderAction, stepItemAction } from "./actions";
@@ -50,24 +51,23 @@ export function Ticket({ order, href, onPay, refresh }: { order: BoardOrder; hre
     <article className={`ticket ${late ? "ticket-urgent" : ""}`} aria-label={`บิล ${title}`}>
       <header className="flex items-start gap-3 px-4 pt-4">
         <div className="min-w-0 flex-1">
-          <h2 className="display truncate text-[1.7rem] leading-none">{title}</h2>
+          <h2 className="display truncate text-2xl leading-none">{title}</h2>
           <p className="num mt-1.5 text-sm text-ink-faint">
             #{order.no} · เปิด {clock(order.createdAt)}
           </p>
         </div>
-        <div className="text-right">
+        <div className="flex flex-col items-end gap-1">
           {waiting.length > 0 && (
-            <p className={`num display text-sm ${late ? "text-chili" : "text-ink-soft"}`}>
-              {oldestWaiting < 1 ? "เพิ่งสั่ง" : `รอ ${ageText(oldestWaiting)}`}
-            </p>
+            <Badge tone={late ? "danger" : "warn"} className="num">{oldestWaiting < 1 ? "เพิ่งสั่ง" : `รอ ${ageText(oldestWaiting)}`}</Badge>
           )}
-          {fromCustomer && <p className="mt-1 inline-block rounded-sm bg-chili-wash px-1.5 text-xs font-bold text-chili-deep">ลูกค้าสั่งเอง</p>}
+          {fromCustomer && <Badge tone="info">ลูกค้าสั่งเอง</Badge>}
+          {waiting.length === 0 && order.items.some((i) => i.status !== "SERVED") === false && <Badge tone="ok">รอเก็บเงิน</Badge>}
         </div>
       </header>
 
       {order.note && <p className="mx-4 mt-2 rounded-sm bg-mustard-wash px-2 py-1 text-sm">{order.note}</p>}
 
-      <hr className="rule-dash mx-4 mt-3" />
+      <hr className="rule mx-4 mt-3" />
 
       <ul className="px-2 py-1">
         {order.items.map((it) => (
@@ -114,15 +114,22 @@ export function Ticket({ order, href, onPay, refresh }: { order: BoardOrder; hre
         ))}
       </ul>
 
-      <hr className="rule-dash mx-4" />
+      <hr className="rule mx-4" />
 
-      <footer className="flex flex-wrap items-center gap-2 px-4 py-3">
-        <div className="mr-auto shrink-0">
-          <p className="text-xs text-ink-faint">รวม</p>
-          <p className="num display whitespace-nowrap text-2xl leading-none">฿{baht(subtotal)}</p>
+      <footer className="px-4 py-3">
+        <div className="flex items-end justify-between gap-3">
+          <div>
+            <p className="text-xs text-ink-faint">รวม</p>
+            <p className="num display whitespace-nowrap text-3xl leading-none">฿{baht(subtotal)}</p>
+          </div>
+          <button className="btn btn-pay btn-lg" onClick={onPay} disabled={subtotal === 0}>คิดเงิน</button>
         </div>
+        <div className="mt-3 flex items-center gap-2">
+        <Link className="btn btn-sm flex-1" href={href}>
+          <IconPlus width={18} height={18} /> เพิ่มรายการ
+        </Link>
         <ConfirmButton
-          className="btn btn-quiet btn-sm"
+          className="btn btn-quiet btn-sm text-chili-deep"
           label="ยกเลิกบิล"
           title={`ยกเลิกบิล ${title}?`}
           message="รายการที่ยังไม่เสิร์ฟจะถูกยกเลิกและคืนสต็อก บิลนี้จะหายจากหน้าขาย"
@@ -133,10 +140,7 @@ export function Ticket({ order, href, onPay, refresh }: { order: BoardOrder; hre
             return r.ok ? { ok: true, message: "ยกเลิกบิลแล้ว" } : { ok: false, error: r.error };
           }}
         />
-        <Link className="btn" href={href}>
-          <IconPlus width={18} height={18} /> เพิ่ม
-        </Link>
-        <button className="btn btn-pay" onClick={onPay} disabled={subtotal === 0}>คิดเงิน</button>
+        </div>
       </footer>
     </article>
   );

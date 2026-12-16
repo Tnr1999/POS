@@ -1,9 +1,10 @@
 import { letterOf } from "@/lib/letter";
 import { CategoryForm, DeleteCategory, DeleteItem, ItemForm } from "@/app/(staff)/_admin/menu/MenuForms";
 import { PageHeader, Section } from "@/components/PageHeader";
-import { IconMenu, IconPlus } from "@/components/icons";
+import { IconChevronRight, IconMenu, IconPlus } from "@/components/icons";
 import { baht } from "@/lib/money";
 import { listBooths, listMenu } from "@/server/catalog";
+import { Badge, EmptyState, PageContainer } from "@/components/ui";
 
 type Item = Awaited<ReturnType<typeof listMenu>>["items"][number];
 
@@ -21,12 +22,12 @@ function Row({ it, area, menu, booths }: { it: Item; area: "shop" | "event"; men
           <span className="min-w-0 flex-1">
             <span className={`block truncate font-medium ${it.active ? "" : "text-ink-faint line-through"}`}>{it.name}</span>
             <span className="flex flex-wrap gap-1.5 pt-0.5">
-              {!it.active && <span className="rounded-full bg-paper-deep px-2 py-0.5 text-xs font-semibold text-ink-soft">ปิดขาย</span>}
-              {it.trackStock && <span className={`num rounded-full px-2 py-0.5 text-xs font-semibold ${it.stock <= 3 ? "bg-chili-wash text-chili-deep" : "bg-herb-wash text-herb"}`}>สต็อก {it.stock}</span>}
+              {!it.active && <Badge>ปิดขาย</Badge>}
+              {it.trackStock && <Badge tone={it.stock <= 3 ? "danger" : "ok"} className="num">สต็อก {it.stock}</Badge>}
             </span>
           </span>
           <span className="num display text-lg">฿{baht(it.price)}</span>
-          <span className="text-ink-faint transition-transform group-open:rotate-90" aria-hidden="true">›</span>
+          <IconChevronRight className="text-ink-faint transition-transform group-open:rotate-90" width={18} height={18} aria-hidden="true" />
         </summary>
         <div className="space-y-4 border-t border-line bg-paper p-4">
           <ItemForm area={area} categories={menu.categories} booths={booths} item={it} />
@@ -49,7 +50,7 @@ export async function MenuView({ area }: { area: "shop" | "event" }) {
     : booths.map((b) => ({ key: b.id, name: `บูธ${b.name.replace(/^บูธ/, "")}`, cat: null, items: items.filter((i) => i.boothId === b.id) }));
 
   return (
-    <main className="mx-auto max-w-3xl px-4 py-6 md:px-6">
+    <PageContainer width="md">
       <PageHeader
         title={area === "shop" ? "เมนูร้านอาหาร" : "เมนูของบูธ"}
         back={{ href: `/${area}/manage`, label: "จัดการ" }}
@@ -58,7 +59,7 @@ export async function MenuView({ area }: { area: "shop" | "event" }) {
       />
 
       {area === "event" && booths.length === 0 ? (
-        <p className="card px-4 py-10 text-center text-ink-faint">ยังไม่มีบูธ ไปสร้างบูธที่หน้า “บูธ” ก่อน แล้วค่อยเพิ่มเมนู</p>
+        <EmptyState icon={<IconMenu />} title="ยังไม่มีบูธ" hint="ไปสร้างบูธที่หน้า “บูธ” ก่อน แล้วค่อยเพิ่มเมนู" />
       ) : (
         <details className="card overflow-hidden">
           <summary className="flex min-h-14 cursor-pointer list-none items-center gap-3 px-4 font-semibold [&::-webkit-details-marker]:hidden">
@@ -69,11 +70,11 @@ export async function MenuView({ area }: { area: "shop" | "event" }) {
       )}
 
       <Section title="หมวดหมู่" aside={<CategoryForm />}>
-        <p className="text-sm text-ink-faint">ใช้ร่วมกันทั้งเมนูร้านและเมนูบูธ{area === "event" ? " (หมวดมีผลเมื่อบูธมีมากกว่า 1 หมวด)" : ""}</p>
+        <p className="hint">ใช้ร่วมกันทั้งเมนูร้านและเมนูบูธ{area === "event" ? " (หมวดมีผลเมื่อบูธมีมากกว่า 1 หมวด)" : ""}</p>
         {menu.categories.length > 0 && (
-          <ul className="mt-3 flex flex-wrap gap-2">
+          <ul className="card mt-3 divide-y divide-line">
             {menu.categories.map((c) => (
-              <li key={c.id} className="flex items-center gap-2 rounded-xl border border-line bg-slip p-2 pl-3">
+              <li key={c.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
                 <CategoryForm category={c} /><DeleteCategory id={c.id} name={c.name} />
               </li>
             ))}
@@ -89,6 +90,6 @@ export async function MenuView({ area }: { area: "shop" | "event" }) {
           </ul>
         </Section>
       ))}
-    </main>
+    </PageContainer>
   );
 }

@@ -17,6 +17,8 @@ export const IconMenu = (p: P) => <Svg {...p}><path d="M5 5h14M5 12h14M5 19h9"/>
 export const IconTable = (p: P) => <Svg {...p}><path d="M3 9h18M6 9v10M18 9v10M5 5h14l1 4H4l1-4Z"/></Svg>;
 export const IconBox = (p: P) => <Svg {...p}><path d="M3.5 7.5 12 3l8.5 4.5v9L12 21l-8.5-4.5v-9Z"/><path d="M3.5 7.5 12 12l8.5-4.5M12 12v9"/></Svg>;
 export const IconGear = (p: P) => <Svg {...p}><circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M18.7 5.3l-2.1 2.1M7.4 16.6l-2.1 2.1"/></Svg>;
+export const IconChevronLeft = (p: P) => <Svg {...p}><path d="m15 5-7 7 7 7"/></Svg>;
+export const IconChevronRight = (p: P) => <Svg {...p}><path d="m9 5 7 7-7 7"/></Svg>;
 export const IconPlus = (p: P) => <Svg {...p}><path d="M12 5v14M5 12h14"/></Svg>;
 export const IconMinus = (p: P) => <Svg {...p}><path d="M5 12h14"/></Svg>;
 export const IconClose = (p: P) => <Svg {...p}><path d="M6 6l12 12M18 6 6 18"/></Svg>;

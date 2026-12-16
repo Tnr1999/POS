@@ -1,12 +1,24 @@
 @import "tailwindcss";
 
 /*
- * One design language for the whole app, modelled on a modern tablet till: a soft blue-grey canvas,
- * white rounded surfaces with a gentle shadow, a rose primary for "do it" (send, charge), a sunny
- * yellow for the selected category, round dish photos and big touch targets (48px, money buttons 56px+).
- * Every colour is a CSS variable so the dark theme is a single override block. Components only use
- * the tokens below; nothing is styled per area. Each booth keeps its own colour (--color-booth) for
- * identity only (its letter badge and queue number).
+ * One design language for the whole app: a soft grey canvas, flat white surfaces separated by a thin
+ * line (no card shadows; shadow is only for things that float: sheets, toasts), a rose primary for
+ * "do it" (send, charge), a sunny yellow for the selected category, round dish photos and big touch
+ * targets (44px+, money buttons 56px). Every colour is a CSS variable so the dark theme is a single
+ * override block. Components only use the tokens below; nothing is styled per area. Each booth keeps
+ * its own colour (--color-booth) for identity only (its letter badge and queue number).
+ *
+ * Building blocks, in the order a page uses them:
+ *   layout   PageContainer / PageHeader / Section        (src/components/ui.tsx, PageHeader.tsx)
+ *   surfaces .card  .panel  .tbl  .empty
+ *   status   .badge + .badge-ok|warn|danger|brand|sun|info
+ *   actions  .btn  .btn-brand  .btn-pay  .btn-danger  .btn-quiet  (.btn-sm / .btn-lg)
+ *   inputs   .field  .label  .hint  .chip  .seg
+ *   overlay  dialog.sheet  (the only thing with a drop shadow)
+ *
+ * Scale: spacing 4/8/12/16/24/32/48 (Tailwind 1/2/3/4/6/8/12); type 12/14/16/18/24/32 + --text-hero;
+ * weights 400 body, 500 label, 600 heading; radii --r-ctl 14 (controls), --r-card 18 (surfaces),
+ * --r-sheet 24 (sheets), 999 (pills).
  */
 @theme {
   --color-paper: #f3f5fa;
@@ -47,9 +59,12 @@
   --font-display: "IBM Plex Sans Thai", ui-sans-serif, system-ui, sans-serif;
   --font-sans: "IBM Plex Sans Thai", ui-sans-serif, system-ui, sans-serif;
 
+  --color-info: #1d4ed8;
+  --color-info-wash: #dbeafe;
+
   --radius-sm: 10px;
   --radius-md: 14px;
-  --radius-lg: 20px;
+  --radius-lg: 18px;
 }
 
 :root[data-theme="dark"] {
@@ -84,10 +99,12 @@
   --color-mustard-wash: #3a2a0a;
   --color-herb: #34d399;
   --color-herb-wash: #063b2c;
+  --color-info: #93c5fd;
+  --color-info-wash: #172554;
 }
 
-:root { --bw: 1px; --r-card: 22px; --r-ctl: 16px; --shadow-card: 0 1px 2px rgb(27 29 42 / .05), 0 10px 28px -14px rgb(27 29 42 / .18); }
-:root[data-theme="dark"] { --shadow-card: 0 1px 2px rgb(0 0 0 / .4), 0 10px 28px -14px rgb(0 0 0 / .6); }
+:root { --bw: 1px; --r-card: 18px; --r-ctl: 14px; --r-sheet: 24px; --shadow-overlay: 0 24px 48px -16px rgb(27 29 42 / .35); --text-hero: 3rem; }
+:root[data-theme="dark"] { --shadow-overlay: 0 24px 48px -16px rgb(0 0 0 / .7); }
 
 html {
   background: var(--color-paper);
@@ -134,13 +151,13 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 600; line-height: 1.
 .btn:hover:not(:disabled) { background: var(--color-paper-deep); }
 .btn:active:not(:disabled) { transform: scale(.97); }
 .btn:disabled { opacity: .45; }
+.btn[aria-busy="true"] { cursor: progress; }
 /* the dark "do it" button */
 .btn-ink, .btn-brand { background: var(--color-brand); border-color: var(--color-brand); color: var(--color-onbrand); }
 .btn-ink:hover:not(:disabled), .btn-brand:hover:not(:disabled) { background: var(--color-brand-deep); border-color: var(--color-brand-deep); }
-/* money changes hands: the big rose button with a soft glow, like "Charge" on a till */
-.btn-pay { background: var(--color-brand); border-color: var(--color-brand); color: var(--color-onbrand); box-shadow: 0 10px 22px -10px color-mix(in srgb, var(--color-brand) 80%, transparent); }
+/* money changes hands: the big rose button, like "Charge" on a till */
+.btn-pay { background: var(--color-brand); border-color: var(--color-brand); color: var(--color-onbrand); }
 .btn-pay:hover:not(:disabled) { background: var(--color-brand-deep); border-color: var(--color-brand-deep); }
-.btn-brand { box-shadow: 0 10px 22px -12px color-mix(in srgb, var(--color-brand) 80%, transparent); }
 .btn-danger { color: var(--color-chili-deep); border-color: var(--color-chili); background: transparent; }
 .btn-danger:hover:not(:disabled) { background: var(--color-chili-wash); }
 .btn-danger-solid { background: var(--color-chili-deep); border-color: var(--color-chili-deep); color: #fff; }
@@ -151,7 +168,7 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 600; line-height: 1.
 
 /* ---------- fields ---------- */
 .field {
-  width: 100%; min-height: 3rem; padding: .5rem .875rem;
+  width: 100%; min-height: 3rem; padding: .7rem .875rem .55rem; line-height: 1.35;
   background: var(--color-slip); border: var(--bw) solid var(--color-bd); border-radius: var(--r-ctl);
   transition: border-color .15s ease-out, box-shadow .15s ease-out;
 }
@@ -160,26 +177,43 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 600; line-height: 1.
 .label { display: block; font-size: .875rem; font-weight: 600; color: var(--color-ink-soft); margin-bottom: .375rem; }
 
 /* ---------- surfaces ---------- */
-.card { background: var(--color-slip); border: var(--bw) solid var(--color-line); border-radius: var(--r-card); box-shadow: var(--shadow-card); }
-.ticket { background: var(--color-slip); border: var(--bw) solid var(--color-line); border-radius: var(--r-card); box-shadow: var(--shadow-card); }
-.ticket-urgent { border: 2px solid var(--color-chili); }
+.card { background: var(--color-slip); border: var(--bw) solid var(--color-line); border-radius: var(--r-card); }
+/* a card with a soft tinted fill instead of a line: summary tiles, grouped settings */
+.panel { background: var(--color-paper-deep); border-radius: var(--r-card); }
+.ticket { background: var(--color-slip); border: var(--bw) solid var(--color-line); border-radius: var(--r-card); }
+.ticket-urgent { border-color: var(--color-chili); box-shadow: inset 0 0 0 1px var(--color-chili); }
+/* a thin divider; rows inside a card use this instead of boxes */
+.rule { border: 0; border-top: var(--bw) solid var(--color-line); }
+.hint { font-size: .875rem; color: var(--color-ink-soft); }
+.empty { display: grid; justify-items: center; gap: .5rem; padding: 2.5rem 1rem; text-align: center; color: var(--color-ink-soft); border: 1px dashed var(--color-edge); border-radius: var(--r-card); }
+
+/* data table: header row on a tint, hairline rows, numbers right-aligned with .num */
+.tbl { width: 100%; border-collapse: collapse; font-size: .9375rem; }
+.tbl th { padding: .625rem .875rem; text-align: left; font-size: .8125rem; font-weight: 600; color: var(--color-ink-soft); background: var(--color-paper-deep); }
+.tbl th:first-child { border-top-left-radius: 12px; border-bottom-left-radius: 12px; }
+.tbl th:last-child { border-top-right-radius: 12px; border-bottom-right-radius: 12px; }
+.tbl td { padding: .75rem .875rem; border-bottom: var(--bw) solid var(--color-line); vertical-align: middle; }
+.tbl tbody tr:last-child td { border-bottom: 0; }
+.tbl .r { text-align: right; }
+
+/* status badges: tint + dark text, never colour alone (always carries a word) */
+.badge { display: inline-flex; align-items: center; gap: .25rem; min-height: 1.5rem; padding: 0 .625rem; border-radius: 999px; font-size: .8125rem; font-weight: 600; line-height: 1; white-space: nowrap; background: var(--color-paper-deep); color: var(--color-ink-soft); }
+.badge-ok { background: var(--color-herb-wash); color: var(--color-herb); }
+.badge-warn { background: var(--color-mustard-wash); color: var(--color-mustard); }
+.badge-danger { background: var(--color-chili-wash); color: var(--color-chili-deep); }
+.badge-info { background: var(--color-info-wash); color: var(--color-info); }
+.badge-brand { background: var(--color-brand-wash); color: var(--color-brand-deep); }
+.badge-sun { background: var(--color-sun); color: var(--color-onsun); }
 
 /* the booth colour: identity only */
 .text-booth { color: var(--color-booth); }
 :root[data-theme="dark"] .text-booth { color: color-mix(in srgb, var(--color-booth) 40%, white); }
 .bg-booth { background: var(--color-booth); color: #fff; }
-.tile-booth { background: var(--color-sun-wash); }
-.rule-dash { border: 0; border-top: 1px dashed var(--color-line); }
 
 
-/* the table tag */
-.stamp {
-  display: inline-block; padding: .2rem .875rem; border-radius: 999px;
-  background: var(--color-brand); color: var(--color-onbrand); font-family: var(--font-display); font-weight: 600;
-}
 
 /* ---------- the order panel ---------- */
-.receipt { background: var(--color-slip); border: var(--bw) solid var(--color-line); border-radius: var(--r-card); overflow: hidden; box-shadow: var(--shadow-card); }
+.receipt { background: var(--color-slip); border: var(--bw) solid var(--color-line); border-radius: var(--r-card); overflow: hidden; }
 
 .theme-moon { display: none; }
 :root[data-theme="dark"] .theme-moon { display: inline; }
@@ -196,19 +230,19 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 600; line-height: 1.
 .seg { display: inline-flex; padding: 4px; gap: 4px; background: var(--color-paper-deep); border-radius: 16px; }
 .seg > * { display: inline-flex; align-items: center; min-height: 2.5rem; padding: 0 1.125rem; border-radius: 12px; font-weight: 500; color: var(--color-ink-soft); transition: background-color .15s ease-out; }
 .seg > a:hover { color: var(--color-ink); }
-.seg > [aria-current="page"], .seg > [aria-pressed="true"] { background: var(--color-slip); color: var(--color-ink); font-weight: 600; box-shadow: 0 1px 2px rgb(15 23 42 / .12); }
+.seg > [aria-current="page"], .seg > [aria-pressed="true"], .seg > [aria-selected="true"] { background: var(--color-slip); color: var(--color-ink); font-weight: 600; }
 
 /* ---------- dialog as bottom sheet (mobile) / modal (desktop) ---------- */
 dialog.sheet {
   margin: auto auto 0; width: 100%; max-width: 640px; max-height: 92dvh; padding: 0;
   background: var(--color-slip); color: var(--color-ink);
-  border: none; border-radius: 28px 28px 0 0; overflow: hidden;
+  border: none; border-radius: var(--r-sheet) var(--r-sheet) 0 0; overflow: hidden;
 }
 dialog.sheet[open] { display: flex; flex-direction: column; animation: sheet-in .22s cubic-bezier(.2,.8,.2,1); }
 dialog.sheet.full { height: 94dvh; max-height: 94dvh; }
-dialog.sheet::backdrop { background: rgb(27 29 42 / .55); backdrop-filter: blur(2px); }
+dialog.sheet::backdrop { background: rgb(27 29 42 / .5); }
 @media (min-width: 768px) {
-  dialog.sheet { margin: auto; border-radius: 28px; max-height: 88dvh; border: 1px solid var(--color-line); box-shadow: 0 24px 48px -12px rgb(2 6 23 / .35); }
+  dialog.sheet { margin: auto; border-radius: var(--r-sheet); max-height: 88dvh; border: 1px solid var(--color-line); box-shadow: var(--shadow-overlay); }
   dialog.sheet.wide { max-width: 960px; }
   dialog.sheet.full { width: min(1180px, 96vw); max-width: none; height: 90dvh; max-height: 90dvh; }
 }

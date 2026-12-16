@@ -117,7 +117,7 @@ export function CheckoutSheet({ order, latest, shop, onClose, onPaid }: { order:
         {t.discount > 0 && <Row label="ส่วนลด" value={-t.discount} />}
         {t.serviceAmount > 0 && <Row label={`ค่าบริการ ${shop.serviceBp / 100}%`} value={t.serviceAmount} />}
       </dl>
-      <hr className="rule-dash my-3" />
+      <hr className="rule my-3" />
       <div className="flex items-baseline justify-between">
         <span className="display text-lg">ยอดที่ต้องจ่าย</span>
         <span className="num display text-4xl">฿{baht(t.total)}</span>

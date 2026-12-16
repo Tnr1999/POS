@@ -1,10 +1,12 @@
 "use client";
 
 import { useMemo, useRef, useState } from "react";
-import { IconPlus, StatusMark, STATUS_TEXT } from "@/components/icons";
+import { IconBag, IconCheck, IconPlus, StatusMark, STATUS_TEXT } from "@/components/icons";
 import { OnlineBanner } from "@/components/OnlineBanner";
 import { Sheet } from "@/components/Sheet";
 import { Stepper } from "@/components/Stepper";
+import { Badge, EmptyState } from "@/components/ui";
+import { letterOf } from "@/lib/letter";
 import { baht } from "@/lib/money";
 import { useLive } from "@/lib/useLive";
 import type { Menu } from "@/server/catalog";
@@ -88,76 +90,68 @@ export function CustomerApp({ token, shopName, menu, initial, extras }: { token:
     }
   }
 
+  const TONE = { PENDING: "neutral", PREPARING: "warn", SERVED: "ok", CANCELLED: "danger" } as const;
+
   return (
-    <div className="mx-auto min-h-dvh max-w-2xl pb-28">
+    <div className="mx-auto min-h-dvh max-w-3xl pb-28">
       <OnlineBanner stale={stale} />
-      <header className="flex items-end justify-between gap-3 px-5 pb-3 pt-6">
+      <header className="flex items-center justify-between gap-3 px-4 pb-4 pt-6 sm:px-6">
         <div className="min-w-0">
-          <p className="text-sm font-bold text-ink-faint">เมนูอาหาร</p>
+          <p className="hint">เมนูอาหาร</p>
           <h1 className="display truncate text-3xl leading-tight">{shopName}</h1>
         </div>
-        <p className="stamp shrink-0 text-xl">{data.table.name}</p>
+        <Badge tone="sun" className="shrink-0 !min-h-10 !px-4 !text-base">{data.table.name}</Badge>
       </header>
 
-      <div className="sticky top-0 z-30 border-y border-line bg-paper/95 backdrop-blur-[2px]" role="tablist" aria-label="เมนูหรือออเดอร์">
-        <div className="flex">
+      <div className="sticky top-0 z-30 bg-paper/95 px-4 pb-2 pt-1 backdrop-blur-[2px] sm:px-6">
+        <div className="seg flex w-full" role="tablist" aria-label="เมนูหรือออเดอร์">
           {([["menu", "เมนู"], ["order", "ออเดอร์ของโต๊ะ"]] as const).map(([k, label]) => (
-            <button
-              key={k}
-              role="tab"
-              aria-selected={tab === k}
-              onClick={() => setTab(k)}
-              className={`display relative min-h-12 flex-1 border-b-[3px] px-3 text-[1.02rem] ${tab === k ? "border-brand text-brand" : "border-transparent text-ink-faint"}`}
-            >
+            <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className="flex-1 justify-center gap-2">
               {label}
-              {k === "order" && billItems.length > 0 && <span className="num ml-1.5 rounded-full bg-accent px-2 text-xs text-white">{billItems.length}</span>}
+              {k === "order" && billItems.length > 0 && <span className="num grid h-6 min-w-6 place-items-center rounded-full bg-brand px-1.5 text-xs font-bold text-onbrand">{billItems.length}</span>}
             </button>
           ))}
         </div>
         {tab === "menu" && sections.length > 1 && (
-          <nav className="flex gap-1.5 overflow-x-auto px-4 py-2" aria-label="หมวดหมู่">
-            {sections.map((s) => (
-              <a key={s.id} href={`#cat-${s.id}`} className="btn btn-sm shrink-0">{s.name}</a>
+          <nav className="-mx-4 mt-3 flex gap-2 overflow-x-auto px-4 pb-1 sm:-mx-6 sm:px-6" aria-label="หมวดหมู่">
+            {sections.map((c) => (
+              <a key={c.id} href={`#cat-${c.id}`} className="chip shrink-0">{c.name}</a>
             ))}
           </nav>
         )}
       </div>
 
       {tab === "menu" ? (
-        <main className="px-5">
-          {sections.length === 0 && <p className="py-16 text-center text-ink-faint">ร้านยังไม่ได้ใส่เมนู</p>}
-          {sections.map((s) => (
-            <section key={s.id} id={`cat-${s.id}`} className="scroll-mt-32 pt-7">
-              <h2 className="flex items-center gap-3 text-xl">
-                {s.name}
-                <span className="h-px flex-1 bg-line" />
-              </h2>
-              <ul>
-                {s.items.map((it) => {
+        <main className="px-4 sm:px-6">
+          {sections.length === 0 && <div className="mt-8"><EmptyState icon={<IconBag />} title="ร้านยังไม่ได้ใส่เมนู" hint="กรุณาเรียกพนักงานเพื่อสั่งอาหาร" /></div>}
+          {sections.map((c) => (
+            <section key={c.id} id={`cat-${c.id}`} className="scroll-mt-28 pt-6" aria-labelledby={`h-${c.id}`}>
+              <h2 id={`h-${c.id}`} className="mb-3 flex items-baseline gap-2 text-xl">{c.name} <span className="num text-sm font-normal text-ink-faint">{c.items.length}</span></h2>
+              <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                {c.items.map((it) => {
                   const qty = qtyOf(it.id);
                   const left = stockOf(it.id);
                   const out = left <= 0;
                   return (
-                    <li key={it.id} className="flex items-center gap-3 border-b border-line py-4 last:border-b-0">
-                      {it.imageUrl && (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img src={it.imageUrl} alt="" width={72} height={72} loading="lazy" decoding="async" referrerPolicy="no-referrer"
-                          className={`h-[72px] w-[72px] shrink-0 rounded-xl bg-paper-deep object-cover ${out ? "opacity-50 grayscale" : ""}`}
-                          onError={(e) => { e.currentTarget.style.display = "none"; }} />
-                      )}
-                      <div className="min-w-0 flex-1">
-                        <h3 className={`text-base font-medium leading-snug ${out ? "text-ink-faint line-through" : ""}`}>{it.name}</h3>
-                        {it.description && <p className="mt-0.5 text-sm leading-snug text-ink-faint">{it.description}</p>}
-                        <p className="mt-1 flex flex-wrap items-baseline gap-x-2">
-                          <span className="num display text-lg font-bold">฿{baht(it.price)}</span>
-                          {(out || left <= 3) && <span className="text-sm font-semibold text-chili-deep">{out ? "หมดแล้ว" : `เหลือ ${left} ที่สุดท้าย`}</span>}
-                        </p>
-                      </div>
-                      <div className="shrink-0">
+                    <li key={it.id} className={`card flex flex-col items-center p-3 text-center ${qty > 0 ? "!border-brand" : ""}`}>
+                      <span className={`relative grid h-24 w-24 place-items-center overflow-hidden rounded-full bg-sun-wash sm:h-28 sm:w-28 ${out ? "opacity-50 grayscale" : ""}`}>
+                        <span className="display text-4xl font-semibold text-brand" aria-hidden="true">{letterOf(it.name)}</span>
+                        {it.imageUrl && (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img src={it.imageUrl} alt="" width={112} height={112} loading="lazy" decoding="async" referrerPolicy="no-referrer"
+                            className="absolute inset-0 h-full w-full bg-sun-wash object-cover"
+                            onError={(e) => { e.currentTarget.style.display = "none"; }} />
+                        )}
+                      </span>
+                      <h3 className={`mt-3 line-clamp-2 min-h-[2.6em] font-medium leading-snug ${out ? "text-ink-faint line-through" : ""}`}>{it.name}</h3>
+                      {it.description ? <p className="line-clamp-2 text-xs leading-snug text-ink-faint">{it.description}</p> : null}
+                      <p className="num display mt-1 text-lg font-bold">฿{baht(it.price)}</p>
+                      <p className="mb-2 min-h-5 text-xs font-semibold text-chili-deep">{out ? "หมดแล้ว" : left <= 3 ? `เหลือ ${left} ที่สุดท้าย` : ""}</p>
+                      <div className="mt-auto">
                         {qty > 0 ? (
                           <Stepper value={qty} onChange={(n) => setQty(it.id, n)} max={Math.min(left, 20)} label={it.name} />
                         ) : (
-                          <button className="btn" disabled={out} onClick={() => setQty(it.id, 1)} aria-label={`เพิ่ม ${it.name}`}>
+                          <button className="btn btn-sm w-full min-w-28" disabled={out} onClick={() => setQty(it.id, 1)} aria-label={`เพิ่ม ${it.name}`}>
                             <IconPlus width={18} height={18} aria-hidden="true" /> เพิ่ม
                           </button>
                         )}
@@ -170,40 +164,37 @@ export function CustomerApp({ token, shopName, menu, initial, extras }: { token:
           ))}
         </main>
       ) : (
-        <main className="px-5 pt-6">
+        <main className="px-4 pt-4 sm:px-6">
           {sentNote && (
-            <p className="mb-4 rounded-md border border-herb bg-herb-wash px-3 py-2 font-bold text-herb">ส่งออเดอร์ให้ครัวแล้ว กำลังเตรียมให้ครับ</p>
+            <p role="status" className="mb-4 flex items-center gap-2 rounded-2xl bg-herb-wash px-4 py-3 font-semibold text-herb">
+              <IconCheck width={20} height={20} aria-hidden="true" /> ส่งออเดอร์ให้ครัวแล้ว กำลังเตรียมให้ครับ
+            </p>
           )}
           {billItems.length === 0 ? (
-            <div className="py-14 text-center">
-              <p className="display text-xl">ยังไม่ได้สั่งอะไร</p>
-              <button className="btn btn-ink mt-4" onClick={() => setTab("menu")}>ไปเลือกเมนู</button>
-            </div>
+            <EmptyState icon={<IconBag />} title="ยังไม่ได้สั่งอะไร" hint="เลือกเมนูที่อยากทาน แล้วส่งให้ครัวได้เลย" action={<button className="btn btn-brand mt-2" onClick={() => setTab("menu")}>ไปเลือกเมนู</button>} />
           ) : (
-            <article className="ticket">
-              <header className="flex items-baseline justify-between px-4 pt-4">
+            <article className="card">
+              <header className="flex items-center justify-between gap-3 px-4 pt-4">
                 <h2 className="display text-2xl">{data.table.name}</h2>
-                <p className="text-sm text-ink-faint">{unfinished > 0 ? `รออีก ${unfinished} รายการ` : "เสิร์ฟครบแล้ว"}</p>
+                <Badge tone={unfinished > 0 ? "warn" : "ok"}>{unfinished > 0 ? `รออีก ${unfinished} รายการ` : "เสิร์ฟครบแล้ว"}</Badge>
               </header>
-              <hr className="rule-dash mx-4 mt-3" />
-              <ul className="px-4 py-2">
+              <ul className="mt-2 divide-y divide-line px-4">
                 {billItems.map((i) => (
-                  <li key={i.id} className="flex items-center gap-3 py-2">
+                  <li key={i.id} className="flex items-center gap-3 py-3">
                     <StatusMark status={i.status} size={22} />
                     <span className="min-w-0 flex-1">
                       <span className="num display">{i.qty}×</span> {i.name}
-                      <span className="block text-xs text-ink-faint">{STATUS_TEXT[i.status]}</span>
+                      <span className="mt-0.5 block"><Badge tone={TONE[i.status]}>{STATUS_TEXT[i.status]}</Badge></span>
                     </span>
                     <span className="num text-ink-soft">{baht(i.price * i.qty)}</span>
                   </li>
                 ))}
               </ul>
-              <hr className="rule-dash mx-4" />
-              <div className="flex items-baseline justify-between px-4 py-3">
+              <div className="panel m-3 flex items-baseline justify-between px-4 py-3">
                 <span className="display">รวม</span>
                 <span className="num display text-3xl">฿{baht(billTotal)}</span>
               </div>
-              <p className="px-4 pb-4 text-sm text-ink-faint">
+              <p className="hint px-4 pb-4">
                 {extras ? "ยังไม่รวมค่าบริการ " : ""}เมื่ออยากชำระเงิน เรียกพนักงานได้เลย
               </p>
             </article>
@@ -212,9 +203,12 @@ export function CustomerApp({ token, shopName, menu, initial, extras }: { token:
       )}
 
       {tab === "menu" && count > 0 && (
-        <div className="safe-b fixed inset-x-0 bottom-0 z-40 mx-auto max-w-2xl px-4 pt-2">
+        <div className="safe-b fixed inset-x-0 bottom-0 z-40 mx-auto max-w-3xl px-4 pt-2 sm:px-6">
           <button className="btn btn-brand btn-lg w-full justify-between" onClick={() => { setError(null); setOpen(true); }}>
-            <span>ตะกร้า · <span className="num">{count}</span> รายการ</span>
+            <span className="flex items-center gap-3">
+              <span className="num grid h-8 min-w-8 place-items-center rounded-full bg-onbrand px-2 text-base font-bold text-brand">{count}</span>
+              ดูตะกร้า
+            </span>
             <span className="num display text-xl">฿{baht(total)}</span>
           </button>
         </div>
@@ -226,8 +220,8 @@ export function CustomerApp({ token, shopName, menu, initial, extras }: { token:
         title="ตะกร้าของคุณ"
         footer={
           <div className="space-y-2">
-            {error && <p role="alert" className="font-bold text-chili-deep">{error}</p>}
-            <button className="btn btn-brand btn-lg w-full justify-between" onClick={send} disabled={sending || count === 0}>
+            {error && <p role="alert" className="rounded-xl bg-chili-wash px-3 py-2 text-sm font-semibold text-chili-deep">{error}</p>}
+            <button className="btn btn-brand btn-lg w-full justify-between" onClick={send} disabled={sending || count === 0} aria-busy={sending}>
               <span>{sending ? "กำลังส่ง…" : error ? "ลองส่งอีกครั้ง" : "ส่งออเดอร์ให้ครัว"}</span>
               <span className="num display text-xl">฿{baht(total)}</span>
             </button>
@@ -235,7 +229,7 @@ export function CustomerApp({ token, shopName, menu, initial, extras }: { token:
         }
       >
         {lines.length === 0 ? (
-          <p className="py-8 text-center text-ink-faint">ตะกร้าว่าง</p>
+          <EmptyState icon={<IconBag />} title="ตะกร้าว่าง" hint="แตะ “เพิ่ม” ที่เมนูที่อยากทาน" />
         ) : (
           <ul className="divide-y divide-line">
             {lines.map(([id, l]) => {
@@ -243,14 +237,15 @@ export function CustomerApp({ token, shopName, menu, initial, extras }: { token:
               return (
                 <li key={id} className="py-3">
                   <div className="flex items-center gap-3">
+                    <span className="display grid h-12 w-12 shrink-0 place-items-center rounded-full bg-sun-wash text-xl text-brand" aria-hidden="true">{letterOf(it.name)}</span>
                     <div className="min-w-0 flex-1">
-                      <p className="display">{it.name}</p>
+                      <p className="display leading-snug">{it.name}</p>
                       <p className="num text-sm text-ink-faint">฿{baht(it.price)} × {l.qty} = ฿{baht(it.price * l.qty)}</p>
                     </div>
                     <Stepper value={l.qty} onChange={(n) => setQty(id, n)} max={Math.min(stockOf(id), 20)} label={it.name} />
                   </div>
                   <input
-                    className="field mt-2 !min-h-10 text-[.95rem]"
+                    className="field mt-2 !min-h-11 text-[.95rem]"
                     placeholder="ฝากบอกครัว เช่น ไม่เผ็ด"
                     maxLength={120}
                     value={l.note}

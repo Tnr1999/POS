@@ -5,6 +5,7 @@ import { PageHeader } from "@/components/PageHeader";
 import { IconSliders } from "@/components/icons";
 import { requireRole } from "@/server/session";
 import { getShop } from "@/server/shop";
+import { PageContainer } from "@/components/ui";
 
 export const metadata: Metadata = { title: "ตั้งค่า" };
 export const dynamic = "force-dynamic";
@@ -13,7 +14,7 @@ export default async function SettingsPage() {
   await requireRole("OWNER");
   const shop = await getShop();
   return (
-    <main className="mx-auto max-w-xl px-4 py-6 md:px-6">
+    <PageContainer width="sm">
       <PageHeader
         title="ตั้งค่า"
         icon={<IconSliders />}
@@ -43,6 +44,6 @@ export default async function SettingsPage() {
         </p>
         <p className="mt-2">บิลที่ปิดไปแล้วจะไม่เปลี่ยนตามค่าบริการที่แก้ที่นี่ — ใบเสร็จเก่าคงยอดเดิมเสมอ</p>
       </section>
-    </main>
+    </PageContainer>
   );
 }

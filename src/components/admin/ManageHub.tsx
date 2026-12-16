@@ -2,7 +2,9 @@ import Link from "next/link";
 import { logoutAction } from "@/app/login/actions";
 import { PageHeader } from "@/components/PageHeader";
 import { IconArrowRight, IconBox, IconGear, IconLogout, IconMenu, IconQr, IconSliders, IconTent } from "@/components/icons";
+import { Badge } from "@/components/ui";
 import { ThemeButton } from "@/components/ThemeButton";
+import { PageContainer } from "@/components/ui";
 
 const GROUPS = {
   shop: {
@@ -28,17 +30,17 @@ const GROUPS = {
 export function ManageHub({ area, lowStock = 0 }: { area: "shop" | "event"; lowStock?: number }) {
   const g = GROUPS[area];
   return (
-    <main className="mx-auto max-w-4xl px-4 py-6 md:px-6">
+    <PageContainer width="lg">
       <PageHeader title={g.title} hint={g.hint} icon={<IconSliders />} />
       <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {g.links.map((l) => (
           <li key={l.href}>
             <Link href={l.href} className="card group flex h-full min-h-36 flex-col gap-3 p-5 transition-colors duration-150 hover:border-brand">
-              <span className="grid h-12 w-12 place-items-center rounded-xl bg-brand-wash text-brand" aria-hidden="true">{l.icon}</span>
+              <span className="grid h-12 w-12 place-items-center rounded-2xl bg-brand-wash text-brand" aria-hidden="true">{l.icon}</span>
               <span className="display block text-lg font-semibold">{l.label}</span>
-              <span className="block text-sm text-ink-faint">{l.hint}</span>
+              <span className="block hint">{l.hint}</span>
               {l.href.endsWith("/stock") && lowStock > 0 && (
-                <span className="num w-fit rounded-full bg-chili-wash px-2.5 py-0.5 text-xs font-semibold text-chili-deep">ใกล้หมด/หมด {lowStock} รายการ</span>
+                <Badge tone="danger" className="num w-fit">ใกล้หมด/หมด {lowStock} รายการ</Badge>
               )}
               <IconArrowRight className="mt-auto text-ink-faint transition-transform group-hover:translate-x-1 group-hover:text-brand" width={20} height={20} aria-hidden="true" />
             </Link>
@@ -52,6 +54,6 @@ export function ManageHub({ area, lowStock = 0 }: { area: "shop" | "event"; lowS
         <ThemeButton className="btn" />
         <form action={logoutAction} className="ml-auto"><button className="btn"><IconLogout width={20} height={20} aria-hidden="true" /> ออกจากระบบ</button></form>
       </div>
-    </main>
+    </PageContainer>
   );
 }

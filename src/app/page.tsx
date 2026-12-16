@@ -39,15 +39,15 @@ export default async function Home() {
   const owner = role === "OWNER";
 
   return (
-    <div data-area="neutral" className="min-h-dvh">
+    <div className="min-h-dvh">
       <main className="mx-auto flex min-h-dvh max-w-4xl flex-col justify-center px-5 py-10 md:px-8">
-        <p className="stamp self-start text-sm">{owner ? "เจ้าของ" : "พนักงาน"}</p>
+        <p className="badge badge-brand self-start">{owner ? "เจ้าของ" : "พนักงาน"}</p>
         <h1 className="mt-4 text-3xl md:text-5xl">{shop.name}</h1>
         <p className="mt-2 text-lg text-ink-soft">วันนี้จะทำงานที่ไหน? เลือกพื้นที่ แล้วค่อยสลับได้ตลอดจากเมนูด้านข้าง</p>
 
         <ul className="mt-8 grid gap-5 md:grid-cols-2">
           <li>
-            <Link href="/shop" data-area="shop" className="group flex h-full flex-col gap-4 rounded-3xl border border-line bg-paper p-6 transition-shadow hover:shadow-lg focus-visible:outline-offset-4 md:p-7">
+            <Link href="/shop" className="group flex h-full flex-col gap-4 rounded-3xl border border-line bg-slip p-6 transition-colors hover:border-brand focus-visible:outline-offset-4 md:p-7">
               <span className="grid h-16 w-16 place-items-center rounded-2xl bg-brand text-onbrand" aria-hidden="true"><IconPot width={34} height={34} /></span>
               <span>
                 <span className="display block text-3xl">ร้านอาหาร</span>
@@ -63,7 +63,7 @@ export default async function Home() {
             </Link>
           </li>
           <li>
-            <Link href="/event" data-area="event" className="group flex h-full flex-col gap-4 rounded-3xl border-2 border-line bg-paper p-6 transition-shadow hover:shadow-lg focus-visible:outline-offset-4 md:p-7">
+            <Link href="/event" className="group flex h-full flex-col gap-4 rounded-3xl border border-line bg-slip p-6 transition-colors hover:border-brand focus-visible:outline-offset-4 md:p-7">
               <span className="grid h-16 w-16 place-items-center rounded-2xl bg-brand text-onbrand" aria-hidden="true"><IconTent width={34} height={34} /></span>
               <span>
                 <span className="display block text-3xl">ออกบูธ</span>

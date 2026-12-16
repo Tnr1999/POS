@@ -5,6 +5,7 @@ import { IconBox } from "@/components/icons";
 import { dateTime } from "@/lib/time";
 import { isLow } from "@/lib/stock";
 import { stockOverview } from "@/server/catalog";
+import { EmptyState, PageContainer } from "@/components/ui";
 
 const REASON = { SALE: "ขาย", RESTORE: "คืนจากการยกเลิก", RESTOCK: "เติมของ", ADJUST: "ปรับตามที่นับ" } as const;
 
@@ -12,7 +13,7 @@ const REASON = { SALE: "ขาย", RESTORE: "คืนจากการยก�
 export async function StockView({ area }: { area: "shop" | "event" }) {
   const { items, movements } = await stockOverview(area);
   return (
-    <main className="mx-auto max-w-3xl px-4 py-6 md:px-6">
+    <PageContainer width="md">
       <PageHeader
         title={area === "shop" ? "สต็อกร้านอาหาร" : "สต็อกของบูธ"}
         icon={<IconBox />}
@@ -21,13 +22,13 @@ export async function StockView({ area }: { area: "shop" | "event" }) {
       />
 
       {items.some((i) => i.active && isLow(i.stock)) && (
-        <p role="status" className="mb-4 rounded-xl bg-chili-wash px-4 py-2.5 text-sm font-medium text-chili-deep">
+        <p role="status" className="mb-4 rounded-2xl bg-chili-wash px-4 py-3 text-sm font-medium text-chili-deep">
           ใกล้หมด: {items.filter((i) => i.active && isLow(i.stock)).map((i) => `${i.name} ${i.stock <= 0 ? "(หมดแล้ว)" : `(เหลือ ${i.stock})`}`).join(" · ")}
         </p>
       )}
 
       {items.length === 0 ? (
-        <p className="card border-dashed px-4 py-10 text-center text-ink-faint">ยังไม่มีเมนูที่ตัดสต็อก</p>
+        <EmptyState icon={<IconBox />} title="ยังไม่มีเมนูที่ตัดสต็อก" hint="เปิด “ตัดสต็อก” ในหน้าเมนูของรายการที่ต้องนับ เช่น เบียร์" />
       ) : (
         <ul className="card divide-y divide-line overflow-hidden">
           {items.map((i) => <StockRow key={i.id} item={i} where={i.booth?.name} />)}
@@ -48,6 +49,6 @@ export async function StockView({ area }: { area: "shop" | "event" }) {
           </li>
         ))}
       </ul>
-    </main>
+    </PageContainer>
   );
 }

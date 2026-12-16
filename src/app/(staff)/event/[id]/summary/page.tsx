@@ -8,6 +8,7 @@ import { boothCashSales, recentCloses } from "@/server/closing";
 import { prisma } from "@/server/db";
 import { salesReport, todayInShop } from "@/server/reports";
 import { BoothClosePanel } from "./BoothClose";
+import { PageContainer } from "@/components/ui";
 
 export const metadata: Metadata = { title: "สรุปยอดวันนี้" };
 export const dynamic = "force-dynamic";
@@ -20,7 +21,7 @@ export default async function BoothSummary({ params }: { params: Promise<{ id: s
   const today = todayInShop();
   const [r, cashSales, closes] = await Promise.all([salesReport(today, today, id), boothCashSales(id, today), recentCloses(id)]);
   return (
-    <main className="mx-auto max-w-5xl px-4 py-6 md:px-6" style={boothStyle(booth.prefix)}>
+    <PageContainer width="lg" style={boothStyle(booth.prefix)}>
       <BoothTint prefix={booth.prefix} />
       <header className="flex flex-wrap items-center gap-3">
         <span className="display bg-booth grid h-12 w-12 place-items-center rounded-xl text-2xl font-bold" aria-hidden="true">{booth.prefix}</span>
@@ -40,6 +41,6 @@ export default async function BoothSummary({ params }: { params: Promise<{ id: s
         today={today}
         closes={closes.map((c) => ({ id: c.id, day: c.day, float: c.float, cashSales: c.cashSales, expected: c.expected, counted: c.counted, diff: c.diff, note: c.note, staffName: c.staffName, createdAt: c.createdAt.toISOString() }))}
       />
-    </main>
+    </PageContainer>
   );
 }

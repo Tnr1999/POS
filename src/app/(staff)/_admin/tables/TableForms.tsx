@@ -1,6 +1,7 @@
 "use client";
 
 import { ActionForm, ConfirmButton, SubmitButton } from "@/components/forms";
+import { Badge } from "@/components/ui";
 import { CopyButton } from "@/components/CopyButton";
 import { createTableAction, deleteTableAction, renameTableAction, rotateTableAction } from "../actions";
 
@@ -26,7 +27,7 @@ export function TableRow({ table, link }: { table: { id: string; name: string; o
           <input id={`t-${table.id}`} name="name" className="field max-w-48 display" defaultValue={table.name} maxLength={30} required />
           <SubmitButton className="btn btn-quiet btn-sm" pendingText="…">เปลี่ยนชื่อ</SubmitButton>
         </ActionForm>
-        {table.openOrderId && <span className="rounded-full bg-mustard-wash px-2 py-0.5 text-xs font-semibold text-mustard">มีบิลค้าง</span>}
+        {table.openOrderId && <Badge tone="warn">มีบิลค้าง</Badge>}
         <CopyButton text={link} />
         <ConfirmButton
           label="ออก QR ใหม่"

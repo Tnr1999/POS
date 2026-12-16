@@ -6,6 +6,7 @@ import { IconPlus, IconTent } from "@/components/icons";
 import { boothColor } from "@/lib/boothColor";
 import { listBooths } from "@/server/catalog";
 import { requireRole } from "@/server/session";
+import { PageContainer } from "@/components/ui";
 
 export const metadata: Metadata = { title: "บูธ" };
 export const dynamic = "force-dynamic";
@@ -14,7 +15,7 @@ export default async function BoothsAdmin() {
   await requireRole("OWNER");
   const booths = await listBooths();
   return (
-    <main className="mx-auto max-w-3xl px-4 py-6 md:px-6">
+    <PageContainer width="md">
       <PageHeader
         title="บูธ"
         icon={<IconTent />}
@@ -50,6 +51,6 @@ export default async function BoothsAdmin() {
           </li>
         ))}
       </ul>
-    </main>
+    </PageContainer>
   );
 }

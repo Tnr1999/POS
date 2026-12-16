@@ -209,7 +209,7 @@ export function SellScreen({ initial, menu, shop, start }: { initial: Initial; m
         </section>
 
         {/* tablet / desktop: the order sits beside the menu */}
-        <aside className="no-print sticky top-0 hidden h-dvh bg-slip shadow-[var(--shadow-card)] md:flex md:rounded-l-[2rem]" aria-label="ออเดอร์"><div className="flex min-h-0 flex-1 flex-col">{orderPanel}</div></aside>
+        <aside className="no-print sticky top-0 hidden h-dvh border-l border-line bg-slip md:flex" aria-label="ออเดอร์"><div className="flex min-h-0 flex-1 flex-col">{orderPanel}</div></aside>
       </div>
 
       {/* phone: a bar above the bottom nav opens the order */}

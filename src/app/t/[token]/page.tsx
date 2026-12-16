@@ -13,9 +13,9 @@ export default async function CustomerPage({ params }: { params: Promise<{ token
 
   if (!live) {
     return (
-      <div data-area="shop" className="min-h-dvh">
+      <div className="min-h-dvh">
         <main className="mx-auto flex min-h-dvh max-w-sm flex-col justify-center px-6">
-          <p className="stamp self-start text-sm">QR ใช้ไม่ได้</p>
+          <p className="badge badge-brand self-start">QR ใช้ไม่ได้</p>
           <h1 className="mt-4 text-3xl">ไม่พบโต๊ะนี้</h1>
           <p className="mt-2 text-ink-soft">QR นี้อาจหมดอายุหรือถูกเปลี่ยนแล้ว กรุณาเรียกพนักงานเพื่อขอสั่งอาหาร หรือสแกน QR ใหม่ที่โต๊ะ</p>
         </main>
@@ -25,7 +25,7 @@ export default async function CustomerPage({ params }: { params: Promise<{ token
 
   const [menu, shop] = await Promise.all([listMenu({ activeOnly: true, boothId: null }), getShop()]);
   return (
-    <div data-area="shop" className="min-h-dvh">
+    <div className="min-h-dvh">
       <CustomerApp
         token={token}
         shopName={shop.name}

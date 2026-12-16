@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { IconSound, IconSoundOff, StatusMark } from "@/components/icons";
 import { OnlineBanner } from "@/components/OnlineBanner";
+import { Badge, EmptyState, PageContainer } from "@/components/ui";
 import { useToast } from "@/components/Toast";
 import { ageMinutes, ageText } from "@/lib/time";
 import { useLive } from "@/lib/useLive";
@@ -87,34 +88,33 @@ export function KitchenBoard({ initial }: { initial: Initial }) {
   return (
     <>
       <OnlineBanner stale={stale} />
-      <header className="flex items-center gap-4 px-4 pt-4 md:px-6 md:pt-6">
-        <h1 className="text-2xl md:text-3xl">ครัว</h1>
-        <p className="num mr-auto text-ink-soft">
-          รอทำ <b className="display text-xl text-ink">{waiting}</b> · กำลังทำ <b className="display text-xl text-ink">{cooking}</b>
-        </p>
-        <button className={`btn btn-sm ${sound ? "btn-ink" : ""}`} onClick={() => { setSound((s) => !s); if (!sound) chime(); }} aria-pressed={sound}>
-          {sound ? <IconSound width={18} height={18} /> : <IconSoundOff width={18} height={18} />} เสียงเตือน {sound ? "เปิด" : "ปิด"}
-        </button>
-      </header>
-
-      <main className="px-4 py-6 md:px-6">
-        {groups.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-bd px-6 py-16 text-center">
-            <p className="display text-xl">ไม่มีออเดอร์ค้างในครัว</p>
-            <p className="mt-1 text-ink-faint">ออเดอร์ใหม่จะขึ้นที่นี่เอง ไม่ต้องรีเฟรช</p>
+      <PageContainer width="xl">
+        <header className="mb-6 flex flex-wrap items-center gap-3">
+          <div className="mr-auto">
+            <h1 className="text-2xl md:text-3xl">ครัว</h1>
+            <p className="hint mt-1">แตะรายการเพื่อเปลี่ยนสถานะ ออเดอร์ใหม่ขึ้นเอง ไม่ต้องรีเฟรช</p>
           </div>
+          <Badge tone="warn" className="num !min-h-9 !px-3 !text-sm">รอทำ {waiting}</Badge>
+          <Badge tone="info" className="num !min-h-9 !px-3 !text-sm">กำลังทำ {cooking}</Badge>
+          <button className={`btn btn-sm ${sound ? "btn-brand" : ""}`} onClick={() => { setSound((s) => !s); if (!sound) chime(); }} aria-pressed={sound}>
+            {sound ? <IconSound width={18} height={18} /> : <IconSoundOff width={18} height={18} />} เสียงเตือน {sound ? "เปิด" : "ปิด"}
+          </button>
+        </header>
+
+        {groups.length === 0 ? (
+          <EmptyState icon={<IconSound />} title="ไม่มีออเดอร์ค้างในครัว" hint="ออเดอร์ใหม่จะขึ้นที่นี่เอง ไม่ต้องรีเฟรช" />
         ) : (
-          <div className="grid items-start gap-x-4 gap-y-8 pt-2 [grid-template-columns:repeat(auto-fill,minmax(min(100%,19rem),1fr))]">
+          <div className="grid items-start gap-4 [grid-template-columns:repeat(auto-fill,minmax(min(100%,19rem),1fr))]">
             {groups.map((g) => {
               const oldest = Math.max(...g.items.map((i) => ageMinutes(i.createdAt, now)));
               const late = oldest >= LATE_AFTER_MIN;
               return (
                 <article key={g.orderId} className={`ticket overflow-hidden ${late ? "ticket-urgent" : ""}`} aria-label={`ออเดอร์ ${g.title}`}>
-                  <header className={`flex items-baseline justify-between gap-2 border-b px-4 py-3 ${late ? "border-chili bg-chili-wash text-chili-deep" : "border-line bg-paper-deep"}`}>
-                    <h2 className="display truncate text-[1.7rem] font-bold leading-none">{g.title}</h2>
-                    <p className="num display font-semibold">{late ? "ช้าแล้ว · " : ""}{oldest < 1 ? "เพิ่งสั่ง" : ageText(oldest)}</p>
+                  <header className="flex items-center justify-between gap-2 px-4 pt-4">
+                    <h2 className="display truncate text-2xl leading-none">{g.title}</h2>
+                    <Badge tone={late ? "danger" : "neutral"} className="num">{late ? "ช้าแล้ว · " : ""}{oldest < 1 ? "เพิ่งสั่ง" : ageText(oldest)}</Badge>
                   </header>
-                  <ul className="divide-y divide-line px-2 py-1">
+                  <ul className="mt-2 divide-y divide-line px-2 pb-1">
                     {g.items.map((it) => (
                       <li key={it.id}>
                         <button
@@ -129,7 +129,7 @@ export function KitchenBoard({ initial }: { initial: Initial }) {
                             <span className="block text-xl font-semibold leading-snug"><span className="num display">{it.qty}×</span> {it.name}</span>
                             {it.note && <span className="block font-bold text-chili-deep">{it.note}</span>}
                           </span>
-                          <span className={`btn btn-sm pointer-events-none shrink-0 ${it.status === "PENDING" ? "" : "btn-ink"}`}>
+                          <span className={`btn btn-sm pointer-events-none shrink-0 ${it.status === "PENDING" ? "" : "btn-brand"}`}>
                             {it.status === "PENDING" ? "เริ่มทำ" : "เสร็จแล้ว"}
                           </span>
                         </button>
@@ -141,7 +141,7 @@ export function KitchenBoard({ initial }: { initial: Initial }) {
             })}
           </div>
         )}
-      </main>
+      </PageContainer>
     </>
   );
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { Badge } from "@/components/ui";
 import { ActionForm } from "@/components/forms";
 import { isLow } from "@/lib/stock";
 import { useFormStatus } from "react-dom";
@@ -16,7 +17,7 @@ export function StockRow({ item, where }: { item: { id: string; name: string; st
     <li className="px-4 py-3">
       <div className="flex flex-wrap items-center gap-3">
         <div className="min-w-0 flex-1">
-          <p className={item.active ? "font-medium" : "font-medium text-ink-faint line-through"}>{item.name}{where && <span className="ml-2 rounded-full bg-brand-wash px-2 py-0.5 text-xs font-semibold text-brand">{where}</span>}</p>
+          <p className={item.active ? "font-medium" : "font-medium text-ink-faint line-through"}>{item.name}{where && <Badge tone="brand" className="ml-2">{where}</Badge>}</p>
           <p className={`num display text-2xl leading-none ${item.stock === 0 ? "text-chili" : low ? "text-mustard" : ""}`}>
             {item.stock} <span className="text-sm font-normal text-ink-faint">{item.stock === 0 ? "หมดแล้ว" : low ? "ใกล้หมด" : "คงเหลือ"}</span>
           </p>

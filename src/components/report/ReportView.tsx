@@ -11,6 +11,7 @@ import { closesBetween } from "@/server/closing";
 import { auditBetween, salesByPerson } from "@/server/audit";
 import { dateTime } from "@/lib/time";
 import type { ReportArea } from "@/server/reports";
+import { PageContainer } from "@/components/ui";
 
 const ymd = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -60,7 +61,7 @@ export async function ReportView({ area, searchParams }: { area: ReportArea; sea
   const scope = area === "shop" ? "ร้านอาหาร" : boothId ? boothName.get(boothId) : "ทุกบูธ";
 
   return (
-    <main className="mx-auto max-w-5xl px-4 py-6 md:px-6" style={boothId ? boothStyle(booths.find((b) => b.id === boothId)?.prefix) : undefined}>
+    <PageContainer width="lg" style={boothId ? boothStyle(booths.find((b) => b.id === boothId)?.prefix) : undefined}>
       <PageHeader
         title="สรุปยอดขาย"
         hint={<span className="num">{scope} · {period}</span>}
@@ -72,7 +73,7 @@ export async function ReportView({ area, searchParams }: { area: ReportArea; sea
         ))}
         <details className="group relative">
           <summary className={`chip cursor-pointer list-none [&::-webkit-details-marker]:hidden`} aria-pressed={key === "custom"}>เลือกวันที่</summary>
-          <form className="absolute left-0 top-full z-10 mt-2 flex flex-wrap items-end gap-2 rounded-2xl border border-line bg-slip p-4 shadow-lg" action={base}>
+          <form className="absolute left-0 top-full z-10 mt-2 flex flex-wrap items-end gap-2 rounded-2xl border border-line bg-slip p-4 shadow-[var(--shadow-overlay)]" action={base}>
             {boothId && <input type="hidden" name="booth" value={boothId} />}
             <div><label className="label" htmlFor="from">ตั้งแต่</label><input id="from" name="from" type="date" className="field" defaultValue={from} max={today} /></div>
             <div><label className="label" htmlFor="to">ถึง</label><input id="to" name="to" type="date" className="field" defaultValue={to} max={today} /></div>
@@ -173,6 +174,6 @@ export async function ReportView({ area, searchParams }: { area: ReportArea; sea
           </Panel>
         )}
       </div>
-    </main>
+    </PageContainer>
   );
 }

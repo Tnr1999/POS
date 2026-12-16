@@ -12,7 +12,7 @@ export function MenuCard({ item, qty, hint, maxed, onAdd }: { item: CardItem; qt
   const out = item.trackStock && item.stock <= 0;
   return (
     <button
-      className={`group relative flex h-full w-full flex-col items-center gap-2 rounded-[1.75rem] bg-slip px-3 pb-4 pt-5 text-center shadow-[var(--shadow-card)] transition-[transform,box-shadow] duration-150 ease-out active:scale-[.97] disabled:cursor-not-allowed ${qty > 0 ? "ring-[3px] ring-brand" : "ring-1 ring-line hover:ring-edge"}`}
+      className={`group relative flex h-full w-full flex-col items-center gap-2 rounded-3xl bg-slip px-3 pb-4 pt-5 text-center transition-[transform,box-shadow] duration-150 ease-out active:scale-[.97] disabled:cursor-not-allowed ${qty > 0 ? "ring-2 ring-brand" : "ring-1 ring-line hover:ring-edge"}`}
       onClick={onAdd}
       disabled={out || maxed}
       aria-label={`เพิ่ม ${item.name} ราคา ${baht(item.price)} บาท${qty > 0 ? ` ในออเดอร์ ${qty}` : ""}${out ? " หมดแล้ว" : ""}`}
@@ -48,7 +48,7 @@ export function CategoryTiles({ categories, value, onChange }: { categories: { i
             key={c.id} role="tab" aria-selected={on} onClick={() => onChange(c.id)}
             className={`flex min-w-[4.75rem] shrink-0 flex-col items-center gap-2 rounded-2xl px-2 pb-2 pt-2.5 text-[0.8125rem] font-medium transition-colors ${on ? "text-ink" : "text-ink-soft hover:text-ink"}`}
           >
-            <span className={`display grid h-14 w-14 place-items-center rounded-2xl text-xl font-semibold transition-colors ${on ? "bg-sun text-onsun shadow-[0_0_0_2px_var(--color-ink)]" : "bg-slip text-ink-soft shadow-[var(--shadow-card)] ring-1 ring-line"}`} aria-hidden="true">{c.id === "all" ? "∗" : letterOf(c.name)}</span>
+            <span className={`display grid h-14 w-14 place-items-center rounded-2xl text-xl font-semibold transition-colors ${on ? "bg-sun text-onsun ring-2 ring-ink" : "bg-slip text-ink-soft ring-1 ring-line"}`} aria-hidden="true">{c.id === "all" ? "∗" : letterOf(c.name)}</span>
             {c.name}
           </button>
         );
