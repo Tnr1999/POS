@@ -1,3 +1,4 @@
+import { letterOf } from "@/lib/letter";
 import { CategoryForm, DeleteCategory, DeleteItem, ItemForm } from "@/app/(staff)/_admin/menu/MenuForms";
 import { PageHeader, Section } from "@/components/PageHeader";
 import { IconMenu, IconPlus } from "@/components/icons";
@@ -15,7 +16,7 @@ function Row({ it, area, menu, booths }: { it: Item; area: "shop" | "event"; men
             // eslint-disable-next-line @next/next/no-img-element
             <img src={it.imageUrl} alt="" width={44} height={44} loading="lazy" className="h-11 w-11 shrink-0 rounded-lg bg-paper-deep object-cover" />
           ) : (
-            <span className="display grid h-11 w-11 shrink-0 place-items-center rounded-lg bg-brand-wash text-lg text-brand" aria-hidden="true">{Array.from(it.name)[0]}</span>
+            <span className="display grid h-11 w-11 shrink-0 place-items-center rounded-lg bg-brand-wash text-lg text-brand" aria-hidden="true">{letterOf(it.name)}</span>
           )}
           <span className="min-w-0 flex-1">
             <span className={`block truncate font-medium ${it.active ? "" : "text-ink-faint line-through"}`}>{it.name}</span>

@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState, useTransition } from "react";
 import { ConfirmButton } from "@/components/forms";
 import { IconClose, IconPlus, IconUndo, StatusMark, STATUS_TEXT } from "@/components/icons";
@@ -13,7 +14,7 @@ import { cancelItemAction, cancelOrderAction, stepItemAction } from "./actions";
 const NEXT_LABEL = { PENDING: "เริ่มทำ", PREPARING: "เสิร์ฟแล้ว", SERVED: "", CANCELLED: "" } as const;
 const LATE_AFTER_MIN = 15;
 
-export function Ticket({ order, onAdd, onPay, refresh }: { order: BoardOrder; onAdd: () => void; onPay: () => void; refresh: () => Promise<void> }) {
+export function Ticket({ order, href, onPay, refresh }: { order: BoardOrder; href: string; onPay: () => void; refresh: () => Promise<void> }) {
   const now = useNow();
   const toast = useToast();
   const [busy, setBusy] = useState<Set<string>>(new Set());
@@ -132,9 +133,9 @@ export function Ticket({ order, onAdd, onPay, refresh }: { order: BoardOrder; on
             return r.ok ? { ok: true, message: "ยกเลิกบิลแล้ว" } : { ok: false, error: r.error };
           }}
         />
-        <button className="btn" onClick={onAdd}>
+        <Link className="btn" href={href}>
           <IconPlus width={18} height={18} /> เพิ่ม
-        </button>
+        </Link>
         <button className="btn btn-pay" onClick={onPay} disabled={subtotal === 0}>คิดเงิน</button>
       </footer>
     </article>

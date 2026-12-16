@@ -1,3 +1,4 @@
+import { letterOf } from "@/lib/letter";
 import type { Metadata } from "next";
 import { BoothForm, DeleteBooth } from "@/app/(staff)/_admin/booths/BoothForms";
 import { PageHeader } from "@/components/PageHeader";
@@ -33,7 +34,7 @@ export default async function BoothsAdmin() {
           <li key={b.id}>
             <details className="group">
               <summary className="flex min-h-16 cursor-pointer list-none items-center gap-3 px-4 py-2 hover:bg-paper-deep/60 [&::-webkit-details-marker]:hidden">
-                <span className="display grid h-11 w-11 shrink-0 place-items-center rounded-xl text-xl font-bold text-white" style={{ background: boothColor(b.prefix) }} aria-hidden="true">{b.prefix || Array.from(b.name)[0]}</span>
+                <span className="display grid h-11 w-11 shrink-0 place-items-center rounded-xl text-xl font-bold text-white" style={{ background: boothColor(b.prefix) }} aria-hidden="true">{b.prefix || letterOf(b.name)}</span>
                 <span className="min-w-0 flex-1">
                   <span className={`block font-medium ${b.active ? "" : "text-ink-faint line-through"}`}>{b.name}</span>
                   <span className="num text-sm text-ink-faint">{b._count.items} เมนู{b.prefix ? ` · คิว ${b.prefix}1, ${b.prefix}2…` : ""}</span>
