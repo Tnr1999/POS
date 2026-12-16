@@ -27,7 +27,7 @@ export default async function QrSheet() {
         <p className="text-sm text-ink-soft">พิมพ์บน A4 แล้วตัดแปะที่โต๊ะ — ถ้าเปลี่ยนโดเมนร้าน ต้องพิมพ์ใหม่</p>
       </div>
       {qrs.length === 0 && <p className="text-center">ยังไม่มีโต๊ะ</p>}
-      <div className="mx-auto grid max-w-3xl grid-cols-2 gap-4 print:max-w-none print:gap-3">
+      <div className="mx-auto grid max-w-3xl grid-cols-1 gap-4 min-[480px]:grid-cols-2 print:max-w-none print:gap-3">
         {qrs.map((t) => (
           <section key={t.id} className="break-inside-avoid border-2 border-dashed border-black bg-white p-5 text-center text-black">
             <p className="text-[15px] font-bold" style={{ fontFamily: "var(--font-display)" }}>{shop.name}</p>

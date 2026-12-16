@@ -136,7 +136,7 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 600; line-height: 1.
 .skip-link:focus { top: .75rem; }
 
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation-duration: 1ms !important; transition-duration: 1ms !important; }
+  *, *::before, *::after { animation-duration: 1ms !important; animation-iteration-count: 1 !important; transition-duration: 1ms !important; }
 }
 
 /* the booth side is olive: same tokens, different brand, so a screen always says which side you are on */
@@ -232,7 +232,7 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 600; line-height: 1.
 .chip:hover { background: var(--color-paper-deep); }
 .chip[aria-pressed="true"], .chip[aria-selected="true"] { background: var(--color-sun); border-color: var(--color-sun); color: var(--color-onsun); font-weight: 600; }
 .seg { display: inline-flex; padding: 4px; gap: 4px; background: var(--color-paper-deep); border-radius: 16px; }
-.seg > * { display: inline-flex; align-items: center; min-height: 2.5rem; padding: 0 1.125rem; border-radius: 12px; font-weight: 500; color: var(--color-ink-soft); transition: background-color .15s ease-out; }
+.seg > * { display: inline-flex; align-items: center; min-height: 2.75rem; padding: 0 1.125rem; border-radius: 12px; font-weight: 500; color: var(--color-ink-soft); transition: background-color .15s ease-out; }
 .seg > a:hover { color: var(--color-ink); }
 .seg > [aria-current="page"], .seg > [aria-pressed="true"], .seg > [aria-selected="true"] { background: var(--color-slip); color: var(--color-ink); font-weight: 600; }
 

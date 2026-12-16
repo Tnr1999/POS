@@ -52,9 +52,11 @@ export function ActionForm({
 
 /** A destructive action that always asks first, naming what will happen. */
 export function ConfirmButton({
-  label, title, message, confirmLabel, onConfirm, className = "btn btn-sm", disabled,
+  label, title, message, confirmLabel, onConfirm, className = "btn btn-sm", disabled, ariaLabel,
 }: {
   label: React.ReactNode;
+  /** accessible name when the label is only an icon */
+  ariaLabel?: string;
   title: string;
   message: string;
   confirmLabel: string;
@@ -69,7 +71,7 @@ export function ConfirmButton({
 
   return (
     <>
-      <button type="button" className={className} disabled={disabled} onClick={() => { setError(null); setOpen(true); }}>
+      <button type="button" className={className} disabled={disabled} aria-label={ariaLabel} onClick={() => { setError(null); setOpen(true); }}>
         {label}
       </button>
       <Sheet

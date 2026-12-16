@@ -99,7 +99,8 @@ export function Ticket({ order, href, onPay, refresh }: { order: BoardOrder; hre
             ) : (
               <ConfirmButton
                 className="btn btn-quiet !min-h-11 !w-11 !p-0 self-center"
-                label={<IconClose width={18} height={18} aria-label={`ยกเลิก ${it.name}`} />}
+                ariaLabel={`ยกเลิก ${it.name}`}
+                label={<IconClose width={18} height={18} />}
                 title="ยกเลิกรายการนี้?"
                 message={`ยกเลิก ${it.qty}× ${it.name} ออกจากบิล ${title} (ถ้าตัดสต็อกไว้จะคืนให้)`}
                 confirmLabel="ยกเลิกรายการ"

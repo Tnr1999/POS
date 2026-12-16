@@ -21,10 +21,10 @@ export function TableRow({ table, link }: { table: { id: string; name: string; o
   return (
     <li className="px-4 py-3">
       <div className="flex flex-wrap items-center gap-2">
-        <ActionForm action={renameTableAction} className="flex min-w-0 flex-1 items-center gap-2">
+        <ActionForm action={renameTableAction} className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
           <input type="hidden" name="id" value={table.id} />
           <label className="sr-only" htmlFor={`t-${table.id}`}>ชื่อโต๊ะ</label>
-          <input id={`t-${table.id}`} name="name" className="field max-w-48 display" defaultValue={table.name} maxLength={30} required />
+          <input id={`t-${table.id}`} name="name" className="field display min-w-[8rem] flex-1 sm:max-w-48" defaultValue={table.name} maxLength={30} required />
           <SubmitButton className="btn btn-quiet btn-sm" pendingText="…">เปลี่ยนชื่อ</SubmitButton>
         </ActionForm>
         {table.openOrderId && <Badge tone="warn">มีบิลค้าง</Badge>}
