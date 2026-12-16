@@ -32,7 +32,7 @@ export async function salesReport(from: string, to: string, boothId?: string) {
   // The raw queries below take the same filter. `IS NOT DISTINCT FROM` with a null parameter means "any booth".
   const booth = boothId ?? null;
 
-  const [sum, byMethod, byBooth, series, top] = await Promise.all([
+  const [sum, byMethod, byBooth, series, top, sold, recent] = await Promise.all([
     prisma.order.aggregate({ where, _sum: { total: true, discount: true, vatAmount: true, serviceAmount: true }, _count: true }),
     prisma.order.groupBy({ by: ["payMethod"], where, _sum: { total: true }, _count: true }),
     prisma.order.groupBy({ by: ["boothId", "payMethod"], where: { status: "PAID", paidAt: { gte, lt } }, _sum: { total: true }, _count: true }),
@@ -50,6 +50,14 @@ export async function salesReport(from: string, to: string, boothId?: string) {
       FROM "OrderItem" oi JOIN "Order" o ON o.id = oi."orderId"
       WHERE o.status = 'PAID' AND o."paidAt" >= ${gte} AND o."paidAt" < ${lt} AND (${booth}::text IS NULL OR o."boothId" = ${booth}) AND oi.status <> 'CANCELLED'
       GROUP BY oi.name ORDER BY qty DESC, revenue DESC LIMIT 10`,
+    prisma.$queryRaw<{ qty: bigint }[]>`
+      SELECT COALESCE(SUM(oi.qty), 0) AS qty
+      FROM "OrderItem" oi JOIN "Order" o ON o.id = oi."orderId"
+      WHERE o.status = 'PAID' AND o."paidAt" >= ${gte} AND o."paidAt" < ${lt} AND (${booth}::text IS NULL OR o."boothId" = ${booth}) AND oi.status <> 'CANCELLED'`,
+    prisma.order.findMany({
+      where, orderBy: { paidAt: "desc" }, take: 8,
+      select: { id: true, no: true, queueNo: true, total: true, payMethod: true, paidAt: true, booth: { select: { prefix: true } } },
+    }),
   ]);
 
   const bills = sum._count;
@@ -58,6 +66,14 @@ export async function salesReport(from: string, to: string, boothId?: string) {
     from, to, singleDay,
     bills,
     total,
+    itemsSold: Number(sold[0]?.qty ?? 0),
+    recent: recent.map((o) => ({
+      id: o.id,
+      label: o.queueNo != null ? `${o.booth?.prefix ?? ""}${o.queueNo}` : `#${o.no}`,
+      paidAt: (o.paidAt ?? new Date()).toISOString(),
+      method: o.payMethod,
+      total: o.total ?? 0,
+    })),
     average: bills ? Math.round(total / bills) : 0,
     discount: sum._sum.discount ?? 0,
     vat: sum._sum.vatAmount ?? 0,

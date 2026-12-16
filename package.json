@@ -14,8 +14,7 @@
     "db:seed": "prisma db seed"
   },
   "dependencies": {
-    "@fontsource/kanit": "^5.3.1",
-    "@fontsource/sarabun": "^5.3.1",
+    "@fontsource/prompt": "^5.3.1",
     "@prisma/adapter-pg": "^7.10.0",
     "@prisma/client": "^7.10.0",
     "next": "16.3.4",

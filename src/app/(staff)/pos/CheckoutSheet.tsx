@@ -101,14 +101,14 @@ export function CheckoutSheet({ order, latest, shop, onClose, onPaid }: { order:
       footer={
         <div className="space-y-2">
           {error && <p role="alert" className="font-bold text-chili-deep">{error}</p>}
-          <button className="btn btn-chili btn-lg w-full" onClick={confirm} disabled={pending || short || changed}>
+          <button className="btn btn-pay btn-lg w-full" onClick={confirm} disabled={pending || short || changed}>
             {pending ? "กำลังบันทึก…" : `ยืนยันรับเงิน ฿${baht(t.total)}`}
           </button>
         </div>
       }
     >
       {changed && (
-        <p role="alert" className="mb-4 rounded-md border-[1.5px] border-chili bg-chili-wash px-3 py-2 font-bold text-chili-deep">
+        <p role="alert" className="mb-4 rounded-md border border-chili bg-chili-wash px-3 py-2 font-bold text-chili-deep">
           {latest === null ? "บิลนี้ถูกปิดหรือยกเลิกไปแล้ว (อาจมีเครื่องอื่นจัดการไว้)" : "บิลนี้มีรายการเปลี่ยนไปหลังเปิดหน้านี้ — ปิดแล้วกดคิดเงินใหม่เพื่อให้ยอดถูกต้อง"}
         </p>
       )}
@@ -134,7 +134,7 @@ export function CheckoutSheet({ order, latest, shop, onClose, onPaid }: { order:
         <legend className="label">วิธีชำระเงิน</legend>
         <div className="grid grid-cols-3 gap-2">
           {METHODS.map((m) => (
-            <label key={m.id} className={`btn btn-lg cursor-pointer has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-chili ${method === m.id ? "btn-ink" : ""}`}>
+            <label key={m.id} className={`btn btn-lg cursor-pointer has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-brand ${method === m.id ? "btn-ink" : ""}`}>
               <input type="radio" name="method" value={m.id} checked={method === m.id} onChange={() => setMethod(m.id)} className="sr-only" />
               {m.label}
             </label>
@@ -167,7 +167,7 @@ export function CheckoutSheet({ order, latest, shop, onClose, onPaid }: { order:
         <div className="mt-5 text-center">
           {payload ? (
             <>
-              <div className="mx-auto w-fit rounded-md border-[1.5px] border-ink bg-white p-3">
+              <div className="mx-auto w-fit rounded-lg border border-line bg-white p-3">
                 <QrSvg text={payload} label={`QR พร้อมเพย์ ยอด ${baht(t.total)} บาท`} className="h-56 w-56 [&>svg]:h-full [&>svg]:w-full" />
               </div>
               <p className="mt-2 num display text-xl">฿{baht(t.total)}</p>

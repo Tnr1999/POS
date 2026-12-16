@@ -22,7 +22,7 @@ export default async function StockAdmin() {
       </p>
 
       {items.length === 0 ? (
-        <p className="mt-8 rounded-md border-[1.5px] border-dashed border-line px-4 py-10 text-center text-ink-faint">ยังไม่มีเมนูที่ตัดสต็อก</p>
+        <p className="mt-8 rounded-md border border-dashed border-line px-4 py-10 text-center text-ink-faint">ยังไม่มีเมนูที่ตัดสต็อก</p>
       ) : (
         <ul className="mt-6 divide-y divide-line border-y border-line">
           {items.map((i) => <StockRow key={i.id} item={i} />)}

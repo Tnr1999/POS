@@ -1,10 +1,12 @@
 import type { Metadata, Viewport } from "next";
-import "@fontsource/kanit/latin-600.css";
-import "@fontsource/kanit/thai-600.css";
-import "@fontsource/sarabun/latin-400.css";
-import "@fontsource/sarabun/thai-400.css";
-import "@fontsource/sarabun/latin-700.css";
-import "@fontsource/sarabun/thai-700.css";
+import "@fontsource/prompt/latin-400.css";
+import "@fontsource/prompt/latin-500.css";
+import "@fontsource/prompt/latin-600.css";
+import "@fontsource/prompt/latin-700.css";
+import "@fontsource/prompt/thai-400.css";
+import "@fontsource/prompt/thai-500.css";
+import "@fontsource/prompt/thai-600.css";
+import "@fontsource/prompt/thai-700.css";
 import "./globals.css";
 import { ServiceWorker } from "@/components/ServiceWorker";
 
@@ -17,15 +19,21 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#f3ede1",
+  themeColor: "#eef1ee",
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
 };
 
+const THEME_BOOT = `(function(){try{var t=JSON.parse(localStorage.getItem("pos-theme")||"{}"),m=t.m||"auto",d=m==="dark";if(m==="auto"){var n=new Date().getHours();d=n>=18||n<6}document.documentElement.dataset.theme=d?"dark":"light"}catch(e){}})()`;
+
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="th">
+    <html lang="th" suppressHydrationWarning>
+      <head>
+        {/* set the theme before first paint so a dark booth never flashes white */}
+        <script dangerouslySetInnerHTML={{ __html: THEME_BOOT }} />
+      </head>
       <body>
         {children}
         <ServiceWorker />

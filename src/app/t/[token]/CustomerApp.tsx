@@ -107,10 +107,10 @@ export function CustomerApp({ token, shopName, menu, initial, extras }: { token:
               role="tab"
               aria-selected={tab === k}
               onClick={() => setTab(k)}
-              className={`display relative min-h-12 flex-1 border-b-[3px] px-3 text-[1.02rem] ${tab === k ? "border-chili text-ink" : "border-transparent text-ink-faint"}`}
+              className={`display relative min-h-12 flex-1 border-b-[3px] px-3 text-[1.02rem] ${tab === k ? "border-brand text-brand" : "border-transparent text-ink-faint"}`}
             >
               {label}
-              {k === "order" && billItems.length > 0 && <span className="num ml-1.5 rounded-sm bg-ink px-1.5 text-xs text-paper">{billItems.length}</span>}
+              {k === "order" && billItems.length > 0 && <span className="num ml-1.5 rounded-full bg-brand px-2 text-xs text-onbrand">{billItems.length}</span>}
             </button>
           ))}
         </div>
@@ -130,7 +130,7 @@ export function CustomerApp({ token, shopName, menu, initial, extras }: { token:
             <section key={s.id} id={`cat-${s.id}`} className="scroll-mt-32 pt-7">
               <h2 className="flex items-center gap-3 text-xl">
                 {s.name}
-                <span className="h-px flex-1 bg-ink/70" />
+                <span className="h-px flex-1 bg-line" />
               </h2>
               <ul>
                 {s.items.map((it) => {
@@ -175,7 +175,7 @@ export function CustomerApp({ token, shopName, menu, initial, extras }: { token:
       ) : (
         <main className="px-5 pt-6">
           {sentNote && (
-            <p className="mb-4 rounded-md border-[1.5px] border-herb bg-herb-wash px-3 py-2 font-bold text-herb">ส่งออเดอร์ให้ครัวแล้ว กำลังเตรียมให้ครับ</p>
+            <p className="mb-4 rounded-md border border-herb bg-herb-wash px-3 py-2 font-bold text-herb">ส่งออเดอร์ให้ครัวแล้ว กำลังเตรียมให้ครับ</p>
           )}
           {billItems.length === 0 ? (
             <div className="py-14 text-center">
@@ -216,7 +216,7 @@ export function CustomerApp({ token, shopName, menu, initial, extras }: { token:
 
       {tab === "menu" && count > 0 && (
         <div className="safe-b fixed inset-x-0 bottom-0 z-40 mx-auto max-w-2xl px-4 pt-2">
-          <button className="btn btn-chili btn-lg w-full justify-between" onClick={() => { setError(null); setOpen(true); }}>
+          <button className="btn btn-brand btn-lg w-full justify-between" onClick={() => { setError(null); setOpen(true); }}>
             <span>ตะกร้า · <span className="num">{count}</span> รายการ</span>
             <span className="num display text-xl">฿{baht(total)}</span>
           </button>
@@ -230,7 +230,7 @@ export function CustomerApp({ token, shopName, menu, initial, extras }: { token:
         footer={
           <div className="space-y-2">
             {error && <p role="alert" className="font-bold text-chili-deep">{error}</p>}
-            <button className="btn btn-chili btn-lg w-full justify-between" onClick={send} disabled={sending || count === 0}>
+            <button className="btn btn-brand btn-lg w-full justify-between" onClick={send} disabled={sending || count === 0}>
               <span>{sending ? "กำลังส่ง…" : error ? "ลองส่งอีกครั้ง" : "ส่งออเดอร์ให้ครัว"}</span>
               <span className="num display text-xl">฿{baht(total)}</span>
             </button>
