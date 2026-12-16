@@ -3,7 +3,7 @@
 import { ActionForm, SubmitButton } from "@/components/forms";
 import { saveSettingsAction } from "../actions";
 
-type S = { name: string; vat: number; service: number; vatIncluded: boolean; promptPayId: string; footer: string };
+type S = { name: string; service: number; promptPayId: string; footer: string };
 
 export function SettingsForm({ shop }: { shop: S }) {
   return (
@@ -13,22 +13,11 @@ export function SettingsForm({ shop }: { shop: S }) {
         <input id="s-name" name="name" className="field display" defaultValue={shop.name} maxLength={60} required />
       </div>
 
-      <div className="grid grid-cols-2 gap-3">
-        <div>
-          <label className="label" htmlFor="s-service">ค่าบริการ (%)</label>
-          <input id="s-service" name="service" className="field num" inputMode="decimal" defaultValue={shop.service || ""} placeholder="0" />
-        </div>
-        <div>
-          <label className="label" htmlFor="s-vat">VAT (%)</label>
-          <input id="s-vat" name="vat" className="field num" inputMode="decimal" defaultValue={shop.vat || ""} placeholder="0 ถ้าไม่ได้จด VAT" />
-        </div>
+      <div>
+        <label className="label" htmlFor="s-service">ค่าบริการ (%)</label>
+        <input id="s-service" name="service" className="field num max-w-40" inputMode="decimal" defaultValue={shop.service || ""} placeholder="0" />
+        <p className="mt-1 text-sm text-ink-faint">บวกเพิ่มจากยอดรวมตอนคิดเงิน ใส่ 0 หรือเว้นว่างถ้าไม่เก็บ</p>
       </div>
-
-      <fieldset>
-        <legend className="label">ราคาในเมนู</legend>
-        <label className="flex min-h-12 items-center gap-3"><input type="radio" name="vatMode" value="included" defaultChecked={shop.vatIncluded} className="h-6 w-6 accent-[var(--color-brand)]" /> รวม VAT แล้ว (ลูกค้าจ่ายเท่าราคาเมนู)</label>
-        <label className="flex min-h-12 items-center gap-3"><input type="radio" name="vatMode" value="added" defaultChecked={!shop.vatIncluded} className="h-6 w-6 accent-[var(--color-brand)]" /> ยังไม่รวม VAT (บวกเพิ่มตอนคิดเงิน)</label>
-      </fieldset>
 
       <div>
         <label className="label" htmlFor="s-pp">พร้อมเพย์ (เบอร์มือถือ หรือเลขบัตรประชาชน/ภาษี)</label>

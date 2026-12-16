@@ -204,7 +204,7 @@ export function CustomerApp({ token, shopName, menu, initial, extras }: { token:
                 <span className="num display text-3xl">฿{baht(billTotal)}</span>
               </div>
               <p className="px-4 pb-4 text-sm text-ink-faint">
-                {extras ? "ยังไม่รวมค่าบริการ/ภาษี (ถ้ามี) " : ""}เมื่ออยากชำระเงิน เรียกพนักงานได้เลย
+                {extras ? "ยังไม่รวมค่าบริการ " : ""}เมื่ออยากชำระเงิน เรียกพนักงานได้เลย
               </p>
             </article>
           )}

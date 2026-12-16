@@ -270,8 +270,6 @@ export async function payInTx(tx: Tx, orderId: string, input: PayInput): Promise
     lines: items,
     discount: input.discount,
     serviceBp: shop.serviceBp,
-    vatBp: shop.vatBp,
-    vatIncluded: shop.vatIncluded,
   });
 
   let received = t.total;
@@ -291,9 +289,6 @@ export async function payInTx(tx: Tx, orderId: string, input: PayInput): Promise
       discount: t.discount,
       serviceBp: shop.serviceBp,
       serviceAmount: t.serviceAmount,
-      vatBp: shop.vatBp,
-      vatIncluded: shop.vatIncluded,
-      vatAmount: t.vatAmount,
       total: t.total,
       received,
       change: received - t.total,

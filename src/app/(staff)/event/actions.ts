@@ -10,7 +10,7 @@ export type Result<T = object> = ({ ok: true } & T) | { ok: false; error: string
 const sale = z.object({
   boothId: z.string().min(1).max(40),
   submissionId: z.string().min(8).max(64),
-  method: z.enum(["CASH", "PROMPTPAY", "CARD"]),
+  method: z.enum(["CASH", "PROMPTPAY"]),
   received: z.number().int().min(0).max(1_000_000_000).optional(),
   lines: z.array(z.object({ menuItemId: z.string().min(1).max(40), qty: z.number().int().min(1).max(99) })).min(1).max(40),
 });

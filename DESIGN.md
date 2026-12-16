@@ -41,7 +41,7 @@
 /shop/reports     รายงานร้าน        /shop/manage   จัดการ → menu · tables(+qr) · stock
 /event            เลือกบูธ → /event/[id] ขาย → /event/[id]/summary
 /event/reports    รายงานบูธ         /event/manage  จัดการ → booths · menu · stock
-/settings         ตั้งค่าร่วม (VAT ค่าบริการ พร้อมเพย์) เจ้าของเท่านั้น
+/settings         ตั้งค่าร่วม (ค่าบริการ พร้อมเพย์) เจ้าของเท่านั้น
 ```
 
 แต่ละพื้นที่มีแถบเมนู รายงาน เมนู และสต็อกของตัวเอง ข้อมูลแยกด้วย `Order.boothId` / `MenuItem.boothId` (ว่าง = ร้านอาหาร, มีค่า = บูธ) ไม่ต้องแก้ฐานข้อมูล หมวดหมู่และการตั้งค่าร้านใช้ร่วมกัน URL เก่า (`/pos`, `/booth`, `/admin/...`) redirect ถาวรมาที่ใหม่

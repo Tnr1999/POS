@@ -15,7 +15,7 @@ async function main() {
   await prisma.shop.upsert({
     where: { id: 1 },
     update: {},
-    create: { id: 1, name: "ครัวบ้านสวน", vatBp: 0, serviceBp: 0, vatIncluded: true, receiptFooter: "ขอบคุณที่มาอุดหนุนครับ แวะมาอีกนะ" },
+    create: { id: 1, name: "ครัวบ้านสวน", serviceBp: 0, receiptFooter: "ขอบคุณที่มาอุดหนุนครับ แวะมาอีกนะ" },
   });
 
   const menu: Record<string, { name: string; price: number; desc?: string; stock?: number }[]> = {

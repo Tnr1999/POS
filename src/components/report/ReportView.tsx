@@ -55,7 +55,6 @@ export async function ReportView({ area, searchParams }: { area: ReportArea; sea
       <PageHeader
         title="สรุปยอดขาย"
         hint={<span className="num">{scope} · {period}</span>}
-        actions={<a className="btn btn-sm" href={`/api/reports/csv?area=${area}&from=${from}&to=${to}${boothId ? `&booth=${boothId}` : ""}`}>ดาวน์โหลด CSV</a>}
       />
 
       <nav className="flex flex-wrap gap-2" aria-label="ช่วงเวลา">
@@ -84,12 +83,11 @@ export async function ReportView({ area, searchParams }: { area: ReportArea; sea
       <div className="mt-5 space-y-3 md:space-y-4">
         <Dashboard r={r} period={period} />
 
-        {(r.discount > 0 || r.service > 0 || r.vat > 0) && (
-          <Panel title="ส่วนลดและภาษี">
+        {(r.discount > 0 || r.service > 0) && (
+          <Panel title="ส่วนลดและค่าบริการ">
             <dl className="num grid max-w-xs grid-cols-[1fr_auto] gap-x-6 gap-y-0.5 text-ink-soft">
               {r.discount > 0 && <><dt>ส่วนลดที่ให้</dt><dd className="text-right">฿{baht(r.discount)}</dd></>}
               {r.service > 0 && <><dt>ค่าบริการ</dt><dd className="text-right">฿{baht(r.service)}</dd></>}
-              {r.vat > 0 && <><dt>VAT</dt><dd className="text-right">฿{baht(r.vat)}</dd></>}
             </dl>
           </Panel>
         )}
@@ -110,7 +108,7 @@ export async function ReportView({ area, searchParams }: { area: ReportArea; sea
 
         {r.bills > 0 && r.singleDay && (
           <Panel title={area === "event" ? "นับเงินสดปิดบูธ" : "นับเงินสดปิดร้าน"}>
-            <p className="mb-2 text-sm text-ink-soft">เทียบเงินในลิ้นชักกับยอดเงินสดที่ระบบบันทึก (ไม่รวมโอนและบัตร){area === "event" && !boothId && r.byBooth.length > 1 ? " เลือกบูธด้านบนเพื่อนับทีละบูธ" : ""}</p>
+            <p className="mb-2 text-sm text-ink-soft">เทียบเงินในลิ้นชักกับยอดเงินสดที่ระบบบันทึก (ไม่รวมเงินโอน){area === "event" && !boothId && r.byBooth.length > 1 ? " เลือกบูธด้านบนเพื่อนับทีละบูธ" : ""}</p>
             <CashCount cashSales={r.byMethod.find((m) => m.method === "CASH")?.total ?? 0} />
           </Panel>
         )}

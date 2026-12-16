@@ -10,7 +10,7 @@ export async function proxy(req: NextRequest) {
   const { pathname, search } = req.nextUrl;
   const role = await verifySession(req.cookies.get(SESSION_COOKIE)?.value);
   // Owner-only: the management hubs, menu / stock / tables / booths, reports and settings of either area.
-  const ownerOnly = /^\/(shop|event)\/(manage|menu|stock|tables|booths|reports)(\/|$)/.test(pathname) || pathname.startsWith("/settings") || pathname.startsWith("/api/reports");
+  const ownerOnly = /^\/(shop|event)\/(manage|menu|stock|tables|booths|reports)(\/|$)/.test(pathname) || pathname.startsWith("/settings");
 
   if (!canAccess(role, ownerOnly ? "OWNER" : "STAFF")) {
     if (pathname.startsWith("/api/")) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
@@ -23,5 +23,5 @@ export async function proxy(req: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/shop/:path*", "/event/:path*", "/settings/:path*", "/receipt/:path*", "/api/live/pos", "/api/live/kitchen", "/api/live/booth/:path*", "/api/reports/:path*"],
+  matcher: ["/shop/:path*", "/event/:path*", "/settings/:path*", "/receipt/:path*", "/api/live/pos", "/api/live/kitchen", "/api/live/booth/:path*"],
 };

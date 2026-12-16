@@ -17,13 +17,13 @@ export default async function SettingsPage() {
         title="ตั้งค่า"
         icon={<IconSliders />}
         back={{ href: "/", label: "หน้าหลัก" }}
-        hint="ใช้ร่วมกันทั้งร้านอาหารและออกบูธ: ชื่อที่ขึ้นบนใบเสร็จ ภาษี ค่าบริการ และพร้อมเพย์"
+        hint="ใช้ร่วมกันทั้งร้านอาหารและออกบูธ: ชื่อที่ขึ้นบนใบเสร็จ ค่าบริการ และพร้อมเพย์"
       />
       <div className="card p-5">
         <SettingsForm
           shop={{
-            name: shop.name, vat: shop.vatBp / 100, service: shop.serviceBp / 100,
-            vatIncluded: shop.vatIncluded, promptPayId: shop.promptPayId ?? "", footer: shop.receiptFooter ?? "",
+            name: shop.name, service: shop.serviceBp / 100,
+            promptPayId: shop.promptPayId ?? "", footer: shop.receiptFooter ?? "",
           }}
         />
       </div>
@@ -33,7 +33,7 @@ export default async function SettingsPage() {
           รหัสผ่านเจ้าของ/พนักงานและคีย์เซ็นการล็อกอิน ตั้งในตัวแปรสภาพแวดล้อม <code>OWNER_PASSWORD</code>, <code>STAFF_PASSWORD</code>, <code>AUTH_SECRET</code> ของโฮสต์
           (เช่น Vercel → Settings → Environment Variables) เปลี่ยนแล้วต้อง redeploy
         </p>
-        <p className="mt-2">บิลที่ปิดไปแล้วจะไม่เปลี่ยนตาม VAT หรือค่าบริการที่แก้ที่นี่ — ใบเสร็จเก่าคงยอดเดิมเสมอ</p>
+        <p className="mt-2">บิลที่ปิดไปแล้วจะไม่เปลี่ยนตามค่าบริการที่แก้ที่นี่ — ใบเสร็จเก่าคงยอดเดิมเสมอ</p>
       </section>
     </main>
   );
