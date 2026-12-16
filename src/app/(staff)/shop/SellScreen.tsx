@@ -2,13 +2,13 @@
 
 import { useMemo, useRef, useState, useTransition } from "react";
 import { OnlineBanner } from "@/components/OnlineBanner";
+import { CategoryTiles, MenuCard } from "@/components/pos/MenuCard";
 import { Sheet } from "@/components/Sheet";
 import { Stepper } from "@/components/Stepper";
 import { useToast } from "@/components/Toast";
 import { IconSearch } from "@/components/icons";
 import { letterOf } from "@/lib/letter";
 import { baht } from "@/lib/money";
-import { isLow } from "@/lib/stock";
 import { useLive } from "@/lib/useLive";
 import type { Menu } from "@/server/catalog";
 import type { BoardData, BoardOrder } from "@/server/live";
@@ -95,8 +95,6 @@ export function SellScreen({ initial, menu, shop, start }: { initial: Initial; m
     });
   }
 
-  const cats = [{ id: "all", name: "ทั้งหมด" }, ...menu.categories];
-
   const orderPanel = (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="flex items-center justify-between gap-2 px-5 pb-2 pt-4">
@@ -128,7 +126,7 @@ export function SellScreen({ initial, menu, shop, start }: { initial: Initial; m
               return (
                 <li key={id} className="py-3">
                   <div className="flex items-center gap-3">
-                    <span className="grid h-12 w-12 shrink-0 place-items-center overflow-hidden rounded-full bg-brand-wash text-lg font-semibold text-brand" aria-hidden="true">
+                    <span className="grid h-12 w-12 shrink-0 place-items-center overflow-hidden rounded-2xl bg-sun-wash text-lg font-semibold text-brand" aria-hidden="true">
                       {it.imageUrl ? (
                         // eslint-disable-next-line @next/next/no-img-element
                         <img src={it.imageUrl} alt="" width={48} height={48} className="h-full w-full object-cover" />
@@ -193,20 +191,7 @@ export function SellScreen({ initial, menu, shop, start }: { initial: Initial; m
             </div>
           </header>
 
-          <div className="mt-4 flex gap-3 overflow-x-auto pb-1" role="tablist" aria-label="หมวดหมู่">
-            {cats.map((c) => {
-              const on = cat === c.id;
-              return (
-                <button
-                  key={c.id} role="tab" aria-selected={on} onClick={() => setCat(c.id)}
-                  className={`flex min-w-20 shrink-0 flex-col items-center gap-1.5 rounded-2xl px-3 py-2.5 text-sm font-medium transition-colors ${on ? "bg-brand text-onbrand shadow-sm" : "bg-slip text-ink-soft shadow-[0_0_0_1px_var(--color-line)] hover:bg-paper-deep"}`}
-                >
-                  <span className={`display grid h-10 w-10 place-items-center rounded-xl text-lg font-semibold ${on ? "bg-white/20" : "bg-brand-wash text-brand"}`} aria-hidden="true">{c.id === "all" ? "∗" : letterOf(c.name)}</span>
-                  {c.name}
-                </button>
-              );
-            })}
-          </div>
+          <div className="mt-3"><CategoryTiles categories={menu.categories} value={cat} onChange={setCat} /></div>
 
           <h2 className="mt-6 text-lg font-semibold">เมนู <span className="font-normal text-ink-faint">· {shown.length} รายการ</span></h2>
           {menu.items.length === 0 ? (
@@ -217,40 +202,14 @@ export function SellScreen({ initial, menu, shop, start }: { initial: Initial; m
             <ul className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
               {shown.map((it) => {
                 const n = cart[it.id]?.qty ?? 0;
-                const out = it.trackStock && it.stock <= 0;
-                const maxed = it.trackStock && n >= it.stock;
-                return (
-                  <li key={it.id}>
-                    <button
-                      className={`group relative flex h-full w-full flex-col items-center gap-2 rounded-2xl bg-slip px-3 pb-4 pt-5 text-center transition-[transform,box-shadow] duration-150 ease-out active:scale-[.97] disabled:cursor-not-allowed ${n > 0 ? "shadow-[0_0_0_3px_var(--color-brand)]" : "shadow-[0_0_0_1px_var(--color-line)] hover:shadow-[0_0_0_1px_var(--color-bd)]"}`}
-                      onClick={() => setQty(it.id, n + 1)}
-                      disabled={out || maxed}
-                      aria-label={`เพิ่ม ${it.name} ราคา ${baht(it.price)} บาท${n > 0 ? ` ในออเดอร์ ${n}` : ""}${out ? " หมดแล้ว" : ""}`}
-                    >
-                      <span className={`relative grid h-24 w-24 place-items-center overflow-hidden rounded-full bg-brand-wash sm:h-28 sm:w-28 ${out ? "opacity-50 grayscale" : ""}`}>
-                        {it.imageUrl ? (
-                          // eslint-disable-next-line @next/next/no-img-element
-                          <img src={it.imageUrl} alt="" loading="lazy" width={112} height={112} className="h-full w-full object-cover" />
-                        ) : (
-                          <span className="display text-5xl font-semibold leading-none text-brand" aria-hidden="true">{letterOf(it.name)}</span>
-                        )}
-                      </span>
-                      {n > 0 && <span className="num absolute right-3 top-3 grid h-8 min-w-8 place-items-center rounded-full bg-accent px-2 text-base font-bold text-white" aria-hidden="true">{n}</span>}
-                      {it.trackStock && (
-                        <span className={`num absolute left-3 top-3 rounded-full px-2.5 py-0.5 text-xs font-semibold ${out ? "bg-ink text-paper" : isLow(it.stock) ? "bg-chili-wash text-chili-deep" : "bg-paper-deep text-ink-soft"}`}>{out ? "หมดแล้ว" : `เหลือ ${it.stock}`}</span>
-                      )}
-                      <span className="line-clamp-2 block min-h-[2.6em] font-medium leading-snug">{it.name}</span>
-                      <span className="num display text-xl font-bold leading-none">฿{baht(it.price)}</span>
-                    </button>
-                  </li>
-                );
+                return <li key={it.id}><MenuCard item={it} qty={n} maxed={it.trackStock && n >= it.stock} onAdd={() => setQty(it.id, n + 1)} /></li>;
               })}
             </ul>
           )}
         </section>
 
         {/* tablet / desktop: the order sits beside the menu */}
-        <aside className="no-print sticky top-0 hidden h-dvh p-4 pl-0 md:flex" aria-label="ออเดอร์"><div className="receipt flex min-h-0 flex-1 flex-col">{orderPanel}</div></aside>
+        <aside className="no-print sticky top-0 hidden h-dvh bg-slip shadow-[var(--shadow-card)] md:flex md:rounded-l-[2rem]" aria-label="ออเดอร์"><div className="flex min-h-0 flex-1 flex-col">{orderPanel}</div></aside>
       </div>
 
       {/* phone: a bar above the bottom nav opens the order */}
