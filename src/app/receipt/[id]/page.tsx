@@ -19,7 +19,7 @@ export default async function ReceiptPage({ params, searchParams }: { params: Pr
   const [order, shop] = await Promise.all([
     prisma.order.findUnique({
       where: { id },
-      include: { table: { select: { name: true } }, items: { where: { status: { not: "CANCELLED" } }, orderBy: { createdAt: "asc" } } },
+      include: { table: { select: { name: true } }, booth: { select: { name: true, prefix: true } }, items: { where: { status: { not: "CANCELLED" } }, orderBy: { createdAt: "asc" } } },
     }),
     getShop(),
   ]);
@@ -42,7 +42,12 @@ export default async function ReceiptPage({ params, searchParams }: { params: Pr
         <h1 className="text-center text-[17px] font-bold" style={{ fontFamily: "var(--font-display)" }}>{shop.name}</h1>
         {hasVat && <p className="text-center text-[11px]">ใบเสร็จรับเงิน / Receipt</p>}
         <hr className="my-2 border-t border-dashed border-black" />
-        <div className="flex justify-between"><span>เลขที่ #{order.no}</span><span>{order.table?.name ?? (order.type === "TAKEAWAY" ? "กลับบ้าน" : "")}</span></div>
+        <div className="flex justify-between"><span>เลขที่ #{order.no}</span><span>{order.table?.name ?? order.booth?.name ?? (order.type === "TAKEAWAY" ? "กลับบ้าน" : "")}</span></div>
+        {order.booth && order.queueNo != null && (
+          <p className="my-1 text-center text-[11px]">
+            คิวของคุณ <span className="block text-[34px] font-bold leading-none" style={{ fontFamily: "var(--font-display)" }}>{order.booth.prefix}{order.queueNo}</span>
+          </p>
+        )}
         <div>{dateTime(order.paidAt ?? order.createdAt)}</div>
         <hr className="my-2 border-t border-dashed border-black" />
 

@@ -1,0 +1,39 @@
+"use server";
+
+import { z } from "zod";
+import { explain, isDomainError } from "@/server/errors";
+import { boothSale, voidBoothOrder } from "@/server/orders";
+import { requireRole } from "@/server/session";
+
+export type Result<T = object> = ({ ok: true } & T) | { ok: false; error: string };
+
+const sale = z.object({
+  boothId: z.string().min(1).max(40),
+  submissionId: z.string().min(8).max(64),
+  method: z.enum(["CASH", "PROMPTPAY", "CARD"]),
+  received: z.number().int().min(0).max(1_000_000_000).optional(),
+  lines: z.array(z.object({ menuItemId: z.string().min(1).max(40), qty: z.number().int().min(1).max(99) })).min(1).max(40),
+});
+
+export async function boothSaleAction(input: unknown): Promise<Result<{ orderId: string; queueLabel: string; total: number; change: number; duplicate: boolean }>> {
+  await requireRole("STAFF");
+  const p = sale.safeParse(input);
+  if (!p.success) return { ok: false, error: "ข้อมูลไม่ถูกต้อง" };
+  try {
+    const r = await boothSale(p.data);
+    return { ok: true, orderId: r.orderId, queueLabel: r.queueLabel, total: r.total, change: r.change, duplicate: r.duplicate };
+  } catch (e) {
+    if (!isDomainError(e)) console.error("booth sale failed", e);
+    return { ok: false, error: explain(e) };
+  }
+}
+
+export async function voidBoothAction(orderId: string): Promise<Result<{ changed: boolean }>> {
+  await requireRole("STAFF");
+  try {
+    return { ok: true, changed: await voidBoothOrder(String(orderId)) };
+  } catch (e) {
+    if (!isDomainError(e)) console.error("void failed", e);
+    return { ok: false, error: explain(e) };
+  }
+}

@@ -5,7 +5,8 @@ import { satangToInput } from "@/lib/money";
 import { deleteCategoryAction, deleteItemAction, saveCategoryAction, saveItemAction } from "../actions";
 
 type Cat = { id: string; name: string };
-type Item = { id: string; name: string; description: string | null; price: number; imageUrl: string | null; active: boolean; trackStock: boolean; stock: number; categoryId: string | null };
+type Booth = { id: string; name: string };
+type Item = { id: string; name: string; description: string | null; price: number; imageUrl: string | null; active: boolean; trackStock: boolean; stock: number; categoryId: string | null; boothId: string | null };
 
 export function CategoryForm({ category }: { category?: Cat }) {
   return (
@@ -46,7 +47,7 @@ export function DeleteItem({ id, name }: { id: string; name: string }) {
   );
 }
 
-export function ItemForm({ categories, item }: { categories: Cat[]; item?: Item }) {
+export function ItemForm({ categories, booths = [], item }: { categories: Cat[]; booths?: Booth[]; item?: Item }) {
   const k = item?.id ?? "new";
   return (
     <ActionForm action={saveItemAction} className="grid gap-3 sm:grid-cols-2" resetOnSuccess={!item}>
@@ -66,6 +67,15 @@ export function ItemForm({ categories, item }: { categories: Cat[]; item?: Item 
           {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
         </select>
       </div>
+      {booths.length > 0 && (
+        <div className="sm:col-span-2">
+          <label className="label" htmlFor={`b-${k}`}>ขายที่</label>
+          <select id={`b-${k}`} name="boothId" className="field" defaultValue={item?.boothId ?? ""}>
+            <option value="">ทั้งร้าน (โต๊ะ / สแกน QR สั่งเอง)</option>
+            {booths.map((b) => <option key={b.id} value={b.id}>บูธ: {b.name}</option>)}
+          </select>
+        </div>
+      )}
       <div className="sm:col-span-2">
         <label className="label" htmlFor={`d-${k}`}>คำอธิบายสั้น ๆ (ไม่บังคับ)</label>
         <input id={`d-${k}`} name="description" className="field" defaultValue={item?.description ?? ""} maxLength={200} placeholder="เช่น เผ็ดกลาง ราดไข่ดาว" />

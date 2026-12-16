@@ -1,0 +1,164 @@
+import { beforeEach, describe, expect, it } from "vitest";
+import { db, reset, seedBooths } from "./helpers";
+
+const svc = () => import("@/server/orders");
+beforeEach(reset);
+
+let n = 0;
+const sid = () => `sale-${++n}-${Math.random().toString(36).slice(2)}`;
+
+describe("boothSale", () => {
+  it("sells, numbers the queue per booth and takes the money in one go", async () => {
+    const { boothSale } = await svc();
+    const { riceBooth, beerBooth, rice, beer } = await seedBooths();
+    const a1 = await boothSale({ boothId: riceBooth.id, lines: [{ menuItemId: rice.id, qty: 2 }], method: "CASH", received: 20000, submissionId: sid() });
+    const a2 = await boothSale({ boothId: riceBooth.id, lines: [{ menuItemId: rice.id, qty: 1 }], method: "PROMPTPAY", submissionId: sid() });
+    const b1 = await boothSale({ boothId: beerBooth.id, lines: [{ menuItemId: beer.id, qty: 1 }], method: "CASH", submissionId: sid() });
+    expect([a1.queueLabel, a2.queueLabel, b1.queueLabel]).toEqual(["A1", "A2", "B1"]);
+    expect([a1.total, a1.change]).toEqual([10000, 10000]);
+    expect(a2.change).toBe(0);
+
+    const prisma = await db();
+    const order = await prisma.order.findUniqueOrThrow({ where: { id: a1.orderId }, include: { items: true } });
+    expect(order.status).toBe("PAID");
+    expect(order.boothId).toBe(riceBooth.id);
+    expect(order.payMethod).toBe("CASH");
+    expect(order.items.every((i) => i.status === "SERVED")).toBe(true); // nothing lands on the kitchen board
+  });
+
+  it("counts stock for beer, and not for rice", async () => {
+    const { boothSale } = await svc();
+    const { riceBooth, beerBooth, rice, beer } = await seedBooths();
+    await boothSale({ boothId: beerBooth.id, lines: [{ menuItemId: beer.id, qty: 2 }], method: "CASH", submissionId: sid() });
+    await boothSale({ boothId: riceBooth.id, lines: [{ menuItemId: rice.id, qty: 9 }], method: "CASH", submissionId: sid() });
+    const prisma = await db();
+    expect((await prisma.menuItem.findUniqueOrThrow({ where: { id: beer.id } })).stock).toBe(3);
+    expect((await prisma.menuItem.findUniqueOrThrow({ where: { id: rice.id } })).stock).toBe(0);
+    expect(await prisma.stockMovement.count()).toBe(1);
+  });
+
+  it("is all-or-nothing: sold out or underpaid leaves no bill, no lost stock, no used queue number", async () => {
+    const { boothSale } = await svc();
+    const { beerBooth, beer } = await seedBooths();
+    await expect(boothSale({ boothId: beerBooth.id, lines: [{ menuItemId: beer.id, qty: 6 }], method: "CASH", submissionId: sid() })).rejects.toMatchObject({ code: "SOLD_OUT" });
+    await expect(boothSale({ boothId: beerBooth.id, lines: [{ menuItemId: beer.id, qty: 2 }], method: "CASH", received: 100, submissionId: sid() })).rejects.toMatchObject({ code: "UNDERPAID" });
+    const prisma = await db();
+    expect(await prisma.order.count()).toBe(0);
+    expect((await prisma.menuItem.findUniqueOrThrow({ where: { id: beer.id } })).stock).toBe(5);
+    const ok = await boothSale({ boothId: beerBooth.id, lines: [{ menuItemId: beer.id, qty: 1 }], method: "CASH", submissionId: sid() });
+    expect(ok.queueLabel).toBe("B1");
+  });
+
+  it("a retried press (same submissionId) returns the same sale and charges once", async () => {
+    const { boothSale } = await svc();
+    const { beerBooth, beer } = await seedBooths();
+    const id = sid();
+    const input = { boothId: beerBooth.id, lines: [{ menuItemId: beer.id, qty: 2 }], method: "CASH" as const, received: 20000, submissionId: id };
+    const first = await boothSale(input);
+    const again = await boothSale(input);
+    expect(again.orderId).toBe(first.orderId);
+    expect(again.duplicate).toBe(true);
+    expect(again.queueLabel).toBe(first.queueLabel);
+    const prisma = await db();
+    expect(await prisma.order.count()).toBe(1);
+    expect((await prisma.menuItem.findUniqueOrThrow({ where: { id: beer.id } })).stock).toBe(3);
+  });
+
+  it("two devices pressing at once never share a queue number or oversell", async () => {
+    const { boothSale } = await svc();
+    const { beerBooth, beer } = await seedBooths();
+    const results = await Promise.allSettled(
+      Array.from({ length: 8 }, () => boothSale({ boothId: beerBooth.id, lines: [{ menuItemId: beer.id, qty: 1 }], method: "CASH", submissionId: sid() })),
+    );
+    const ok = results.filter((r): r is PromiseFulfilledResult<Awaited<ReturnType<typeof boothSale>>> => r.status === "fulfilled");
+    const failed = results.filter((r) => r.status === "rejected");
+    expect(ok).toHaveLength(5); // exactly the 5 in stock
+    expect(failed).toHaveLength(3);
+    expect(new Set(ok.map((r) => r.value.queueNo)).size).toBe(5);
+    expect(ok.map((r) => r.value.queueNo).sort((a, b) => a - b)).toEqual([1, 2, 3, 4, 5]);
+    const prisma = await db();
+    expect((await prisma.menuItem.findUniqueOrThrow({ where: { id: beer.id } })).stock).toBe(0);
+  });
+
+  it("will not sell another booth's item", async () => {
+    const { boothSale } = await svc();
+    const { riceBooth, beer } = await seedBooths();
+    await expect(boothSale({ boothId: riceBooth.id, lines: [{ menuItemId: beer.id, qty: 1 }], method: "CASH", submissionId: sid() })).rejects.toMatchObject({ code: "ITEM_UNAVAILABLE" });
+  });
+
+  it("refuses a closed booth", async () => {
+    const { boothSale } = await svc();
+    const { riceBooth, rice } = await seedBooths();
+    const prisma = await db();
+    await prisma.booth.update({ where: { id: riceBooth.id }, data: { active: false } });
+    await expect(boothSale({ boothId: riceBooth.id, lines: [{ menuItemId: rice.id, qty: 1 }], method: "CASH", submissionId: sid() })).rejects.toMatchObject({ code: "NOT_FOUND" });
+  });
+});
+
+describe("voidBoothOrder", () => {
+  it("cancels a paid bill, returns stock and drops it from sales", async () => {
+    const { boothSale, voidBoothOrder } = await svc();
+    const { salesReport, todayInShop } = await import("@/server/reports");
+    const { beerBooth, beer } = await seedBooths();
+    const sale = await boothSale({ boothId: beerBooth.id, lines: [{ menuItemId: beer.id, qty: 2 }], method: "CASH", submissionId: sid() });
+    const today = todayInShop();
+    expect((await salesReport(today, today)).total).toBe(16000);
+
+    expect(await voidBoothOrder(sale.orderId)).toBe(true);
+    expect(await voidBoothOrder(sale.orderId)).toBe(false); // second time: nothing to do
+    const prisma = await db();
+    expect((await prisma.menuItem.findUniqueOrThrow({ where: { id: beer.id } })).stock).toBe(5);
+    expect((await prisma.order.findUniqueOrThrow({ where: { id: sale.orderId } })).status).toBe("CANCELLED");
+    expect((await salesReport(today, today)).total).toBe(0);
+  });
+
+  it("leaves non-booth bills alone", async () => {
+    const { voidBoothOrder } = await svc();
+    const prisma = await db();
+    const o = await prisma.order.create({ data: { status: "PAID", total: 100, paidAt: new Date() } });
+    expect(await voidBoothOrder(o.id)).toBe(false);
+  });
+});
+
+describe("reports by booth", () => {
+  it("filters to one booth and splits the cash for drawer counting", async () => {
+    const { boothSale } = await svc();
+    const { salesReport, todayInShop } = await import("@/server/reports");
+    const { riceBooth, beerBooth, rice, beer } = await seedBooths();
+    await boothSale({ boothId: riceBooth.id, lines: [{ menuItemId: rice.id, qty: 2 }], method: "CASH", submissionId: sid() }); // 100
+    await boothSale({ boothId: riceBooth.id, lines: [{ menuItemId: rice.id, qty: 1 }], method: "PROMPTPAY", submissionId: sid() }); // 50
+    await boothSale({ boothId: beerBooth.id, lines: [{ menuItemId: beer.id, qty: 3 }], method: "CASH", submissionId: sid() }); // 240
+    const day = todayInShop();
+
+    const all = await salesReport(day, day);
+    expect([all.bills, all.total]).toEqual([3, 39000]);
+    const rows = Object.fromEntries(all.byBooth.map((b) => [b.boothId, b]));
+    expect(rows[riceBooth.id]).toMatchObject({ bills: 2, total: 15000, cash: 10000 });
+    expect(rows[beerBooth.id]).toMatchObject({ bills: 1, total: 24000, cash: 24000 });
+
+    const rice1 = await salesReport(day, day, riceBooth.id);
+    expect([rice1.bills, rice1.total]).toEqual([2, 15000]);
+    expect(rice1.byMethod.find((m) => m.method === "CASH")?.total).toBe(10000);
+    expect(rice1.top.map((t) => t.name)).toEqual(["ข้าวผัด"]); // beer is not in this booth's best sellers
+    expect(rice1.series.reduce((s, x) => s + x.total, 0)).toBe(15000);
+  });
+});
+
+describe("report time buckets", () => {
+  it("buckets by Bangkok time (UTC+7), not by the raw UTC clock", async () => {
+    const { salesReport } = await import("@/server/reports");
+    const prisma = await db();
+    // 2026-12-16 13:30 UTC = 20:30 in Bangkok, the same day; 2026-12-16 18:00 UTC = 01:00 on the 17th in Bangkok.
+    await prisma.order.create({ data: { status: "PAID", total: 1000, paidAt: new Date("2026-12-16T13:30:00Z") } });
+    await prisma.order.create({ data: { status: "PAID", total: 2000, paidAt: new Date("2026-12-16T18:00:00Z") } });
+
+    const hourly = await salesReport("2026-12-16", "2026-12-16");
+    expect(hourly.series).toEqual([{ label: "20", count: 1, total: 1000 }]);
+
+    const daily = await salesReport("2026-12-16", "2026-12-17");
+    expect(daily.series).toEqual([
+      { label: "2026-12-16", count: 1, total: 1000 },
+      { label: "2026-12-17", count: 1, total: 2000 },
+    ]);
+  });
+});

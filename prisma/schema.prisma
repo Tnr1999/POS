@@ -59,6 +59,19 @@ model Shop {
   receiptFooter String? @default("ขอบคุณที่มาอุดหนุนครับ")
 }
 
+// A sales point at an event (rice stall, beer stall...). Each has its own menu,
+// its own queue numbers and its own cash drawer.
+model Booth {
+  id     String     @id @default(cuid())
+  name   String
+  // Letter(s) in front of the queue number on the receipt, e.g. "A" -> A12.
+  prefix String     @default("")
+  sort   Int        @default(0)
+  active Boolean    @default(true)
+  items  MenuItem[]
+  orders Order[]
+}
+
 model Category {
   id    String     @id @default(cuid())
   name  String
@@ -78,12 +91,16 @@ model MenuItem {
   stock       Int             @default(0)
   categoryId  String?
   category    Category?       @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  // null = shop-wide (table ordering); set = only sold at that booth.
+  boothId     String?
+  booth       Booth?          @relation(fields: [boothId], references: [id], onDelete: SetNull)
   orderItems  OrderItem[]
   movements   StockMovement[]
   createdAt   DateTime        @default(now())
 
   @@index([categoryId])
   @@index([active, sort])
+  @@index([boothId])
 }
 
 model StockMovement {
@@ -125,6 +142,12 @@ model Order {
   updatedAt DateTime    @updatedAt
   paidAt    DateTime?
 
+  // Booth sales: the booth, and a queue number that restarts every shop-local day.
+  boothId   String?
+  booth     Booth?      @relation(fields: [boothId], references: [id], onDelete: SetNull)
+  queueNo   Int?
+  queueDay  String?     // YYYY-MM-DD, shop timezone
+
   // Frozen at payment time so a receipt never changes when rates or prices change later.
   payMethod       PayMethod?
   subtotal        Int?
@@ -143,6 +166,9 @@ model Order {
   @@index([status, paidAt])
   @@index([tableId, status])
   @@index([updatedAt])
+  @@index([boothId, status, paidAt])
+  // NULLs are distinct in Postgres, so non-booth orders are unaffected.
+  @@unique([boothId, queueDay, queueNo])
 }
 
 model OrderItem {

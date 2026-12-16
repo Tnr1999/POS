@@ -65,6 +65,7 @@ export async function saveItemAction(_p: ActionState, fd: FormData): Promise<Act
       imageUrl: parsed.data.imageUrl || null,
       price,
       categoryId: text(fd, "categoryId") || null,
+      boothId: text(fd, "boothId") || null,
       active: flag(fd, "active"),
       trackStock,
     });
@@ -75,6 +76,26 @@ export async function saveItemAction(_p: ActionState, fd: FormData): Promise<Act
 export async function deleteItemAction(id: string): Promise<ActionState> {
   await requireRole("OWNER");
   return run(["/admin/menu", "/admin/stock"], () => catalog.deleteItem(String(id)), "ลบเมนูแล้ว");
+}
+
+/* ---------------- booths ---------------- */
+
+const boothInput = z.object({
+  name: z.string().min(1, "ใส่ชื่อบูธ").max(30, "ชื่อยาวเกินไป"),
+  prefix: z.string().max(2, "ตัวอักษรนำหน้าคิวไม่เกิน 2 ตัว").regex(/^[A-Za-z0-9ก-ฮ]*$/, "ตัวอักษรนำหน้าคิวใช้ได้เฉพาะตัวอักษรหรือตัวเลข"),
+});
+
+export async function saveBoothAction(_p: ActionState, fd: FormData): Promise<ActionState> {
+  await requireRole("OWNER");
+  const b = boothInput.safeParse({ name: text(fd, "name"), prefix: text(fd, "prefix").toUpperCase() });
+  if (!b.success) return fail(b.error.issues[0].message);
+  const id = text(fd, "id") || null;
+  return run(["/admin/booths", "/admin/menu", "/booth"], () => catalog.saveBooth(id, { ...b.data, active: id ? flag(fd, "active") : true }), "บันทึกบูธแล้ว");
+}
+
+export async function deleteBoothAction(id: string): Promise<ActionState> {
+  await requireRole("OWNER");
+  return run(["/admin/booths", "/admin/menu", "/booth"], () => catalog.deleteBooth(String(id)), "ลบบูธแล้ว");
 }
 
 /* ---------------- tables ---------------- */

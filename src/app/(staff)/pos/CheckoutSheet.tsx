@@ -19,7 +19,7 @@ const METHODS: { id: Method; label: string }[] = [
 ];
 
 /** Round the bill up to notes the customer is likely to hand over. */
-function cashShortcuts(total: number): number[] {
+export function cashShortcuts(total: number): number[] {
   const out = new Set<number>([total]);
   for (const step of [2000, 5000, 10000, 50000, 100000]) {
     const up = Math.ceil(total / step) * step;

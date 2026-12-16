@@ -21,7 +21,7 @@ export default async function CustomerPage({ params }: { params: Promise<{ token
     );
   }
 
-  const [menu, shop] = await Promise.all([listMenu({ activeOnly: true }), getShop()]);
+  const [menu, shop] = await Promise.all([listMenu({ activeOnly: true, boothId: null }), getShop()]);
   return (
     <CustomerApp
       token={token}

@@ -3,6 +3,7 @@ import type { ItemSource, ItemStatus, OrderType, PayMethod } from "@/generated/p
 import { calcTotals } from "@/lib/totals";
 import { prisma, type Tx } from "./db";
 import { DomainError } from "./errors";
+import { todayInShop } from "./reports";
 import { getShop } from "./shop";
 
 export type Line = { menuItemId: string; qty: number; note?: string | null };
@@ -19,6 +20,10 @@ export type PlaceInput = {
   note?: string | null;
   /** Client-generated id of one "submit" press. A retry with the same id is a no-op. */
   submissionId?: string;
+  /** Booth sale: always a new takeaway order with the next queue number of that booth today. */
+  boothId?: string;
+  /** Status the new lines start in. Booth items are handed over at once, so SERVED. */
+  itemStatus?: ItemStatus;
 };
 
 const MAX_LINES = 40;
@@ -53,6 +58,88 @@ function isUniqueViolation(e: unknown): boolean {
   return typeof e === "object" && e !== null && (e as { code?: string }).code === "P2002";
 }
 
+/** The body of placeOrder, usable inside a larger transaction (see boothSale). */
+export async function placeInTx(tx: Tx, input: PlaceInput, lines: Line[]): Promise<string> {
+  // 1. Find or create the order this goes onto.
+  let orderId: string | null = null;
+
+  if (input.orderId) {
+    if (!(await lockIfOpen(tx, input.orderId))) throw new DomainError("ORDER_CLOSED", "บิลนี้ปิดไปแล้ว");
+    orderId = input.orderId;
+  } else if (input.tableId) {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${"table-order:" + input.tableId}))`;
+    const table = await tx.table.findUnique({ where: { id: input.tableId }, select: { id: true } });
+    if (!table) throw new DomainError("TABLE_NOT_FOUND", "ไม่พบโต๊ะนี้");
+    const open = await tx.order.findFirst({ where: { tableId: input.tableId, status: "OPEN" }, select: { id: true } });
+    if (open && (await lockIfOpen(tx, open.id))) orderId = open.id;
+    // (If the open order was paid while we waited for the lock, start a fresh one.)
+  }
+
+  if (!orderId) {
+    let booth: { boothId: string; queueDay: string; queueNo: number } | null = null;
+    if (input.boothId) {
+      const b = await tx.booth.findUnique({ where: { id: input.boothId }, select: { id: true, active: true } });
+      if (!b || !b.active) throw new DomainError("NOT_FOUND", "ไม่พบบูธนี้หรือปิดอยู่");
+      // One queue per booth per day. The lock is held to commit, so numbers never collide or skip.
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${"booth-queue:" + b.id}))`;
+      const queueDay = todayInShop();
+      const last = await tx.order.aggregate({ where: { boothId: b.id, queueDay }, _max: { queueNo: true } });
+      booth = { boothId: b.id, queueDay, queueNo: (last._max.queueNo ?? 0) + 1 };
+    }
+    const created = await tx.order.create({
+      data: {
+        type: input.tableId ? "DINE_IN" : (input.type ?? "TAKEAWAY"),
+        tableId: input.tableId ?? null,
+        note: input.note?.trim().slice(0, 200) || null,
+        ...(booth ?? {}),
+      },
+      select: { id: true },
+    });
+    orderId = created.id;
+  }
+
+  // 2. Take stock - rows in a fixed order so concurrent orders can't deadlock.
+  const wanted = new Map<string, number>();
+  for (const l of lines) wanted.set(l.menuItemId, (wanted.get(l.menuItemId) ?? 0) + l.qty);
+  const snapshot = new Map<string, { name: string; price: number }>();
+
+  for (const id of [...wanted.keys()].sort()) {
+    const qty = wanted.get(id)!;
+    const mi = await tx.menuItem.findUnique({
+      where: { id },
+      select: { name: true, price: true, active: true, trackStock: true, boothId: true },
+    });
+    if (!mi || !mi.active) throw new DomainError("ITEM_UNAVAILABLE", "เมนูนี้ไม่มีแล้ว", { menuItemId: id });
+    if (input.boothId && mi.boothId !== input.boothId) throw new DomainError("ITEM_UNAVAILABLE", `${mi.name} ไม่ได้ขายที่บูธนี้`, { menuItemId: id });
+    if (mi.trackStock) {
+      const taken = await tx.menuItem.updateMany({
+        where: { id, stock: { gte: qty } },
+        data: { stock: { decrement: qty } },
+      });
+      if (taken.count === 0) throw new DomainError("SOLD_OUT", `${mi.name} หมดแล้ว`, { menuItemId: id });
+      await moveStock(tx, id, -qty, "SALE", orderId);
+    }
+    snapshot.set(id, { name: mi.name, price: mi.price });
+  }
+
+  // 3. Write the lines.
+  await tx.orderItem.createMany({
+    data: lines.map((l, i) => ({
+      orderId: orderId!,
+      menuItemId: l.menuItemId,
+      name: snapshot.get(l.menuItemId)!.name,
+      price: snapshot.get(l.menuItemId)!.price,
+      qty: l.qty,
+      note: l.note,
+      source: input.source,
+      ...(input.itemStatus ? { status: input.itemStatus } : {}),
+      submissionKey: input.submissionId ? `${input.submissionId}:${i}` : null,
+    })),
+  });
+  await tx.order.update({ where: { id: orderId }, data: {} }); // bump updatedAt
+  return orderId;
+}
+
 /**
  * Add items to an order - the single entry point for staff, the walk-in form
  * and the customer's QR page.
@@ -75,73 +162,7 @@ export async function placeOrder(input: PlaceInput): Promise<{ orderId: string; 
   }
 
   try {
-    const orderId = await prisma.$transaction(async (tx) => {
-      // 1. Find or create the order this goes onto.
-      let orderId: string | null = null;
-
-      if (input.orderId) {
-        if (!(await lockIfOpen(tx, input.orderId))) throw new DomainError("ORDER_CLOSED", "บิลนี้ปิดไปแล้ว");
-        orderId = input.orderId;
-      } else if (input.tableId) {
-        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${"table-order:" + input.tableId}))`;
-        const table = await tx.table.findUnique({ where: { id: input.tableId }, select: { id: true } });
-        if (!table) throw new DomainError("TABLE_NOT_FOUND", "ไม่พบโต๊ะนี้");
-        const open = await tx.order.findFirst({ where: { tableId: input.tableId, status: "OPEN" }, select: { id: true } });
-        if (open && (await lockIfOpen(tx, open.id))) orderId = open.id;
-        // (If the open order was paid while we waited for the lock, start a fresh one.)
-      }
-
-      if (!orderId) {
-        const created = await tx.order.create({
-          data: {
-            type: input.tableId ? "DINE_IN" : (input.type ?? "TAKEAWAY"),
-            tableId: input.tableId ?? null,
-            note: input.note?.trim().slice(0, 200) || null,
-          },
-          select: { id: true },
-        });
-        orderId = created.id;
-      }
-
-      // 2. Take stock - rows in a fixed order so concurrent orders can't deadlock.
-      const wanted = new Map<string, number>();
-      for (const l of lines) wanted.set(l.menuItemId, (wanted.get(l.menuItemId) ?? 0) + l.qty);
-      const snapshot = new Map<string, { name: string; price: number }>();
-
-      for (const id of [...wanted.keys()].sort()) {
-        const qty = wanted.get(id)!;
-        const mi = await tx.menuItem.findUnique({
-          where: { id },
-          select: { name: true, price: true, active: true, trackStock: true },
-        });
-        if (!mi || !mi.active) throw new DomainError("ITEM_UNAVAILABLE", "เมนูนี้ไม่มีแล้ว", { menuItemId: id });
-        if (mi.trackStock) {
-          const taken = await tx.menuItem.updateMany({
-            where: { id, stock: { gte: qty } },
-            data: { stock: { decrement: qty } },
-          });
-          if (taken.count === 0) throw new DomainError("SOLD_OUT", `${mi.name} หมดแล้ว`, { menuItemId: id });
-          await moveStock(tx, id, -qty, "SALE", orderId);
-        }
-        snapshot.set(id, { name: mi.name, price: mi.price });
-      }
-
-      // 3. Write the lines.
-      await tx.orderItem.createMany({
-        data: lines.map((l, i) => ({
-          orderId: orderId!,
-          menuItemId: l.menuItemId,
-          name: snapshot.get(l.menuItemId)!.name,
-          price: snapshot.get(l.menuItemId)!.price,
-          qty: l.qty,
-          note: l.note,
-          source: input.source,
-          submissionKey: input.submissionId ? `${input.submissionId}:${i}` : null,
-        })),
-      });
-      await tx.order.update({ where: { id: orderId }, data: {} }); // bump updatedAt
-      return orderId;
-    });
+    const orderId = await prisma.$transaction((tx) => placeInTx(tx, input, lines));
     return { orderId, duplicate: false };
   } catch (e) {
     // Two identical submissions raced: the loser hits the unique key. Treat as success.
@@ -231,54 +252,137 @@ export type PayInput = {
  */
 export type PayResult = { orderId: string; alreadyPaid: boolean; total: number; change: number };
 
-export async function payOrder(orderId: string, input: PayInput): Promise<PayResult> {
-  return prisma.$transaction(async (tx) => {
-    const rows = await tx.$queryRaw<{ status: string; total: number | null; change: number | null }[]>`SELECT status::text AS status, "total", "change" FROM "Order" WHERE id = ${orderId} FOR UPDATE`;
-    const status = rows[0]?.status;
-    if (!status) throw new DomainError("ORDER_NOT_FOUND", "ไม่พบบิลนี้");
-    if (status === "PAID") return { orderId, alreadyPaid: true, total: rows[0].total ?? 0, change: rows[0].change ?? 0 };
-    if (status !== "OPEN") throw new DomainError("ORDER_CLOSED", "บิลนี้ถูกยกเลิกแล้ว");
+export async function payInTx(tx: Tx, orderId: string, input: PayInput): Promise<PayResult> {
+  const rows = await tx.$queryRaw<{ status: string; total: number | null; change: number | null }[]>`SELECT status::text AS status, "total", "change" FROM "Order" WHERE id = ${orderId} FOR UPDATE`;
+  const status = rows[0]?.status;
+  if (!status) throw new DomainError("ORDER_NOT_FOUND", "ไม่พบบิลนี้");
+  if (status === "PAID") return { orderId, alreadyPaid: true, total: rows[0].total ?? 0, change: rows[0].change ?? 0 };
+  if (status !== "OPEN") throw new DomainError("ORDER_CLOSED", "บิลนี้ถูกยกเลิกแล้ว");
 
-    const items = await tx.orderItem.findMany({
-      where: { orderId, status: { not: "CANCELLED" } },
-      select: { price: true, qty: true },
-    });
-    if (items.length === 0) throw new DomainError("EMPTY", "บิลนี้ไม่มีรายการ");
+  const items = await tx.orderItem.findMany({
+    where: { orderId, status: { not: "CANCELLED" } },
+    select: { price: true, qty: true },
+  });
+  if (items.length === 0) throw new DomainError("EMPTY", "บิลนี้ไม่มีรายการ");
 
-    const shop = await getShop(tx);
-    const t = calcTotals({
-      lines: items,
-      discount: input.discount,
+  const shop = await getShop(tx);
+  const t = calcTotals({
+    lines: items,
+    discount: input.discount,
+    serviceBp: shop.serviceBp,
+    vatBp: shop.vatBp,
+    vatIncluded: shop.vatIncluded,
+  });
+
+  let received = t.total;
+  if (input.method === "CASH") {
+    received = input.received ?? t.total;
+    if (!Number.isInteger(received) || received < 0) throw new DomainError("BAD_AMOUNT", "จำนวนเงินไม่ถูกต้อง");
+    if (received < t.total) throw new DomainError("UNDERPAID", "รับเงินไม่ครบ");
+  }
+
+  await tx.order.update({
+    where: { id: orderId },
+    data: {
+      status: "PAID",
+      paidAt: new Date(),
+      payMethod: input.method,
+      subtotal: t.subtotal,
+      discount: t.discount,
       serviceBp: shop.serviceBp,
+      serviceAmount: t.serviceAmount,
       vatBp: shop.vatBp,
       vatIncluded: shop.vatIncluded,
-    });
+      vatAmount: t.vatAmount,
+      total: t.total,
+      received,
+      change: received - t.total,
+    },
+  });
+  return { orderId, alreadyPaid: false, total: t.total, change: received - t.total };
+}
 
-    let received = t.total;
-    if (input.method === "CASH") {
-      received = input.received ?? t.total;
-      if (!Number.isInteger(received) || received < 0) throw new DomainError("BAD_AMOUNT", "จำนวนเงินไม่ถูกต้อง");
-      if (received < t.total) throw new DomainError("UNDERPAID", "รับเงินไม่ครบ");
+export async function payOrder(orderId: string, input: PayInput): Promise<PayResult> {
+  return prisma.$transaction((tx) => payInTx(tx, orderId, input));
+}
+
+
+export type BoothSaleInput = {
+  boothId: string;
+  lines: Line[];
+  method: PayMethod;
+  discount?: number;
+  received?: number;
+  /** One press of "รับเงิน". A retry with the same id returns the same sale. */
+  submissionId: string;
+};
+export type BoothSaleResult = PayResult & { queueNo: number; queueLabel: string; duplicate: boolean };
+
+async function saleOf(orderId: string, duplicate: boolean): Promise<BoothSaleResult> {
+  const o = await prisma.order.findUniqueOrThrow({
+    where: { id: orderId },
+    select: { total: true, change: true, queueNo: true, booth: { select: { prefix: true } } },
+  });
+  const queueNo = o.queueNo ?? 0;
+  return {
+    orderId, alreadyPaid: duplicate, duplicate, total: o.total ?? 0, change: o.change ?? 0,
+    queueNo, queueLabel: `${o.booth?.prefix ?? ""}${queueNo}`,
+  };
+}
+
+/**
+ * A walk-up sale at a booth: take stock, number the queue and take the money in
+ * ONE transaction. Either the whole sale happens or nothing does - an
+ * underpaid or sold-out attempt leaves no half-open bill and no lost stock.
+ */
+export async function boothSale(input: BoothSaleInput): Promise<BoothSaleResult> {
+  const lines = cleanLines(input.lines);
+  const prior = async () => {
+    const hit = await prisma.orderItem.findFirst({
+      where: { submissionKey: { startsWith: input.submissionId + ":" } },
+      select: { orderId: true },
+    });
+    return hit ? saleOf(hit.orderId, true) : null;
+  };
+  const again = await prior();
+  if (again) return again;
+
+  try {
+    const orderId = await prisma.$transaction(async (tx) => {
+      const id = await placeInTx(
+        tx,
+        { boothId: input.boothId, type: "TAKEAWAY", lines, source: "STAFF", submissionId: input.submissionId, itemStatus: "SERVED" },
+        lines,
+      );
+      await payInTx(tx, id, { method: input.method, discount: input.discount, received: input.received });
+      return id;
+    });
+    return saleOf(orderId, false);
+  } catch (e) {
+    if (isUniqueViolation(e)) {
+      const hit = await prior();
+      if (hit) return hit;
     }
+    throw e;
+  }
+}
 
-    await tx.order.update({
-      where: { id: orderId },
-      data: {
-        status: "PAID",
-        paidAt: new Date(),
-        payMethod: input.method,
-        subtotal: t.subtotal,
-        discount: t.discount,
-        serviceBp: shop.serviceBp,
-        serviceAmount: t.serviceAmount,
-        vatBp: shop.vatBp,
-        vatIncluded: shop.vatIncluded,
-        vatAmount: t.vatAmount,
-        total: t.total,
-        received,
-        change: received - t.total,
-      },
+/**
+ * Take back a paid booth bill (wrong item, customer changed their mind): the bill
+ * is marked cancelled so it drops out of every total, and tracked stock returns.
+ * The record stays; nothing is deleted.
+ */
+export async function voidBoothOrder(orderId: string): Promise<boolean> {
+  return prisma.$transaction(async (tx) => {
+    const rows = await tx.$queryRaw<{ status: string; boothId: string | null }[]>`SELECT status::text AS status, "boothId" FROM "Order" WHERE id = ${orderId} FOR UPDATE`;
+    if (rows[0]?.status !== "PAID" || !rows[0].boothId) return false;
+    const live = await tx.orderItem.findMany({
+      where: { orderId, status: { not: "CANCELLED" } },
+      select: { menuItemId: true, qty: true },
     });
-    return { orderId, alreadyPaid: false, total: t.total, change: received - t.total };
+    for (const it of live) await restore(tx, it.menuItemId, it.qty, orderId);
+    await tx.orderItem.updateMany({ where: { orderId, status: { not: "CANCELLED" } }, data: { status: "CANCELLED" } });
+    await tx.order.update({ where: { id: orderId }, data: { status: "CANCELLED", note: "ยกเลิกหลังรับเงิน" } });
+    return true;
   });
 }

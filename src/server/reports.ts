@@ -20,29 +20,35 @@ export function addDays(ymd: string, n: number): string {
 
 export type Report = Awaited<ReturnType<typeof salesReport>>;
 
-/** Paid sales from `from` to `to` inclusive (shop-local YYYY-MM-DD). */
-export async function salesReport(from: string, to: string) {
+/**
+ * Paid sales from `from` to `to` inclusive (shop-local YYYY-MM-DD).
+ * `boothId`: omit = the whole shop, a string = that booth only.
+ */
+export async function salesReport(from: string, to: string, boothId?: string) {
   const gte = dayStart(from);
   const lt = dayStart(addDays(to, 1));
-  const where = { status: "PAID" as const, paidAt: { gte, lt } };
+  const where = { status: "PAID" as const, paidAt: { gte, lt }, ...(boothId ? { boothId } : {}) };
   const singleDay = from === to;
+  // The raw queries below take the same filter. `IS NOT DISTINCT FROM` with a null parameter means "any booth".
+  const booth = boothId ?? null;
 
-  const [sum, byMethod, series, top] = await Promise.all([
+  const [sum, byMethod, byBooth, series, top] = await Promise.all([
     prisma.order.aggregate({ where, _sum: { total: true, discount: true, vatAmount: true, serviceAmount: true }, _count: true }),
     prisma.order.groupBy({ by: ["payMethod"], where, _sum: { total: true }, _count: true }),
+    prisma.order.groupBy({ by: ["boothId", "payMethod"], where: { status: "PAID", paidAt: { gte, lt } }, _sum: { total: true }, _count: true }),
     singleDay
       ? prisma.$queryRaw<{ label: string; count: bigint; total: bigint }[]>`
-          SELECT to_char("paidAt" AT TIME ZONE 'Asia/Bangkok', 'HH24') AS label, COUNT(*) AS count, COALESCE(SUM("total"),0) AS total
-          FROM "Order" WHERE status = 'PAID' AND "paidAt" >= ${gte} AND "paidAt" < ${lt}
+          SELECT to_char("paidAt" AT TIME ZONE 'UTC' AT TIME ZONE 'Asia/Bangkok', 'HH24') AS label, COUNT(*) AS count, COALESCE(SUM("total"),0) AS total
+          FROM "Order" WHERE status = 'PAID' AND "paidAt" >= ${gte} AND "paidAt" < ${lt} AND (${booth}::text IS NULL OR "boothId" = ${booth})
           GROUP BY 1 ORDER BY 1`
       : prisma.$queryRaw<{ label: string; count: bigint; total: bigint }[]>`
-          SELECT to_char("paidAt" AT TIME ZONE 'Asia/Bangkok', 'YYYY-MM-DD') AS label, COUNT(*) AS count, COALESCE(SUM("total"),0) AS total
-          FROM "Order" WHERE status = 'PAID' AND "paidAt" >= ${gte} AND "paidAt" < ${lt}
+          SELECT to_char("paidAt" AT TIME ZONE 'UTC' AT TIME ZONE 'Asia/Bangkok', 'YYYY-MM-DD') AS label, COUNT(*) AS count, COALESCE(SUM("total"),0) AS total
+          FROM "Order" WHERE status = 'PAID' AND "paidAt" >= ${gte} AND "paidAt" < ${lt} AND (${booth}::text IS NULL OR "boothId" = ${booth})
           GROUP BY 1 ORDER BY 1`,
     prisma.$queryRaw<{ name: string; qty: bigint; revenue: bigint }[]>`
       SELECT oi.name, SUM(oi.qty) AS qty, SUM(oi.price * oi.qty) AS revenue
       FROM "OrderItem" oi JOIN "Order" o ON o.id = oi."orderId"
-      WHERE o.status = 'PAID' AND o."paidAt" >= ${gte} AND o."paidAt" < ${lt} AND oi.status <> 'CANCELLED'
+      WHERE o.status = 'PAID' AND o."paidAt" >= ${gte} AND o."paidAt" < ${lt} AND (${booth}::text IS NULL OR o."boothId" = ${booth}) AND oi.status <> 'CANCELLED'
       GROUP BY oi.name ORDER BY qty DESC, revenue DESC LIMIT 10`,
   ]);
 
@@ -57,6 +63,15 @@ export async function salesReport(from: string, to: string) {
     vat: sum._sum.vatAmount ?? 0,
     service: sum._sum.serviceAmount ?? 0,
     byMethod: byMethod.map((m) => ({ method: m.payMethod, count: m._count, total: m._sum.total ?? 0 })),
+    /** Per booth (null = non-booth sales), with the cash part separated for drawer counting. */
+    byBooth: [...byBooth.reduce((acc, r) => {
+      const row = acc.get(r.boothId) ?? { boothId: r.boothId, bills: 0, total: 0, cash: 0 };
+      row.bills += r._count;
+      row.total += r._sum.total ?? 0;
+      if (r.payMethod === "CASH") row.cash += r._sum.total ?? 0;
+      acc.set(r.boothId, row);
+      return acc;
+    }, new Map<string | null, { boothId: string | null; bills: number; total: number; cash: number }>()).values()],
     series: series.map((s) => ({ label: s.label, count: Number(s.count), total: Number(s.total) })),
     top: top.map((t) => ({ name: t.name, qty: Number(t.qty), revenue: Number(t.revenue) })),
   };
