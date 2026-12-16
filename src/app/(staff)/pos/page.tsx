@@ -8,7 +8,7 @@ export const metadata: Metadata = { title: "หน้าขาย" };
 export const dynamic = "force-dynamic";
 
 export default async function PosPage() {
-  const [v, board, menu, shop] = await Promise.all([liveVersion(), boardData(), listMenu({ activeOnly: true }), getShop()]);
+  const [v, board, menu, shop] = await Promise.all([liveVersion(), boardData(), listMenu({ activeOnly: true, boothId: null }), getShop()]);
   return (
     <PosBoard
       initial={{ v, ...board }}

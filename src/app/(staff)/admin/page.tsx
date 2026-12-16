@@ -8,6 +8,7 @@ export const metadata: Metadata = { title: "จัดการร้าน" };
 
 const LINKS = [
   { href: "/admin/menu", label: "เมนูและหมวดหมู่", hint: "เพิ่ม แก้ราคา เปิด/ปิดขาย", icon: <IconMenu /> },
+  { href: "/admin/booths", label: "บูธ", hint: "สร้างบูธ ตั้งตัวอักษรหน้าเลขคิว", icon: <IconTable /> },
   { href: "/admin/tables", label: "โต๊ะและ QR", hint: "เพิ่มโต๊ะ พิมพ์ QR ให้ลูกค้าสแกน", icon: <IconTable /> },
   { href: "/admin/stock", label: "สต็อก", hint: "เติมของ นับของ ดูประวัติ", icon: <IconBox /> },
   { href: "/admin/settings", label: "ตั้งค่าร้าน", hint: "ชื่อร้าน VAT ค่าบริการ พร้อมเพย์", icon: <IconGear /> },

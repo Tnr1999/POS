@@ -3,13 +3,14 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { logoutAction } from "@/app/login/actions";
-import { IconBoard, IconBox, IconChart, IconGear, IconLogout, IconMenu, IconPot, IconTable } from "@/components/icons";
+import { IconBag, IconBoard, IconBox, IconChart, IconGear, IconLogout, IconMenu, IconPot, IconTable } from "@/components/icons";
 import type { Role } from "@/lib/auth";
 
 type Item = { href: string; label: string; icon: React.ReactNode; owner?: boolean; match?: string };
 
 const MAIN: Item[] = [
   { href: "/pos", label: "หน้าขาย", icon: <IconBoard /> },
+  { href: "/booth", label: "บูธ", icon: <IconBag /> },
   { href: "/kitchen", label: "ครัว", icon: <IconPot /> },
   { href: "/reports", label: "รายงาน", icon: <IconChart />, owner: true },
 ];

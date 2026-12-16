@@ -10,20 +10,25 @@ export type ItemInput = {
   price: number;
   imageUrl: string | null;
   categoryId: string | null;
+  boothId: string | null;
   active: boolean;
   trackStock: boolean;
 };
 
-/** Everything a menu picker needs, ordered the way it should be shown. */
-export async function listMenu(opts: { activeOnly?: boolean } = {}) {
+/**
+ * Everything a menu picker needs, ordered the way it should be shown.
+ * `boothId`: omit = every item (admin); null = the shop-wide menu used for table
+ * ordering; a string = only that booth's items.
+ */
+export async function listMenu(opts: { activeOnly?: boolean; boothId?: string | null } = {}) {
   const [categories, items] = await Promise.all([
     prisma.category.findMany({ orderBy: [{ sort: "asc" }, { name: "asc" }], select: { id: true, name: true } }),
     prisma.menuItem.findMany({
-      where: opts.activeOnly ? { active: true } : undefined,
+      where: { ...(opts.activeOnly ? { active: true } : {}), ...(opts.boothId !== undefined ? { boothId: opts.boothId } : {}) },
       orderBy: [{ sort: "asc" }, { name: "asc" }],
       select: {
         id: true, name: true, description: true, price: true, imageUrl: true,
-        active: true, trackStock: true, stock: true, categoryId: true,
+        active: true, trackStock: true, stock: true, categoryId: true, boothId: true,
       },
     }),
   ]);
@@ -127,4 +132,30 @@ export async function updateShop(data: {
   name: string; vatBp: number; vatIncluded: boolean; serviceBp: number; promptPayId: string | null; receiptFooter: string | null;
 }) {
   await prisma.shop.upsert({ where: { id: 1 }, update: data, create: { id: 1, ...data } });
+}
+
+/* ---------------- booths ---------------- */
+
+export async function listBooths(opts: { activeOnly?: boolean } = {}) {
+  return prisma.booth.findMany({
+    where: opts.activeOnly ? { active: true } : undefined,
+    orderBy: [{ sort: "asc" }, { name: "asc" }],
+    select: { id: true, name: true, prefix: true, active: true, _count: { select: { items: true } } },
+  });
+}
+
+export async function saveBooth(id: string | null, data: { name: string; prefix: string; active: boolean }) {
+  if (id) {
+    await prisma.booth.update({ where: { id }, data });
+    return;
+  }
+  const last = await prisma.booth.aggregate({ _max: { sort: true } });
+  await prisma.booth.create({ data: { ...data, sort: (last._max.sort ?? 0) + 1 } });
+}
+
+/** A booth that has sold anything is only closed, never deleted - its bills stay on the books. */
+export async function deleteBooth(id: string) {
+  const used = await prisma.order.count({ where: { boothId: id } });
+  if (used > 0) throw new DomainError("INVALID", "บูธนี้มีบิลแล้ว ลบไม่ได้ ให้ปิดบูธแทน (เอาติ๊กเปิดใช้ออก)");
+  await prisma.booth.delete({ where: { id } });
 }

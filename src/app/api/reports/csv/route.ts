@@ -16,22 +16,27 @@ export async function GET(req: NextRequest) {
   const from = ymd.test(p.get("from") ?? "") ? p.get("from")! : today;
   const to = ymd.test(p.get("to") ?? "") ? p.get("to")! : from;
 
+  const booth = p.get("booth") || undefined;
   const orders = await prisma.order.findMany({
-    where: { status: "PAID", paidAt: { gte: dayStart(from), lt: dayStart(addDays(to, 1)) } },
+    where: { status: "PAID", paidAt: { gte: dayStart(from), lt: dayStart(addDays(to, 1)) }, ...(booth ? { boothId: booth } : {}) },
     orderBy: { paidAt: "asc" },
     take: 20000,
     select: {
       no: true, paidAt: true, type: true, payMethod: true, subtotal: true, discount: true, serviceAmount: true, vatAmount: true, total: true,
+      queueNo: true,
       table: { select: { name: true } },
+      booth: { select: { name: true, prefix: true } },
     },
   });
   const baht = (n: number | null) => ((n ?? 0) / 100).toFixed(2);
   const rows = [
-    ["เลขที่บิล", "วันที่เวลา", "โต๊ะ/ประเภท", "วิธีชำระ", "ยอดรวมก่อนลด", "ส่วนลด", "ค่าบริการ", "VAT", "ยอดสุทธิ"].map(q).join(","),
+    ["เลขที่บิล", "วันที่เวลา", "บูธ", "คิว", "โต๊ะ/ประเภท", "วิธีชำระ", "ยอดรวมก่อนลด", "ส่วนลด", "ค่าบริการ", "VAT", "ยอดสุทธิ"].map(q).join(","),
     ...orders.map((o) =>
       [
         o.no,
         q(o.paidAt!.toLocaleString("sv-SE", { timeZone: "Asia/Bangkok" })),
+        q(o.booth?.name ?? "-"),
+        q(o.booth && o.queueNo != null ? `${o.booth.prefix}${o.queueNo}` : "-"),
         q(o.table?.name ?? (o.type === "TAKEAWAY" ? "กลับบ้าน" : "-")),
         o.payMethod,
         baht(o.subtotal), baht(o.discount), baht(o.serviceAmount), baht(o.vatAmount), baht(o.total),
