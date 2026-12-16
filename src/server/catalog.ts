@@ -79,14 +79,20 @@ export async function changeStock(menuItemId: string, mode: "RESTOCK" | "ADJUST"
   });
 }
 
-export async function stockOverview() {
+export type Area = "shop" | "event";
+/** Prisma filter for "this area's menu items / orders": shop = no booth, event = any booth. */
+export const areaBooth = (area: Area) => (area === "shop" ? { boothId: null } : { boothId: { not: null } });
+
+/** `area`: shop = the restaurant's own menu, event = items that belong to a booth. */
+export async function stockOverview(area: Area) {
   const [items, movements] = await Promise.all([
     prisma.menuItem.findMany({
-      where: { trackStock: true },
+      where: { trackStock: true, ...areaBooth(area) },
       orderBy: [{ stock: "asc" }, { name: "asc" }],
-      select: { id: true, name: true, stock: true, active: true },
+      select: { id: true, name: true, stock: true, active: true, booth: { select: { name: true } } },
     }),
     prisma.stockMovement.findMany({
+      where: { menuItem: areaBooth(area) },
       orderBy: { createdAt: "desc" },
       take: 40,
       select: { id: true, reason: true, delta: true, balance: true, note: true, createdAt: true, menuItem: { select: { name: true } } },

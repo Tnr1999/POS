@@ -47,7 +47,7 @@ enum StockReason {
   ADJUST
 }
 
-// One row only (id = 1). Edited from /admin/settings.
+// One row only (id = 1). Edited from /settings.
 model Shop {
   id            Int     @id @default(1)
   name          String  @default("ร้านของฉัน")

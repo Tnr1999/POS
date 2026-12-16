@@ -19,7 +19,7 @@ export default async function ReceiptPage({ params, searchParams }: { params: Pr
   const [order, shop] = await Promise.all([
     prisma.order.findUnique({
       where: { id },
-      include: { table: { select: { name: true } }, booth: { select: { name: true, prefix: true } }, items: { where: { status: { not: "CANCELLED" } }, orderBy: { createdAt: "asc" } } },
+      include: { table: { select: { name: true } }, booth: { select: { id: true, name: true, prefix: true } }, items: { where: { status: { not: "CANCELLED" } }, orderBy: { createdAt: "asc" } } },
     }),
     getShop(),
   ]);
@@ -34,7 +34,7 @@ export default async function ReceiptPage({ params, searchParams }: { params: Pr
       <style>{"@page{size:80mm auto;margin:0}"}</style>
       <div className="no-print mx-auto mb-4 flex max-w-[22rem] gap-2">
         <PrintButton auto={print === "1"} />
-        <a href="/pos" className="btn flex-1">กลับหน้าขาย</a>
+        <a href={order.booth ? `/event/${order.booth.id}` : "/shop"} className="btn flex-1">กลับหน้าขาย</a>
       </div>
 
       {/* 80 mm thermal paper: literal black on white, never themed */}

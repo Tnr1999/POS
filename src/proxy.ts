@@ -9,12 +9,13 @@ import { SESSION_COOKIE, canAccess, verifySession } from "@/lib/auth";
 export async function proxy(req: NextRequest) {
   const { pathname, search } = req.nextUrl;
   const role = await verifySession(req.cookies.get(SESSION_COOKIE)?.value);
-  const ownerOnly = pathname.startsWith("/admin") || pathname.startsWith("/reports") || pathname.startsWith("/api/reports");
+  // Owner-only: the management hubs, menu / stock / tables / booths, reports and settings of either area.
+  const ownerOnly = /^\/(shop|event)\/(manage|menu|stock|tables|booths|reports)(\/|$)/.test(pathname) || pathname.startsWith("/settings") || pathname.startsWith("/api/reports");
 
   if (!canAccess(role, ownerOnly ? "OWNER" : "STAFF")) {
     if (pathname.startsWith("/api/")) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
     const url = req.nextUrl.clone();
-    url.pathname = role ? "/pos" : "/login";
+    url.pathname = role ? "/" : "/login";
     url.search = role ? "" : `?next=${encodeURIComponent(pathname + search)}`;
     return NextResponse.redirect(url);
   }
@@ -22,5 +23,5 @@ export async function proxy(req: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/pos/:path*", "/booth/:path*", "/kitchen/:path*", "/admin/:path*", "/reports/:path*", "/receipt/:path*", "/api/live/pos", "/api/live/kitchen", "/api/live/booth/:path*", "/api/reports/:path*"],
+  matcher: ["/shop/:path*", "/event/:path*", "/settings/:path*", "/receipt/:path*", "/api/live/pos", "/api/live/kitchen", "/api/live/booth/:path*", "/api/reports/:path*"],
 };

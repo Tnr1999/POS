@@ -45,7 +45,7 @@ export function ActionForm({
   return (
     <form action={formAction} className={className} ref={ref}>
       {children}
-      {state.error && <p role="alert" className="mt-2 text-sm font-bold text-chili-deep">{state.error}</p>}
+      {state.error && <p role="alert" className="mt-2 text-sm font-semibold text-chili-deep">{state.error}</p>}
     </form>
   );
 }
@@ -81,7 +81,7 @@ export function ConfirmButton({
             <button type="button" className="btn btn-lg flex-1" onClick={() => setOpen(false)} disabled={pending}>ไม่ทำ</button>
             <button
               type="button"
-              className="btn btn-brand btn-lg flex-1"
+              className="btn btn-danger-solid btn-lg flex-1"
               disabled={pending}
               onClick={() =>
                 start(async () => {

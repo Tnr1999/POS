@@ -1,14 +1,8 @@
 import { ToastProvider } from "@/components/Toast";
 import { requireRole } from "@/server/session";
-import { getShop } from "@/server/shop";
-import { StaffShell } from "./StaffShell";
 
+/** Auth + toasts for every staff screen. Each area (shop / event / settings) adds its own shell. */
 export default async function StaffLayout({ children }: { children: React.ReactNode }) {
-  const role = await requireRole("STAFF");
-  const shop = await getShop();
-  return (
-    <ToastProvider>
-      <StaffShell role={role} shopName={shop.name}>{children}</StaffShell>
-    </ToastProvider>
-  );
+  await requireRole("STAFF");
+  return <ToastProvider>{children}</ToastProvider>;
 }

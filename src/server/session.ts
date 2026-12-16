@@ -12,7 +12,7 @@ export async function currentRole(): Promise<Role | null> {
 export async function requireRole(need: Role): Promise<Role> {
   const role = await currentRole();
   if (!role) redirect("/login");
-  if (!canAccess(role, need)) redirect("/pos");
+  if (!canAccess(role, need)) redirect("/");
   return role;
 }
 

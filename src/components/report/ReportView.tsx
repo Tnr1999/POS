@@ -1,0 +1,120 @@
+import Link from "next/link";
+import { baht } from "@/lib/money";
+import { listBooths } from "@/server/catalog";
+import { boothStyle } from "@/lib/boothColor";
+import { PageHeader } from "@/components/PageHeader";
+import { addDays, salesReport, todayInShop } from "@/server/reports";
+import { Dashboard, Panel } from "@/components/Dashboard";
+import { CashCount } from "./CashCount";
+import type { ReportArea } from "@/server/reports";
+
+const ymd = /^\d{4}-\d{2}-\d{2}$/;
+
+function resolve(sp: { range?: string; from?: string; to?: string }, today: string): { from: string; to: string; key: string } {
+  if (ymd.test(sp.from ?? "") && ymd.test(sp.to ?? "")) {
+    let [from, to] = [sp.from!, sp.to!];
+    if (from > to) [from, to] = [to, from];
+    if (from < addDays(to, -365)) from = addDays(to, -365);
+    return { from, to, key: "custom" };
+  }
+  switch (sp.range) {
+    case "yesterday": return { from: addDays(today, -1), to: addDays(today, -1), key: "yesterday" };
+    case "7": return { from: addDays(today, -6), to: today, key: "7" };
+    case "30": return { from: addDays(today, -29), to: today, key: "30" };
+    case "month": return { from: today.slice(0, 8) + "01", to: today, key: "month" };
+    default: return { from: today, to: today, key: "today" };
+  }
+}
+
+export type ReportParams = { range?: string; from?: string; to?: string; booth?: string };
+
+/** The sales report for one area. Shop = tables and takeaway; event = every booth, or one booth. */
+export async function ReportView({ area, searchParams }: { area: ReportArea; searchParams: ReportParams }) {
+  const today = todayInShop();
+  const sp = searchParams;
+  const { from, to, key } = resolve(sp, today);
+  const booths = area === "event" ? await listBooths() : [];
+  const boothId = booths.some((b) => b.id === sp.booth) ? sp.booth : undefined;
+  const r = await salesReport(from, to, boothId, area);
+  const boothName = new Map(booths.map((b) => [b.id as string | null, b.name]));
+  const base = `/${area}/reports`;
+  // Keeps the chosen period when switching booth, and the booth when switching period.
+  const href = (over: { range?: string; booth?: string | null }) => {
+    const q = new URLSearchParams();
+    if (key === "custom" && !over.range) { q.set("from", from); q.set("to", to); } else q.set("range", over.range ?? key);
+    const b = over.booth === undefined ? boothId : over.booth;
+    if (b) q.set("booth", b);
+    return `${base}?${q}`;
+  };
+  const period = from === to ? from : `${from} ถึง ${to}`;
+  const chips = [["today", "วันนี้"], ["yesterday", "เมื่อวาน"], ["7", "7 วัน"], ["30", "30 วัน"], ["month", "เดือนนี้"]] as const;
+  const scope = area === "shop" ? "ร้านอาหาร" : boothId ? boothName.get(boothId) : "ทุกบูธ";
+
+  return (
+    <main className="mx-auto max-w-5xl px-4 py-6 md:px-6" style={boothId ? boothStyle(booths.find((b) => b.id === boothId)?.prefix) : undefined}>
+      <PageHeader
+        title="สรุปยอดขาย"
+        hint={<span className="num">{scope} · {period}</span>}
+        actions={<a className="btn btn-sm" href={`/api/reports/csv?area=${area}&from=${from}&to=${to}${boothId ? `&booth=${boothId}` : ""}`}>ดาวน์โหลด CSV</a>}
+      />
+
+      <nav className="flex flex-wrap gap-2" aria-label="ช่วงเวลา">
+        {chips.map(([k, label]) => (
+          <Link key={k} href={href({ range: k })} aria-pressed={key === k} className="chip">{label}</Link>
+        ))}
+        <details className="group relative">
+          <summary className={`chip cursor-pointer list-none [&::-webkit-details-marker]:hidden`} aria-pressed={key === "custom"}>เลือกวันที่</summary>
+          <form className="absolute left-0 top-full z-10 mt-2 flex flex-wrap items-end gap-2 rounded-2xl border border-line bg-slip p-4 shadow-lg" action={base}>
+            {boothId && <input type="hidden" name="booth" value={boothId} />}
+            <div><label className="label" htmlFor="from">ตั้งแต่</label><input id="from" name="from" type="date" className="field" defaultValue={from} max={today} /></div>
+            <div><label className="label" htmlFor="to">ถึง</label><input id="to" name="to" type="date" className="field" defaultValue={to} max={today} /></div>
+            <button className="btn btn-ink">ดู</button>
+          </form>
+        </details>
+      </nav>
+      {booths.length > 0 && (
+        <nav className="mt-3 flex flex-wrap gap-2" aria-label="บูธ">
+          <Link href={href({ booth: null })} aria-pressed={!boothId} className="chip">ทุกบูธ</Link>
+          {booths.map((b) => (
+            <Link key={b.id} href={href({ booth: b.id })} aria-pressed={boothId === b.id} className="chip">{b.name}</Link>
+          ))}
+        </nav>
+      )}
+
+      <div className="mt-5 space-y-3 md:space-y-4">
+        <Dashboard r={r} period={period} />
+
+        {(r.discount > 0 || r.service > 0 || r.vat > 0) && (
+          <Panel title="ส่วนลดและภาษี">
+            <dl className="num grid max-w-xs grid-cols-[1fr_auto] gap-x-6 gap-y-0.5 text-ink-soft">
+              {r.discount > 0 && <><dt>ส่วนลดที่ให้</dt><dd className="text-right">฿{baht(r.discount)}</dd></>}
+              {r.service > 0 && <><dt>ค่าบริการ</dt><dd className="text-right">฿{baht(r.service)}</dd></>}
+              {r.vat > 0 && <><dt>VAT</dt><dd className="text-right">฿{baht(r.vat)}</dd></>}
+            </dl>
+          </Panel>
+        )}
+
+        {r.bills > 0 && area === "event" && !boothId && r.byBooth.length > 1 && (
+          <Panel title="แยกตามบูธ">
+            <ul className="num divide-y divide-line">
+              {r.byBooth.map((b) => (
+                <li key={b.boothId ?? "none"} className="flex items-center gap-3 py-2.5">
+                  <span className="min-w-0 flex-1">{b.boothId ? boothName.get(b.boothId) ?? "บูธที่ลบแล้ว" : "นอกบูธ"} <span className="text-ink-faint">· {b.bills} บิล</span></span>
+                  <span className="text-sm text-ink-faint">สด ฿{baht(b.cash)}</span>
+                  <span className="display w-24 text-right">฿{baht(b.total)}</span>
+                </li>
+              ))}
+            </ul>
+          </Panel>
+        )}
+
+        {r.bills > 0 && r.singleDay && (
+          <Panel title={area === "event" ? "นับเงินสดปิดบูธ" : "นับเงินสดปิดร้าน"}>
+            <p className="mb-2 text-sm text-ink-soft">เทียบเงินในลิ้นชักกับยอดเงินสดที่ระบบบันทึก (ไม่รวมโอนและบัตร){area === "event" && !boothId && r.byBooth.length > 1 ? " เลือกบูธด้านบนเพื่อนับทีละบูธ" : ""}</p>
+            <CashCount cashSales={r.byMethod.find((m) => m.method === "CASH")?.total ?? 0} />
+          </Panel>
+        )}
+      </div>
+    </main>
+  );
+}
