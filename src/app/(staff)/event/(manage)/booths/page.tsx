@@ -19,7 +19,6 @@ export default async function BoothsAdmin() {
       <PageHeader
         title="บูธ"
         icon={<IconTent />}
-        back={{ href: "/event/manage", label: "จัดการ" }}
         hint="แต่ละบูธมีเมนู เลขคิว และยอดขายแยกกัน สร้างบูธแล้วไปเพิ่มเมนูที่หน้า “เมนูของบูธ” จากนั้นเปิดหน้า “ขาย” บนเครื่องของบูธนั้น"
       />
       <details className="card overflow-hidden">

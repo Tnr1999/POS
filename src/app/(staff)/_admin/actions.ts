@@ -15,7 +15,7 @@ const ok = (message?: string): ActionState => ({ ok: true, message });
 const fail = (error: string): ActionState => ({ ok: false, error });
 
 /** Every page an admin change can touch: both areas share the catalog, so refresh both. */
-const PAGES = ["/shop", "/shop/menu", "/shop/stock", "/shop/tables", "/shop/manage", "/event", "/event/menu", "/event/stock", "/event/booths", "/event/manage", "/settings"];
+const PAGES = ["/shop", "/shop/menu", "/shop/stock", "/shop/tables", "/shop/manage", "/event", "/event/menu", "/event/stock", "/event/booths", "/event/manage", "/shop/settings", "/event/settings", "/settings"];
 
 async function run(_path: string | string[], fn: () => Promise<void>, message?: string): Promise<ActionState> {
   try {
@@ -176,7 +176,7 @@ export async function saveSettingsAction(_p: ActionState, fd: FormData): Promise
 
 /* ---------------- staff PINs ---------------- */
 
-const STAFF_PAGES = ["/settings/staff", "/event", "/shop"];
+const STAFF_PAGES = ["/shop/settings", "/event/settings", "/settings/staff", "/event", "/shop"];
 
 async function runStaff(fn: () => Promise<void>, message: string): Promise<ActionState> {
   try {

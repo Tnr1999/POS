@@ -139,9 +139,6 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 600; line-height: 1.
   *, *::before, *::after { animation-duration: 1ms !important; animation-iteration-count: 1 !important; transition-duration: 1ms !important; }
 }
 
-/* the booth side is olive: same tokens, different brand, so a screen always says which side you are on */
-[data-area="event"] { --color-brand: #4b6a2e; --color-brand-deep: #365020; --color-brand-wash: #e3ead0; --color-accent: #4b6a2e; --color-accent-deep: #365020; --color-accent-wash: #e3ead0; --color-rail: #f7f8ee; }
-:root[data-theme="dark"] [data-area="event"] { --color-brand: #a9c47f; --color-brand-deep: #c0d79a; --color-brand-wash: #2b3419; --color-onbrand: #1a2410; --color-accent: #a9c47f; --color-accent-deep: #c0d79a; --color-accent-wash: #2b3419; --color-rail: #14180c; }
 
 /* ---------- buttons ---------- */
 .btn {

@@ -19,7 +19,6 @@ export default async function TablesAdmin() {
       <PageHeader
         title="โต๊ะและ QR"
         icon={<IconTable />}
-        back={{ href: "/shop/manage", label: "จัดการ" }}
         hint="ลูกค้าสแกน QR ที่โต๊ะเพื่อดูเมนูและสั่งอาหาร ออเดอร์จะเข้าบิลของโต๊ะนั้นอัตโนมัติ"
         actions={<Link href="/shop/tables/qr" className="btn btn-ink" target="_blank"><IconQr width={20} height={20} aria-hidden="true" /> พิมพ์ QR ทุกโต๊ะ</Link>}
       />

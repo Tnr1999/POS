@@ -12,7 +12,7 @@ export async function proxy(req: NextRequest) {
   const role = session?.role ?? null;
   const area = areaOfPath(pathname);
   // Owner-only: the management hubs, menu / stock / tables / booths, reports and settings of either area.
-  const ownerOnly = /^\/(shop|event)\/(manage|menu|stock|tables|booths|reports)(\/|$)/.test(pathname) || pathname.startsWith("/settings");
+  const ownerOnly = /^\/(shop|event)\/(manage|menu|stock|tables|booths|reports|settings)(\/|$)/.test(pathname) || pathname.startsWith("/settings");
 
   // Someone allowed into only one side (shop or booth) is turned away from the other.
   const wrongSide = !!session && !!area && !canWorkIn(session.area, area);

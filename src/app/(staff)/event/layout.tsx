@@ -4,5 +4,5 @@ import { AreaShell } from "../AreaShell";
 
 export default async function Layout({ children }: { children: React.ReactNode }) {
   const [role, shop, session] = [await requireRole("STAFF", "EVENT"), await getShop(), await currentSession()];
-  return <AreaShell area="event" role={role} shopName={shop.name} switchable={session?.area === "ALL"}>{children}</AreaShell>;
+  return <AreaShell area="event" role={role} shopName={shop.name} userName={session?.name} switchable={session?.area === "ALL"}>{children}</AreaShell>;
 }

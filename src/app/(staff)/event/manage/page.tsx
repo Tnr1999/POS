@@ -1,14 +1,6 @@
-import type { Metadata } from "next";
-import { ManageHub } from "@/components/admin/ManageHub";
-import { lowStockItems } from "@/server/catalog";
-import { requireRole } from "@/server/session";
+import { redirect } from "next/navigation";
 
-export const metadata: Metadata = { title: "จัดการ" };
-
-export const dynamic = "force-dynamic";
-
-export default async function Page() {
-  await requireRole("OWNER");
-  const low = await lowStockItems("event");
-  return <ManageHub area="event" lowStock={low.length} />;
+/** There is no hub any more: "จัดการ" opens its first tab. */
+export default function Page() {
+  redirect("/event/menu");
 }
