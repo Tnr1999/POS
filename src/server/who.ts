@@ -2,7 +2,7 @@ import "server-only";
 import { cookies } from "next/headers";
 import { signData, verifyData } from "@/lib/auth";
 import { DomainError } from "./errors";
-import { activeStaff, pinsEnabled, stillActive, type Who } from "./staff";
+import { pinsEnabled, stillActive, type Who } from "./staff";
 
 /** "Who is at this till" - a signed cookie, separate from the shop-wide login. */
 export const WHO_COOKIE = "pos_who";
@@ -39,11 +39,8 @@ export async function whoForAction(): Promise<Who | null> {
   return who;
 }
 
-/** What the sell screen needs to decide whether to show the PIN keypad. */
-export async function tillIdentity(): Promise<{ enabled: boolean; who: Who | null; people: Who[] }> {
-  const people = await activeStaff();
-  if (people.length === 0) return { enabled: false, who: null, people: [] };
-  const d = await verifyData((await cookies()).get(WHO_COOKIE)?.value);
-  const who = d?.i ? people.find((p) => p.id === d.i) ?? null : null;
-  return { enabled: true, who, people };
+/** What the sell screen needs to decide whether to show the PIN pad. */
+export async function tillIdentity(): Promise<{ enabled: boolean; who: Who | null }> {
+  if (!(await pinsEnabled())) return { enabled: false, who: null };
+  return { enabled: true, who: await currentWho() };
 }

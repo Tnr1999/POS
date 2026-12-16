@@ -42,7 +42,7 @@ function shopClock(ms: number) {
 }
 type Done = { orderId: string; queueLabel: string; total: number; change: number };
 
-export type Identity = { enabled: boolean; who: Person | null; people: Person[] };
+export type Identity = { enabled: boolean; who: Person | null };
 
 export function BoothPos({ initial, shop, identity }: { initial: Initial; shop: ShopPay; identity: Identity }) {
   const { data, stale, refresh } = useLive<Initial>(`/api/live/booth/${initial.booth.id}`, initial, 3000);
@@ -95,7 +95,7 @@ export function BoothPos({ initial, shop, identity }: { initial: Initial; shop: 
 
   return (
     <>
-      {identity.enabled && !who && <StaffGate people={identity.people} onSignedIn={setWho} />}
+      {identity.enabled && !who && <StaffGate onSignedIn={setWho} />}
       <OnlineBanner stale={stale} />
       <BoothTint prefix={data.booth.prefix} />
       <div className="md:grid md:grid-cols-[1fr_24rem]" style={boothStyle(data.booth.prefix)}>

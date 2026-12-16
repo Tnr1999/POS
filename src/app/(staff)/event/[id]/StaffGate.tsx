@@ -9,57 +9,42 @@ import { signInStaffAction } from "../actions";
 export type Person = { id: string; name: string };
 
 /**
- * Full-screen "who are you?" shown while staff PINs are on and nobody is signed in:
- * tap your name, then key in your PIN. It cannot be dismissed - selling needs a person.
+ * Full-screen PIN pad shown while staff PINs are on and nobody is signed in. The PIN alone says who you are.
+ * It cannot be dismissed - selling needs a person.
  */
-export function StaffGate({ people, onSignedIn }: { people: Person[]; onSignedIn: (p: Person) => void }) {
-  const [who, setWho] = useState<Person | null>(null);
+export function StaffGate({ onSignedIn }: { onSignedIn: (p: Person) => void }) {
   const [pin, setPin] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
 
   const press = (d: string) => { setError(null); setPin((p) => (p.length < 6 ? p + d : p)); };
   const submit = () => {
-    if (!who || pin.length < 4) return;
+    if (pin.length < 4) return;
     start(async () => {
-      const r = await signInStaffAction(who.id, pin);
-      if (r.ok) onSignedIn(who);
+      const r = await signInStaffAction(pin);
+      if (r.ok) onSignedIn({ id: "", name: r.name });
       else { setError(r.error); setPin(""); }
     });
   };
 
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-paper p-4" role="dialog" aria-modal="true" aria-label="เลือกชื่อผู้ขาย">
+    <div className="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-paper p-4" role="dialog" aria-modal="true" aria-label="ใส่ PIN เพื่อเริ่มขาย">
       <div className="card w-full max-w-sm p-6">
-        {!who ? (
-          <>
-            <h2 className="display text-2xl font-semibold">ใครขายอยู่?</h2>
-            <p className="mt-1 text-sm text-ink-soft">เลือกชื่อของคุณ แล้วใส่ PIN</p>
-            <ul className="mt-5 grid gap-3">
-              {people.map((p) => (
-                <li key={p.id}><button className="btn btn-lg w-full justify-start" onClick={() => { setWho(p); setPin(""); setError(null); }}>{p.name}</button></li>
-              ))}
-            </ul>
-          </>
-        ) : (
-          <>
-            <h2 className="display text-2xl font-semibold">{who.name}</h2>
-            <p className="mt-1 text-sm text-ink-soft">ใส่ PIN 4–6 หลัก</p>
-            <p className="num display mt-4 flex h-14 items-center justify-center rounded-xl bg-paper-deep text-3xl tracking-[.5em]" aria-live="polite" aria-label={`ใส่แล้ว ${pin.length} หลัก`}>
-              {pin ? "•".repeat(pin.length) : <span className="text-base tracking-normal text-ink-faint">PIN</span>}
-            </p>
-            {error && <p role="alert" className="mt-2 text-center text-sm font-semibold text-chili-deep">{error}</p>}
-            <div className="mt-4 grid grid-cols-3 gap-2">
-              {["1", "2", "3", "4", "5", "6", "7", "8", "9"].map((d) => (
-                <button key={d} className="btn btn-lg num text-2xl" onClick={() => press(d)} disabled={pending}>{d}</button>
-              ))}
-              <button className="btn btn-lg" onClick={() => { setWho(null); setPin(""); setError(null); }} disabled={pending} aria-label="เปลี่ยนชื่อ">ชื่ออื่น</button>
-              <button className="btn btn-lg num text-2xl" onClick={() => press("0")} disabled={pending}>0</button>
-              <button className="btn btn-lg" onClick={() => setPin((p) => p.slice(0, -1))} disabled={pending || !pin} aria-label="ลบหลักล่าสุด">⌫</button>
-            </div>
-            <button className="btn btn-brand btn-lg mt-3 w-full" onClick={submit} disabled={pending || pin.length < 4}>{pending ? "กำลังตรวจ…" : "เข้าสู่การขาย"}</button>
-          </>
-        )}
+        <h2 className="display text-2xl font-semibold">ใส่ PIN ของคุณ</h2>
+        <p className="mt-1 text-sm text-ink-soft">PIN 4–6 หลัก ระบบจะรู้เองว่าใครขาย</p>
+        <p className="num display mt-4 flex h-14 items-center justify-center rounded-xl bg-paper-deep text-3xl tracking-[.5em]" aria-live="polite" aria-label={`ใส่แล้ว ${pin.length} หลัก`}>
+          {pin ? "•".repeat(pin.length) : <span className="text-base tracking-normal text-ink-faint">PIN</span>}
+        </p>
+        {error && <p role="alert" className="mt-2 text-center text-sm font-semibold text-chili-deep">{error}</p>}
+        <div className="mt-4 grid grid-cols-3 gap-2">
+          {["1", "2", "3", "4", "5", "6", "7", "8", "9"].map((d) => (
+            <button key={d} className="btn btn-lg num text-2xl" onClick={() => press(d)} disabled={pending}>{d}</button>
+          ))}
+          <span aria-hidden="true" />
+          <button className="btn btn-lg num text-2xl" onClick={() => press("0")} disabled={pending}>0</button>
+          <button className="btn btn-lg" onClick={() => setPin((p) => p.slice(0, -1))} disabled={pending || !pin} aria-label="ลบหลักล่าสุด">⌫</button>
+        </div>
+        <button className="btn btn-brand btn-lg mt-3 w-full" onClick={submit} disabled={pending || pin.length < 4}>{pending ? "กำลังตรวจ…" : "เข้าสู่การขาย"}</button>
       </div>
     </div>
   );

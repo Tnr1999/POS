@@ -4,8 +4,8 @@ import { z } from "zod";
 import { explain, isDomainError } from "@/server/errors";
 import { saveBoothClose } from "@/server/closing";
 import { boothSale, voidBoothOrder } from "@/server/orders";
-import { requireRole } from "@/server/session";
-import { verifyStaffPin } from "@/server/staff";
+import { clientIp, requireRole } from "@/server/session";
+import { verifyPin } from "@/server/staff";
 import { forgetWho, rememberWho, whoForAction } from "@/server/who";
 
 export type Result<T = object> = ({ ok: true } & T) | { ok: false; error: string };
@@ -72,11 +72,11 @@ export async function saveCloseAction(input: unknown): Promise<Result<{ diff: nu
   }
 }
 
-/** Sign in at the till with a name and PIN. Needs the shop login first. */
-export async function signInStaffAction(staffId: string, pin: string): Promise<Result<{ name: string }>> {
+/** Sign in at the till with a PIN. Needs the shop login first. */
+export async function signInStaffAction(pin: string): Promise<Result<{ name: string }>> {
   await requireRole("STAFF");
   try {
-    const who = await verifyStaffPin(String(staffId), String(pin).slice(0, 12));
+    const who = await verifyPin(String(pin).slice(0, 12), await clientIp());
     await rememberWho(who);
     return { ok: true, name: who.name };
   } catch (e) {
