@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import type { ActionState } from "@/components/forms";
 import { normalizePromptPayId } from "@/lib/promptpay";
+import { parseOptionsText } from "@/lib/options";
 import { parseBaht } from "@/lib/money";
 import * as catalog from "@/server/catalog";
 import { explain, isDomainError } from "@/server/errors";
@@ -65,6 +66,9 @@ export async function saveItemAction(_p: ActionState, fd: FormData): Promise<Act
   const area = text(fd, "area") === "event" ? "event" : "shop";
   const boothId = area === "event" ? text(fd, "boothId") : "";
   if (area === "event" && !boothId) return fail("เลือกบูธที่จะขายเมนูนี้");
+  // Options exist for booth items only.
+  const opts = area === "event" ? parseOptionsText(text(fd, "options")) : { ok: true as const, groups: [] };
+  if (!opts.ok) return fail(opts.error);
   return run("/shop/stock", async () => {
     const savedId = await catalog.saveItem(id, {
       name: parsed.data.name,
@@ -75,6 +79,7 @@ export async function saveItemAction(_p: ActionState, fd: FormData): Promise<Act
       boothId: boothId || null,
       active: flag(fd, "active"),
       trackStock,
+      options: opts.groups,
     });
     if (trackStock && stock !== null) await catalog.changeStock(savedId, "ADJUST", stock, "ตั้งจากหน้าเมนู");
   }, "บันทึกเมนูแล้ว");

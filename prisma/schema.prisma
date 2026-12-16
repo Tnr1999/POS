@@ -70,6 +70,25 @@ model Booth {
   active Boolean    @default(true)
   items  MenuItem[]
   orders Order[]
+  closes BoothClose[]
+}
+
+// One closing count of a booth's cash drawer. Several per day are fine (a recount adds a row);
+// the latest of the day is the one that counts. Amounts are satang.
+model BoothClose {
+  id        String   @id @default(cuid())
+  boothId   String
+  booth     Booth    @relation(fields: [boothId], references: [id], onDelete: Cascade)
+  day       String // YYYY-MM-DD, shop timezone
+  float     Int // cash in the drawer when the day started
+  cashSales Int // cash sales of the day when closing
+  expected  Int // float + cashSales
+  counted   Int
+  diff      Int // counted - expected
+  note      String?
+  createdAt DateTime @default(now())
+
+  @@index([boothId, day])
 }
 
 model Category {
@@ -89,6 +108,9 @@ model MenuItem {
   sort        Int             @default(0)
   trackStock  Boolean         @default(false)
   stock       Int             @default(0)
+  // Booth items only: choices shown when the item is tapped (sweetness, toppings...).
+  // [{ name, required, multi, choices: [{ name, delta }] }], delta in satang. See src/lib/options.ts.
+  options     Json            @default("[]")
   categoryId  String?
   category    Category?       @relation(fields: [categoryId], references: [id], onDelete: SetNull)
   // null = shop-wide (table ordering); set = only sold at that booth.

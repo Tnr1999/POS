@@ -1,5 +1,6 @@
 import "server-only";
 import { randomBytes } from "node:crypto";
+import type { OptionGroup } from "@/lib/options";
 import { prisma } from "./db";
 import { DomainError } from "./errors";
 
@@ -13,6 +14,8 @@ export type ItemInput = {
   boothId: string | null;
   active: boolean;
   trackStock: boolean;
+  /** Booth items only; [] for everything else. */
+  options?: OptionGroup[];
 };
 
 /**
@@ -28,7 +31,7 @@ export async function listMenu(opts: { activeOnly?: boolean; boothId?: string | 
       orderBy: [{ sort: "asc" }, { name: "asc" }],
       select: {
         id: true, name: true, description: true, price: true, imageUrl: true,
-        active: true, trackStock: true, stock: true, categoryId: true, boothId: true,
+        active: true, trackStock: true, stock: true, categoryId: true, boothId: true, options: true,
       },
     }),
   ]);

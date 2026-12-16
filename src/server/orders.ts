@@ -1,12 +1,14 @@
 import "server-only";
 import type { ItemSource, ItemStatus, OrderType, PayMethod } from "@/generated/prisma/client";
+import { OptionError, readOptions, resolvePicks, type OptionGroup, type Pick } from "@/lib/options";
 import { calcTotals } from "@/lib/totals";
 import { prisma, type Tx } from "./db";
 import { DomainError } from "./errors";
 import { todayInShop } from "./reports";
 import { getShop } from "./shop";
 
-export type Line = { menuItemId: string; qty: number; note?: string | null };
+/** `picks` = chosen menu options (booth items only); see src/lib/options.ts. */
+export type Line = { menuItemId: string; qty: number; note?: string | null; picks?: Pick[] };
 
 export type PlaceInput = {
   /** Add to this existing OPEN order... */
@@ -37,7 +39,8 @@ function cleanLines(lines: Line[]): Line[] {
       throw new DomainError("BAD_QTY", "จำนวนไม่ถูกต้อง");
     }
     const note = l.note?.trim().slice(0, 120) || null;
-    return { menuItemId: l.menuItemId, qty: l.qty, note };
+    const picks = (l.picks ?? []).slice(0, 20).map((p) => ({ group: String(p.group).slice(0, 40), choice: String(p.choice).slice(0, 40) }));
+    return { menuItemId: l.menuItemId, qty: l.qty, note, picks };
   });
 }
 
@@ -101,13 +104,13 @@ export async function placeInTx(tx: Tx, input: PlaceInput, lines: Line[]): Promi
   // 2. Take stock - rows in a fixed order so concurrent orders can't deadlock.
   const wanted = new Map<string, number>();
   for (const l of lines) wanted.set(l.menuItemId, (wanted.get(l.menuItemId) ?? 0) + l.qty);
-  const snapshot = new Map<string, { name: string; price: number }>();
+  const snapshot = new Map<string, { name: string; price: number; options: OptionGroup[] }>();
 
   for (const id of [...wanted.keys()].sort()) {
     const qty = wanted.get(id)!;
     const mi = await tx.menuItem.findUnique({
       where: { id },
-      select: { name: true, price: true, active: true, trackStock: true, boothId: true },
+      select: { name: true, price: true, active: true, trackStock: true, boothId: true, options: true },
     });
     if (!mi || !mi.active) throw new DomainError("ITEM_UNAVAILABLE", "เมนูนี้ไม่มีแล้ว", { menuItemId: id });
     if (input.boothId && mi.boothId !== input.boothId) throw new DomainError("ITEM_UNAVAILABLE", `${mi.name} ไม่ได้ขายที่บูธนี้`, { menuItemId: id });
@@ -119,18 +122,28 @@ export async function placeInTx(tx: Tx, input: PlaceInput, lines: Line[]): Promi
       if (taken.count === 0) throw new DomainError("SOLD_OUT", `${mi.name} หมดแล้ว`, { menuItemId: id });
       await moveStock(tx, id, -qty, "SALE", orderId);
     }
-    snapshot.set(id, { name: mi.name, price: mi.price });
+    snapshot.set(id, { name: mi.name, price: mi.price, options: input.boothId ? readOptions(mi.options) : [] });
   }
 
-  // 3. Write the lines.
+  // 3. Price each line (base + chosen options) and write them. The chosen options are kept in the line's note.
+  const priced = lines.map((l) => {
+    const s = snapshot.get(l.menuItemId)!;
+    try {
+      const o = resolvePicks(s.options, input.boothId ? (l.picks ?? []) : []);
+      return { price: Math.max(0, s.price + o.delta), note: [o.label, l.note].filter(Boolean).join(" · ").slice(0, 200) || null };
+    } catch (e) {
+      if (e instanceof OptionError) throw new DomainError("INVALID", `${s.name}: ${e.message}`, { menuItemId: l.menuItemId });
+      throw e;
+    }
+  });
   await tx.orderItem.createMany({
     data: lines.map((l, i) => ({
       orderId: orderId!,
       menuItemId: l.menuItemId,
       name: snapshot.get(l.menuItemId)!.name,
-      price: snapshot.get(l.menuItemId)!.price,
+      price: priced[i].price,
       qty: l.qty,
-      note: l.note,
+      note: priced[i].note,
       source: input.source,
       ...(input.itemStatus ? { status: input.itemStatus } : {}),
       submissionKey: input.submissionId ? `${input.submissionId}:${i}` : null,

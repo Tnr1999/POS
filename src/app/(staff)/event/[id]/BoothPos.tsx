@@ -11,6 +11,7 @@ import { OnlineBanner } from "@/components/OnlineBanner";
 import { BoothTint } from "@/components/BoothTint";
 import { IconCheck, IconPlus, IconPrint, IconSearch } from "@/components/icons";
 import { baht, parseBaht } from "@/lib/money";
+import { resolvePicks, type OptionGroup, type Pick } from "@/lib/options";
 import { promptPayPayload } from "@/lib/promptpay";
 import { clock } from "@/lib/time";
 import { calcTotals } from "@/lib/totals";
@@ -27,7 +28,9 @@ const METHODS: { id: Method; label: string }[] = [
   { id: "PROMPTPAY", label: "โอน / พร้อมเพย์" },
 ];
 const METHOD_LABEL = { CASH: "เงินสด", PROMPTPAY: "โอน", CARD: "บัตร" } as const; // CARD: bills paid before card was removed
-type Cart = Record<string, number>;
+/** A cart line is an item plus the options picked for it; the same item with other options is another line. */
+type Cart = Record<string, { itemId: string; picks: Pick[]; qty: number }>;
+const lineKey = (itemId: string, picks: Pick[]) => `${itemId}|${picks.map((p) => `${p.group}=${p.choice}`).sort().join(",")}`;
 const DAYS = ["อาทิตย์", "จันทร์", "อังคาร", "พุธ", "พฤหัสบดี", "ศุกร์", "เสาร์"];
 const MONTHS = ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."];
 /** "วันพุธที่ 16 ธ.ค. 21:25" in the shop's own time (UTC+7), whatever the device's zone is set to. */
@@ -49,23 +52,36 @@ export function BoothPos({ initial, shop }: { initial: Initial; shop: ShopPay })
   const [bills, setBills] = useState(false);
   const [done, setDone] = useState<Done | null>(null);
   const [cleared, setCleared] = useState<Cart | null>(null); // the cart just cleared, so one tap brings it back
+  const [choosing, setChoosing] = useState<string | null>(null); // item whose options are being picked
 
   const byId = useMemo(() => new Map(data.items.map((i) => [i.id, i])), [data.items]);
-  // Quantities are clamped to what is in stock right now, so a sold-out item can't linger in the cart.
-  const lines = Object.entries(cart)
-    .map(([id, qty]) => ({ item: byId.get(id), qty }))
-    .filter((l): l is { item: NonNullable<typeof l.item>; qty: number } => !!l.item && l.qty > 0)
-    .map((l) => ({ ...l, qty: l.item.trackStock ? Math.min(l.qty, Math.max(0, l.item.stock)) : l.qty }))
-    .filter((l) => l.qty > 0);
+  // Quantities are clamped to what is in stock right now (shared by every line of the same item),
+  // so a sold-out item can't linger in the cart. A line whose options no longer fit the item is dropped.
+  const left = new Map(data.items.map((i) => [i.id, i.trackStock ? Math.max(0, i.stock) : Infinity]));
+  const lines = Object.entries(cart).flatMap(([key, l]) => {
+    const item = byId.get(l.itemId);
+    if (!item || l.qty <= 0) return [];
+    let opt: { delta: number; label: string };
+    try { opt = resolvePicks(item.options, l.picks); } catch { return []; }
+    const qty = Math.min(l.qty, left.get(item.id) ?? 0);
+    if (qty <= 0) return [];
+    left.set(item.id, (left.get(item.id) ?? 0) - qty);
+    return [{ key, item, picks: l.picks, label: opt.label, unit: Math.max(0, item.price + opt.delta), qty }];
+  });
   const count = lines.reduce((s, l) => s + l.qty, 0);
-  const subtotal = lines.reduce((s, l) => s + l.item.price * l.qty, 0);
-  const totals = calcTotals({ lines: lines.map((l) => ({ price: l.item.price, qty: l.qty })), serviceBp: shop.serviceBp });
+  const subtotal = lines.reduce((s, l) => s + l.unit * l.qty, 0);
+  const totals = calcTotals({ lines: lines.map((l) => ({ price: l.unit, qty: l.qty })), serviceBp: shop.serviceBp });
 
   const needle = q.trim().toLowerCase();
   const shown = data.items.filter((i) => (cat === "all" || i.categoryId === cat) && (!needle || i.name.toLowerCase().includes(needle)));
-  const add = (id: string) => { setCleared(null); setCart((c) => ({ ...c, [id]: (c[id] ?? 0) + 1 })); };
-  const setQty = (id: string, n: number) => setCart((c) => ({ ...c, [id]: Math.max(0, n) }));
-  const inCart = (id: string) => lines.find((l) => l.item.id === id)?.qty ?? 0;
+  const addLine = (itemId: string, picks: Pick[]) => {
+    setCleared(null);
+    const key = lineKey(itemId, picks);
+    setCart((c) => ({ ...c, [key]: { itemId, picks, qty: (c[key]?.qty ?? 0) + 1 } }));
+  };
+  const add = (id: string) => { if ((byId.get(id)?.options.length ?? 0) > 0) setChoosing(id); else addLine(id, []); };
+  const setQty = (key: string, n: number) => setCart((c) => (c[key] ? { ...c, [key]: { ...c[key], qty: Math.max(0, n) } } : c));
+  const inCart = (id: string) => lines.filter((l) => l.item.id === id).reduce((s, l) => s + l.qty, 0);
 
   const cartBody = (
     <CartBody lines={lines} totals={totals} shop={shop} nextQueue={data.nextQueue} count={count} onQty={setQty} onClear={() => { setCleared(cart); setCart({}); }} undo={cleared ? () => { setCart(cleared); setCleared(null); } : undefined} onPay={() => { setPhoneCart(false); setPaying((n) => (n ?? 0) + 1); }} />
@@ -147,6 +163,7 @@ export function BoothPos({ initial, shop }: { initial: Initial; shop: ShopPay })
                       </span>
                       <span className="flex flex-1 flex-col gap-2 p-3">
                         <span className="line-clamp-2 block text-base font-medium leading-snug">{it.name}</span>
+                        {it.options.length > 0 && <span className="-mt-1 block text-xs font-medium text-ink-faint">เลือกตัวเลือกได้</span>}
                         <span className="mt-auto flex items-center justify-between gap-2">
                           <span className="num display text-xl font-bold leading-none">฿{baht(it.price)}</span>
                           <span aria-hidden="true" className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-brand text-onbrand transition-colors group-hover:bg-brand-deep group-disabled:opacity-40"><IconPlus width={22} height={22} /></span>
@@ -179,7 +196,7 @@ export function BoothPos({ initial, shop }: { initial: Initial; shop: ShopPay })
         <PaySheet
           key={paying}
           boothId={data.booth.id}
-          lines={lines.map((l) => ({ menuItemId: l.item.id, qty: l.qty }))}
+          lines={lines.map((l) => ({ menuItemId: l.item.id, qty: l.qty, picks: l.picks }))}
           subtotal={subtotal}
           shop={shop}
           onClose={() => setPaying(null)}
@@ -189,6 +206,17 @@ export function BoothPos({ initial, shop }: { initial: Initial; shop: ShopPay })
       )}
 
       {done && <DoneScreen done={done} onNext={() => setDone(null)} />}
+
+      {choosing && byId.get(choosing) && (
+        <OptionSheet
+          key={choosing}
+          name={byId.get(choosing)!.name}
+          price={byId.get(choosing)!.price}
+          groups={byId.get(choosing)!.options}
+          onClose={() => setChoosing(null)}
+          onAdd={(picks) => { addLine(choosing, picks); setChoosing(null); }}
+        />
+      )}
 
       <Sheet open={bills} onClose={() => setBills(false)} title="บิลล่าสุดของบูธนี้" wide>
         {data.recent.length === 0 ? (
@@ -226,9 +254,9 @@ export function BoothPos({ initial, shop }: { initial: Initial; shop: ShopPay })
 }
 
 function CartBody({ lines, totals, shop, nextQueue, count, onQty, onClear, onPay, undo }: {
-  lines: { item: { id: string; name: string; price: number; trackStock: boolean; stock: number }; qty: number }[];
+  lines: { key: string; item: { id: string; name: string; trackStock: boolean; stock: number }; label: string; unit: number; qty: number }[];
   totals: { subtotal: number; discount: number; serviceAmount: number; total: number };
-  shop: ShopPay; nextQueue: string; count: number; onQty: (id: string, n: number) => void; onClear: () => void; onPay: () => void; undo?: () => void;
+  shop: ShopPay; nextQueue: string; count: number; onQty: (key: string, n: number) => void; onClear: () => void; onPay: () => void; undo?: () => void;
 }) {
   const pct = (bp: number) => `${bp / 100}`;
   return (
@@ -248,13 +276,14 @@ function CartBody({ lines, totals, shop, nextQueue, count, onQty, onClear, onPay
             ) : "แตะเมนูเพื่อเพิ่มลงออเดอร์"}
           </li>
         )}
-        {lines.map(({ item, qty }) => (
-          <li key={item.id} className="flex items-center gap-3 py-3">
+        {lines.map(({ key, item, label, unit, qty }) => (
+          <li key={key} className="flex items-center gap-3 py-3">
             <span className="min-w-0 flex-1">
               <span className="block font-medium leading-tight">{item.name}</span>
-              <span className="num text-sm text-ink-faint">฿{baht(item.price)} × {qty} = <span className="font-semibold text-ink">฿{baht(item.price * qty)}</span></span>
+              {label && <span className="block text-sm leading-snug text-ink-soft">{label}</span>}
+              <span className="num text-sm text-ink-faint">฿{baht(unit)} × {qty} = <span className="font-semibold text-ink">฿{baht(unit * qty)}</span></span>
             </span>
-            <Stepper value={qty} onChange={(n) => onQty(item.id, n)} max={item.trackStock ? item.stock : 99} label={item.name} />
+            <Stepper value={qty} onChange={(n) => onQty(key, n)} max={item.trackStock ? item.stock : 99} label={label ? `${item.name} ${label}` : item.name} />
           </li>
         ))}
       </ul>
@@ -295,19 +324,22 @@ function DoneScreen({ done, onNext }: { done: Done; onNext: () => void }) {
 }
 
 function PaySheet({ boothId, lines, subtotal, shop, onClose, onSold, onFail }: {
-  boothId: string; lines: { menuItemId: string; qty: number }[]; subtotal: number; shop: ShopPay;
+  boothId: string; lines: { menuItemId: string; qty: number; picks: Pick[] }[]; subtotal: number; shop: ShopPay;
   onClose: () => void; onSold: (r: Done) => Promise<void>; onFail: () => Promise<void>;
 }) {
   const [method, setMethod] = useState<Method>("CASH");
   const [receivedText, setReceivedText] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
+  const [discountText, setDiscountText] = useState("");
+  const [discountOpen, setDiscountOpen] = useState(false);
   // One id per opening of this sheet: if the response is lost and the button is pressed again, the server returns the same sale.
   const [submissionId] = useState(() => crypto.randomUUID());
 
+  const discount = Math.min(parseBaht(discountText || "0") ?? 0, subtotal);
   const t = useMemo(
-    () => calcTotals({ lines: [{ price: subtotal, qty: 1 }], serviceBp: shop.serviceBp }),
-    [subtotal, shop],
+    () => calcTotals({ lines: [{ price: subtotal, qty: 1 }], discount, serviceBp: shop.serviceBp }),
+    [subtotal, discount, shop],
   );
   const received = receivedText === "" ? null : parseBaht(receivedText);
   const short = method === "CASH" && (received === null ? t.total : received) < t.total;
@@ -317,7 +349,7 @@ function PaySheet({ boothId, lines, subtotal, shop, onClose, onSold, onFail }: {
   function confirm() {
     setError(null);
     start(async () => {
-      const r = await boothSaleAction({ boothId, submissionId, method, lines, ...(method === "CASH" ? { received: received ?? t.total } : {}) });
+      const r = await boothSaleAction({ boothId, submissionId, method, lines, ...(discount > 0 ? { discount } : {}), ...(method === "CASH" ? { received: received ?? t.total } : {}) });
       if (!r.ok) { setError(r.error); await onFail(); return; }
       await onSold({ orderId: r.orderId, queueLabel: r.queueLabel, total: r.total, change: r.change });
     });
@@ -341,6 +373,28 @@ function PaySheet({ boothId, lines, subtotal, shop, onClose, onSold, onFail }: {
       <div className="text-center">
         <p className="text-sm font-semibold text-ink-faint">ยอดที่ต้องจ่าย</p>
         <p className="num display text-[64px] font-bold leading-none">฿{baht(t.total)}</p>
+      </div>
+
+      <div className="mt-3 text-center">
+        {t.discount > 0 && <p className="num text-sm text-ink-soft">ลด ฿{baht(t.discount)} จาก ฿{baht(subtotal)}</p>}
+        <button type="button" className="btn btn-sm btn-quiet" aria-expanded={discountOpen} onClick={() => setDiscountOpen((o) => !o)}>
+          {discountOpen ? "ซ่อนส่วนลด" : t.discount > 0 ? "แก้ส่วนลด" : "ใส่ส่วนลด"}
+        </button>
+        {discountOpen && (
+          <div className="mt-2 rounded-xl bg-paper-deep p-3">
+            <div className="flex flex-wrap justify-center gap-2" role="group" aria-label="ส่วนลดด่วน">
+              {[500, 1000, 2000].map((v) => (
+                <button key={v} type="button" className={`btn btn-sm num ${discount === v ? "btn-ink" : ""}`} onClick={() => setDiscountText(String(v / 100))}>−฿{baht(v)}</button>
+              ))}
+              <button type="button" className={`btn btn-sm num ${discount === Math.round(subtotal / 10) && discount > 0 ? "btn-ink" : ""}`} onClick={() => setDiscountText(String(Math.round(subtotal / 10) / 100))}>−10%</button>
+              <button type="button" className="btn btn-sm btn-quiet" onClick={() => setDiscountText("")}>ล้าง</button>
+            </div>
+            <label className="mt-2 flex items-center justify-center gap-2 text-sm" htmlFor="discount">
+              ส่วนลด (บาท)
+              <input id="discount" className="field num !min-h-11 !w-28 text-right" inputMode="decimal" value={discountText} onChange={(e) => setDiscountText(e.target.value)} placeholder="0" />
+            </label>
+          </div>
+        )}
       </div>
 
       <fieldset className="mt-5">
@@ -392,6 +446,56 @@ function PaySheet({ boothId, lines, subtotal, shop, onClose, onSold, onFail }: {
         </div>
       )}
 
+    </Sheet>
+  );
+}
+
+/** Pick the options of one item, then add it to the cart. */
+function OptionSheet({ name, price, groups, onClose, onAdd }: {
+  name: string; price: number; groups: OptionGroup[]; onClose: () => void; onAdd: (picks: Pick[]) => void;
+}) {
+  const [picks, setPicks] = useState<Pick[]>([]);
+  const has = (g: string, c: string) => picks.some((p) => p.group === g && p.choice === c);
+  const toggle = (g: OptionGroup, c: string) => setPicks((cur) => {
+    if (cur.some((p) => p.group === g.name && p.choice === c)) return cur.filter((p) => !(p.group === g.name && p.choice === c));
+    return g.multi ? [...cur, { group: g.name, choice: c }] : [...cur.filter((p) => p.group !== g.name), { group: g.name, choice: c }];
+  });
+  let result: { delta: number; label: string } | null = null;
+  let problem = "";
+  try { result = resolvePicks(groups, picks); } catch (e) { problem = e instanceof Error ? e.message : ""; }
+  const total = Math.max(0, price + (result?.delta ?? 0));
+
+  return (
+    <Sheet
+      open
+      onClose={onClose}
+      title={name}
+      footer={
+        <div className="space-y-2">
+          {problem && <p className="text-sm font-medium text-ink-soft" aria-live="polite">{problem}</p>}
+          <button className="btn btn-pay btn-lg w-full justify-between" disabled={!result} onClick={() => onAdd(picks)}>
+            <span>เพิ่มลงตะกร้า</span><span className="num">฿{baht(total)}</span>
+          </button>
+        </div>
+      }
+    >
+      <div className="space-y-5">
+        {groups.map((g) => (
+          <fieldset key={g.name}>
+            <legend className="label">{g.name} <span className="font-normal text-ink-faint">{g.required ? "· ต้องเลือก" : g.multi ? "· เลือกได้หลายอย่าง" : "· ไม่บังคับ"}</span></legend>
+            <div className="flex flex-wrap gap-2">
+              {g.choices.map((c) => {
+                const on = has(g.name, c.name);
+                return (
+                  <button key={c.name} type="button" aria-pressed={on} onClick={() => toggle(g, c.name)} className={`btn btn-lg ${on ? "btn-ink" : ""}`}>
+                    {c.name}{c.delta !== 0 && <span className="num ml-1 text-sm opacity-80">{c.delta > 0 ? "+" : "−"}{baht(Math.abs(c.delta))}</span>}
+                  </button>
+                );
+              })}
+            </div>
+          </fieldset>
+        ))}
+      </div>
     </Sheet>
   );
 }
