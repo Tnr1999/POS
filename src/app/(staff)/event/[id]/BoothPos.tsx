@@ -19,8 +19,9 @@ import { useLive } from "@/lib/useLive";
 import { boothStyle } from "@/lib/boothColor";
 import type { BoothData } from "@/server/booth";
 import { cashShortcuts, type ShopPay } from "../../shop/CheckoutSheet";
-import { boothSaleAction, signOutStaffAction, voidBoothAction } from "../actions";
-import { StaffGate, VoidSheet, type Person } from "./StaffGate";
+import { logoutAction } from "@/app/login/actions";
+import { boothSaleAction, voidBoothAction } from "../actions";
+import { VoidSheet } from "./VoidSheet";
 
 type Initial = BoothData & { v: string };
 type Method = "CASH" | "PROMPTPAY";
@@ -42,9 +43,7 @@ function shopClock(ms: number) {
 }
 type Done = { orderId: string; queueLabel: string; total: number; change: number };
 
-export type Identity = { enabled: boolean; who: Person | null; people: Person[] };
-
-export function BoothPos({ initial, shop, identity }: { initial: Initial; shop: ShopPay; identity: Identity }) {
+export function BoothPos({ initial, shop, sellerName }: { initial: Initial; shop: ShopPay; sellerName: string | null }) {
   const { data, stale, refresh } = useLive<Initial>(`/api/live/booth/${initial.booth.id}`, initial, 3000);
   const [cart, setCart] = useState<Cart>({});
   const [cat, setCat] = useState("all");
@@ -56,7 +55,6 @@ export function BoothPos({ initial, shop, identity }: { initial: Initial; shop: 
   const [done, setDone] = useState<Done | null>(null);
   const [cleared, setCleared] = useState<Cart | null>(null); // the cart just cleared, so one tap brings it back
   const [choosing, setChoosing] = useState<string | null>(null); // item whose options are being picked
-  const [who, setWho] = useState<Person | null>(identity.who);
   const [voiding, setVoiding] = useState<{ id: string; label: string; total: number } | null>(null);
 
   const byId = useMemo(() => new Map(data.items.map((i) => [i.id, i])), [data.items]);
@@ -95,7 +93,6 @@ export function BoothPos({ initial, shop, identity }: { initial: Initial; shop: 
 
   return (
     <>
-      {identity.enabled && !who && <StaffGate people={identity.people} onSignedIn={setWho} />}
       <OnlineBanner stale={stale} />
       <BoothTint prefix={data.booth.prefix} />
       <div className="md:grid md:grid-cols-[1fr_24rem]" style={boothStyle(data.booth.prefix)}>
@@ -109,11 +106,11 @@ export function BoothPos({ initial, shop, identity }: { initial: Initial; shop: 
               </div>
               <Link href="/event" className="btn btn-sm">เปลี่ยนบูธ</Link>
             </div>
-            {identity.enabled && who && (
-              <p className="flex items-center gap-2 text-sm text-ink-soft">
-                ผู้ขาย: <strong className="text-ink">{who.name}</strong>
-                <button className="btn btn-sm" onClick={async () => { await signOutStaffAction(); setWho(null); setCart({}); }}>เปลี่ยน</button>
-              </p>
+            {sellerName && (
+              <div className="flex items-center gap-2 text-sm text-ink-soft">
+                <span>ผู้ขาย: <strong className="text-ink">{sellerName}</strong></span>
+                <form action={logoutAction}><button className="btn btn-sm">เปลี่ยนคน</button></form>
+              </div>
             )}
             <div className="ml-auto text-right">
               <p className="text-sm text-ink-faint">ยอดขายวันนี้ · <span className="num">{data.today.bills}</span> บิล</p>

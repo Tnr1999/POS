@@ -18,10 +18,10 @@ export default async function StaffPage() {
         title="พนักงานและ PIN"
         icon={<IconSliders />}
         back={{ href: "/settings", label: "ตั้งค่า" }}
-        hint="ให้แต่ละคนมี PIN ของตัวเอง เวลาขายหรือยกเลิกบิลจะรู้ว่าใครทำ ถ้ายังไม่มีใครในรายชื่อ ระบบจะทำงานเหมือนเดิม ไม่ต้องใส่ PIN"
+        hint="แต่ละคนมี PIN ของตัวเอง ใช้ PIN เป็นรหัสเข้าระบบได้เลย และกำหนดได้ว่าเข้าได้เฉพาะออกบูธ เฉพาะร้านอาหาร หรือทั้งสองฝั่ง ระบบจะรู้ว่าใครขายหรือยกเลิกบิล ถ้ายังไม่มีใครในรายชื่อ ทุกคนใช้รหัสผ่านร้านเหมือนเดิม"
       />
       <p className={`mb-5 rounded-xl px-4 py-2.5 text-sm font-medium ${on ? "bg-herb-wash text-ok" : "bg-paper-deep text-ink-soft"}`} role="status">
-        {on ? "เปิดใช้อยู่ — หน้าบูธจะให้เลือกชื่อและใส่ PIN ก่อนขาย ปิดทุกคนเพื่อกลับไปแบบไม่ใช้ PIN" : "ยังไม่ได้เปิดใช้ — เพิ่มพนักงานคนแรกเพื่อเริ่มใช้"}
+        {on ? "เปิดใช้อยู่ — พนักงานเข้าด้วย PIN ของตัวเอง รหัสผ่านพนักงานกลางของร้านเลิกใช้ได้ (รหัสผ่านเจ้าของยังใช้ได้เสมอ) ปิดทุกคนเพื่อกลับไปแบบเดิม" : "ยังไม่ได้เปิดใช้ — เพิ่มพนักงานคนแรกเพื่อเริ่มใช้"}
       </p>
       <div className="card p-5"><AddStaffForm /></div>
       <h2 className="mb-3 mt-8 text-lg font-semibold">รายชื่อ</h2>
@@ -29,7 +29,7 @@ export default async function StaffPage() {
         {people.length === 0 && <li className="px-4 py-6 text-center text-ink-faint">ยังไม่มีพนักงาน</li>}
         {people.map((p) => <StaffRow key={p.id} p={p} />)}
       </ul>
-      <p className="mt-4 text-sm text-ink-faint">ลืม PIN: ให้เจ้าของตั้ง PIN ใหม่ให้ที่นี่ PIN เก็บแบบเข้ารหัสทางเดียว ดูย้อนหลังไม่ได้</p>
+      <p className="mt-4 text-sm text-ink-faint">แต่ละคนต้องใช้ PIN ไม่ซ้ำกัน เพราะระบบดูจาก PIN อย่างเดียวว่าใครขาย ลืม PIN: ให้เจ้าของตั้งใหม่ให้ที่นี่ PIN เก็บแบบเข้ารหัสทางเดียว ดูย้อนหลังไม่ได้</p>
     </main>
   );
 }

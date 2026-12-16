@@ -98,6 +98,8 @@ model Staff {
   id        String   @id @default(cuid())
   name      String
   pinHash   String // "scrypt$<salt hex>$<hash hex>"
+  role      String   @default("STAFF") // "OWNER" | "STAFF"
+  area      String   @default("ALL") // where a STAFF may work: "ALL" | "SHOP" | "EVENT" (owners always have all)
   active    Boolean  @default(true)
   createdAt DateTime @default(now())
 }

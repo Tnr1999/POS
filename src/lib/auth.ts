@@ -7,6 +7,9 @@
  */
 
 export type Role = "OWNER" | "STAFF";
+/** Where a signed-in person may work. Owners always have ALL. */
+export type Area = "ALL" | "SHOP" | "EVENT";
+export type Session = { role: Role; area: Area; staffId: string | null; name: string | null };
 export const SESSION_COOKIE = "pos_session";
 export const SESSION_TTL_SECONDS = 60 * 60 * 24 * 7; // a week on a shared tablet
 
@@ -54,16 +57,26 @@ export function authSecret(): string {
   return s;
 }
 
-export async function signSession(role: Role, secret = authSecret(), now = Date.now()): Promise<string> {
-  const payload = enc.encode(JSON.stringify({ r: role, e: Math.floor(now / 1000) + SESSION_TTL_SECONDS }));
+/** `who` is set for people who signed in with their own PIN (so the app knows their name and area). */
+export async function signSession(
+  role: Role,
+  secret = authSecret(),
+  now = Date.now(),
+  who?: { id: string; name: string; area: Area },
+  ttlSeconds = SESSION_TTL_SECONDS,
+): Promise<string> {
+  const payload = enc.encode(JSON.stringify({
+    r: role, e: Math.floor(now / 1000) + ttlSeconds,
+    ...(who ? { a: who.area, i: who.id, n: who.name } : {}),
+  }));
   return `${b64uEncode(payload)}.${b64uEncode(await hmac(secret, payload))}`;
 }
 
-export async function verifySession(
+export async function verifySessionFull(
   token: string | undefined,
   secret = authSecret(),
   now = Date.now(),
-): Promise<Role | null> {
+): Promise<Session | null> {
   if (!token) return null;
   const [p, s] = token.split(".");
   if (!p || !s) return null;
@@ -72,12 +85,30 @@ export async function verifySession(
   if (!payload || !sig) return null;
   if (!bytesEqual(await hmac(secret, payload), sig)) return null;
   try {
-    const { r, e } = JSON.parse(new TextDecoder().decode(payload)) as { r: unknown; e: unknown };
+    const { r, e, a, i, n } = JSON.parse(new TextDecoder().decode(payload)) as Record<string, unknown>;
     if (typeof e !== "number" || e * 1000 < now) return null;
-    return r === "OWNER" || r === "STAFF" ? r : null;
+    if (r !== "OWNER" && r !== "STAFF") return null;
+    const area: Area = r === "OWNER" ? "ALL" : a === "SHOP" || a === "EVENT" ? a : "ALL";
+    return { role: r, area, staffId: typeof i === "string" ? i : null, name: typeof n === "string" ? n : null };
   } catch {
     return null;
   }
+}
+
+export async function verifySession(token: string | undefined, secret = authSecret(), now = Date.now()): Promise<Role | null> {
+  return (await verifySessionFull(token, secret, now))?.role ?? null;
+}
+
+/** May this session work in `area`? (ALL-area people, and owners, may work anywhere.) */
+export function canWorkIn(have: Area, area: "SHOP" | "EVENT"): boolean {
+  return have === "ALL" || have === area;
+}
+
+/** Which area a path belongs to, if any - used by the proxy to keep people out of the side they don't have. */
+export function areaOfPath(pathname: string): "SHOP" | "EVENT" | null {
+  if (pathname === "/shop" || pathname.startsWith("/shop/") || pathname === "/api/live/pos" || pathname === "/api/live/kitchen") return "SHOP";
+  if (pathname === "/event" || pathname.startsWith("/event/") || pathname.startsWith("/api/live/booth/")) return "EVENT";
+  return null;
 }
 
 /**
@@ -106,27 +137,3 @@ export function canAccess(have: Role | null, need: Role): boolean {
   return need === "STAFF" ? true : have === "OWNER";
 }
 
-/**
- * Generic signed value (same HMAC scheme as the session cookie) for small
- * things like "who is at this till". `data` must be JSON-safe.
- */
-export async function signData(data: Record<string, string>, ttlSeconds: number, secret = authSecret(), now = Date.now()): Promise<string> {
-  const payload = enc.encode(JSON.stringify({ d: data, e: Math.floor(now / 1000) + ttlSeconds }));
-  return `${b64uEncode(payload)}.${b64uEncode(await hmac(secret, payload))}`;
-}
-
-export async function verifyData(token: string | undefined, secret = authSecret(), now = Date.now()): Promise<Record<string, string> | null> {
-  if (!token) return null;
-  const [p, s] = token.split(".");
-  if (!p || !s) return null;
-  const payload = b64uDecode(p);
-  const sig = b64uDecode(s);
-  if (!payload || !sig || !bytesEqual(await hmac(secret, payload), sig)) return null;
-  try {
-    const { d, e } = JSON.parse(new TextDecoder().decode(payload)) as { d: unknown; e: unknown };
-    if (typeof e !== "number" || e * 1000 < now || typeof d !== "object" || d === null) return null;
-    return d as Record<string, string>;
-  } catch {
-    return null;
-  }
-}

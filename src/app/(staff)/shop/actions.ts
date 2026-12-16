@@ -31,7 +31,7 @@ const addInput = z.object({
 });
 
 export async function addItemsAction(input: unknown): Promise<Result<{ orderId: string }>> {
-  await requireRole("STAFF");
+  await requireRole("STAFF", "SHOP");
   const p = addInput.safeParse(input);
   if (!p.success) return { ok: false, error: "ข้อมูลไม่ถูกต้อง" };
   return guarded(async () => {
@@ -44,19 +44,19 @@ const status = z.enum(["PENDING", "PREPARING", "SERVED"]);
 
 /** `changed:false` means someone else already moved it - the screen just refreshes. */
 export async function stepItemAction(itemId: string, from: string, dir: "forward" | "back" = "forward"): Promise<Result<{ changed: boolean }>> {
-  await requireRole("STAFF");
+  await requireRole("STAFF", "SHOP");
   const s = status.safeParse(from);
   if (!s.success || typeof itemId !== "string") return { ok: false, error: "ข้อมูลไม่ถูกต้อง" };
   return guarded(async () => ({ changed: await stepItem(itemId, s.data, dir === "back" ? "back" : "forward") }));
 }
 
 export async function cancelItemAction(itemId: string): Promise<Result<{ changed: boolean }>> {
-  await requireRole("STAFF");
+  await requireRole("STAFF", "SHOP");
   return guarded(async () => ({ changed: await cancelItem(String(itemId)) }));
 }
 
 export async function cancelOrderAction(orderId: string): Promise<Result<{ changed: boolean }>> {
-  await requireRole("STAFF");
+  await requireRole("STAFF", "SHOP");
   return guarded(async () => ({ changed: await cancelOrder(String(orderId)) }));
 }
 
@@ -68,7 +68,7 @@ const payInput = z.object({
 });
 
 export async function payOrderAction(input: unknown): Promise<Result<{ orderId: string; total: number; change: number }>> {
-  await requireRole("STAFF");
+  await requireRole("STAFF", "SHOP");
   const p = payInput.safeParse(input);
   if (!p.success) return { ok: false, error: "ข้อมูลไม่ถูกต้อง" };
   return guarded(async () => {
