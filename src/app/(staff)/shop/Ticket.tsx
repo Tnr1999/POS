@@ -115,10 +115,10 @@ export function Ticket({ order, onAdd, onPay, refresh }: { order: BoardOrder; on
 
       <hr className="rule-dash mx-4" />
 
-      <footer className="flex items-center gap-2 px-4 py-3">
-        <div className="mr-auto">
+      <footer className="flex flex-wrap items-center gap-2 px-4 py-3">
+        <div className="mr-auto shrink-0">
           <p className="text-xs text-ink-faint">รวม</p>
-          <p className="num display text-2xl leading-none">฿{baht(subtotal)}</p>
+          <p className="num display whitespace-nowrap text-2xl leading-none">฿{baht(subtotal)}</p>
         </div>
         <ConfirmButton
           className="btn btn-quiet btn-sm"
