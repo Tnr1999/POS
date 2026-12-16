@@ -28,54 +28,56 @@ export function StaffShell({ role, shopName, children }: { role: Role; shopName:
   const barOn = on;
 
   return (
-    <div className="min-h-dvh md:grid md:grid-cols-[5.25rem_1fr] print:block">
-      {/* tablet / desktop rail: dark, icon over label */}
-      <aside className="no-print sticky top-0 hidden h-dvh flex-col items-center gap-1 overflow-y-auto border-r-2 border-bd bg-rail px-1.5 py-4 text-ink md:flex" aria-label={`${shopName} · ${owner ? "เจ้าของ" : "พนักงาน"}`}>
-        <svg viewBox="0 0 40 40" className="mb-3 h-11 w-11 shrink-0" role="img" aria-label={shopName}>
+    <div className="min-h-dvh md:grid md:grid-cols-[5.5rem_1fr] print:block">
+      <a href="#main" className="skip-link no-print">ข้ามไปเนื้อหา</a>
+      {/* tablet / desktop rail: icon over label, the current page is a dark pill */}
+      <aside className="no-print sticky top-0 hidden h-dvh flex-col items-center gap-1 overflow-y-auto border-r border-line bg-rail px-2 py-4 text-ink md:flex" aria-label={`${shopName} · ${owner ? "เจ้าของ" : "พนักงาน"}`}>
+        <svg viewBox="0 0 40 40" className="mb-4 h-11 w-11 shrink-0" role="img" aria-label={shopName}>
           <title>{shopName}</title>
           <rect width="40" height="40" rx="12" fill="var(--color-booth)" /><path d="M11 29c0-10 7-16 19-17-1 11-8 17-19 17z" fill="#fff" /><path d="M11 29c5-7 10-10 15-13" stroke="var(--color-booth)" strokeWidth="2" fill="none" />
         </svg>
-        <nav className="flex w-full flex-1 flex-col items-center gap-1" aria-label="เมนูหลัก">
+        <nav className="flex w-full flex-1 flex-col items-center gap-1.5" aria-label="เมนูหลัก">
           {rail.map((i) => (
-            <div key={i.href} className="w-full">
-              <Link
-                href={i.href}
-                aria-current={on(i) ? "page" : undefined}
-                className={`flex w-full flex-col items-center gap-1 min-h-[3.75rem] justify-center rounded-xl py-2 text-[11px] font-semibold leading-tight ${on(i) ? "bg-booth" : "hover:bg-paper"}`}
-              >
-                {i.icon}
-                <span className="text-center">{i.label}</span>
-              </Link>
-            </div>
+            <Link
+              key={i.href}
+              href={i.href}
+              aria-current={on(i) ? "page" : undefined}
+              className={`flex min-h-16 w-full flex-col items-center justify-center gap-1 rounded-xl py-2 text-xs font-medium leading-tight transition-colors ${on(i) ? "bg-ink font-semibold text-paper" : "text-ink-soft hover:bg-paper-deep hover:text-ink"}`}
+            >
+              <span aria-hidden="true">{i.icon}</span>
+              <span className="text-center">{i.label}</span>
+            </Link>
           ))}
         </nav>
-        <ThemeButton className="flex w-full flex-col items-center gap-1 rounded-xl py-2 text-[11px] font-semibold hover:bg-paper" />
-        <form action={logoutAction} className="w-full">
-          <button className="flex w-full flex-col items-center gap-1 rounded-xl py-2 text-[11px] font-semibold hover:bg-paper">
-            <IconLogout /> ออก
-          </button>
-        </form>
+        <div className="flex w-full flex-col gap-1 border-t border-line pt-3">
+          <ThemeButton className="flex min-h-14 w-full flex-col items-center justify-center gap-1 rounded-xl py-2 text-xs font-medium text-ink-soft hover:bg-paper-deep" />
+          <form action={logoutAction} className="w-full">
+            <button className="flex min-h-14 w-full flex-col items-center justify-center gap-1 rounded-xl py-2 text-xs font-medium text-ink-soft hover:bg-chili-wash hover:text-chili-deep">
+              <IconLogout aria-hidden="true" /> ออกจากระบบ
+            </button>
+          </form>
+        </div>
       </aside>
 
-      <div className="min-w-0 pb-24 md:pb-0">{children}</div>
+      <div id="main" tabIndex={-1} className="min-w-0 pb-24 outline-none md:pb-0">{children}</div>
 
-      {/* phone bottom bar */}
-      <nav className="no-print safe-b fixed inset-x-0 bottom-0 z-40 flex gap-0.5 border-t-2 border-bd bg-rail px-1.5 pt-1.5 md:hidden" aria-label="เมนูหลัก">
+      {/* phone bottom bar: top-level screens only, at most five */}
+      <nav className="no-print safe-b fixed inset-x-0 bottom-0 z-40 flex gap-1 border-t border-line bg-rail px-2 pt-1.5 md:hidden" aria-label="เมนูหลัก">
         {bar.map((i) => (
           <Link
             key={i.href}
             href={i.href}
             aria-current={barOn(i) ? "page" : undefined}
-            className={`flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl font-display text-[.72rem] font-semibold ${barOn(i) ? "bg-booth" : "text-ink"}`}
+            className={`flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl text-xs font-medium ${barOn(i) ? "bg-ink font-semibold text-paper" : "text-ink-soft"}`}
           >
-            {i.icon}
+            <span aria-hidden="true">{i.icon}</span>
             {i.label}
           </Link>
         ))}
         {!owner && (
           <form action={logoutAction} className="flex flex-1">
-            <button className="flex flex-1 flex-col items-center justify-center gap-0.5 pt-2 font-display text-[.72rem] text-ink-faint">
-              <IconLogout /> ออก
+            <button className="flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl text-xs font-medium text-ink-soft">
+              <IconLogout aria-hidden="true" /> ออก
             </button>
           </form>
         )}

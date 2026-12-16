@@ -23,10 +23,10 @@ export default async function AdminHub() {
       <ul className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {LINKS.map((l) => (
           <li key={l.href}>
-            <Link href={l.href} className="card card-lift flex h-full min-h-32 flex-col gap-3 p-5 transition hover:-translate-y-0.5 active:translate-x-1 active:translate-y-1 active:shadow-none">
-              <span className="bg-booth grid h-12 w-12 place-items-center rounded-xl border-2 border-bd" aria-hidden="true">{l.icon}</span>
+            <Link href={l.href} className="card flex h-full min-h-32 items-start gap-4 p-5 transition-colors duration-150 hover:border-bd hover:bg-paper-deep/50">
+              <span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-paper-deep text-ink" aria-hidden="true">{l.icon}</span>
               <span>
-                <span className="display block text-xl font-semibold">{l.label}</span>
+                <span className="display block text-lg font-semibold">{l.label}</span>
                 <span className="block text-sm text-ink-faint">{l.hint}</span>
               </span>
             </Link>

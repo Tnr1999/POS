@@ -9,7 +9,7 @@ import { Stepper } from "@/components/Stepper";
 import { ConfirmButton } from "@/components/forms";
 import { OnlineBanner } from "@/components/OnlineBanner";
 import { BoothTint } from "@/components/BoothTint";
-import { IconPrint, IconSearch } from "@/components/icons";
+import { IconCheck, IconPlus, IconPrint, IconSearch } from "@/components/icons";
 import { baht, parseBaht } from "@/lib/money";
 import { promptPayPayload } from "@/lib/promptpay";
 import { clock } from "@/lib/time";
@@ -49,6 +49,7 @@ export function BoothPos({ initial, shop }: { initial: Initial; shop: ShopPay })
   const [phoneCart, setPhoneCart] = useState(false);
   const [bills, setBills] = useState(false);
   const [done, setDone] = useState<Done | null>(null);
+  const [cleared, setCleared] = useState<Cart | null>(null); // the cart just cleared, so one tap brings it back
 
   const byId = useMemo(() => new Map(data.items.map((i) => [i.id, i])), [data.items]);
   // Quantities are clamped to what is in stock right now, so a sold-out item can't linger in the cart.
@@ -63,12 +64,12 @@ export function BoothPos({ initial, shop }: { initial: Initial; shop: ShopPay })
 
   const needle = q.trim().toLowerCase();
   const shown = data.items.filter((i) => (cat === "all" || i.categoryId === cat) && (!needle || i.name.toLowerCase().includes(needle)));
-  const add = (id: string) => setCart((c) => ({ ...c, [id]: (c[id] ?? 0) + 1 }));
+  const add = (id: string) => { setCleared(null); setCart((c) => ({ ...c, [id]: (c[id] ?? 0) + 1 })); };
   const setQty = (id: string, n: number) => setCart((c) => ({ ...c, [id]: Math.max(0, n) }));
   const inCart = (id: string) => lines.find((l) => l.item.id === id)?.qty ?? 0;
 
   const cartBody = (
-    <CartBody lines={lines} totals={totals} shop={shop} nextQueue={data.nextQueue} count={count} onQty={setQty} onClear={() => setCart({})} onPay={() => { setPhoneCart(false); setPaying((n) => (n ?? 0) + 1); }} />
+    <CartBody lines={lines} totals={totals} shop={shop} nextQueue={data.nextQueue} count={count} onQty={setQty} onClear={() => { setCleared(cart); setCart({}); }} undo={cleared ? () => { setCart(cleared); setCleared(null); } : undefined} onPay={() => { setPhoneCart(false); setPaying((n) => (n ?? 0) + 1); }} />
   );
 
   return (
@@ -78,35 +79,35 @@ export function BoothPos({ initial, shop }: { initial: Initial; shop: ShopPay })
       <div className="md:grid md:grid-cols-[1fr_24rem]" style={boothStyle(data.booth.prefix)}>
         <section className="min-w-0 px-3 pb-40 pt-4 md:px-5 md:pb-8">
           <header className="flex flex-wrap items-center gap-x-4 gap-y-3">
-            <Link href="/booth" className="btn !min-h-[3.75rem] gap-3 !rounded-2xl !pl-2 !pr-4" aria-label={`บูธ ${data.booth.name} แตะเพื่อเปลี่ยนบูธ`}>
-              <span className="display grid h-11 w-11 place-items-center rounded-[10px] bg-booth text-2xl font-bold">{data.booth.prefix}</span>
-              <span className="text-left leading-tight">
-                <span className="block text-[11px] font-medium text-ink-faint">บูธ · แตะเพื่อเปลี่ยน</span>
-                <span className="block text-lg font-semibold">{data.booth.name}</span>
-              </span>
-            </Link>
-            <p className="num text-sm font-medium text-ink-faint" suppressHydrationWarning>{shopClock(now)}</p>
+            <div className="flex min-w-0 items-center gap-3">
+              <span className="display bg-booth grid h-12 w-12 shrink-0 place-items-center rounded-xl text-2xl font-bold" aria-hidden="true">{data.booth.prefix}</span>
+              <div className="min-w-0">
+                <h1 className="truncate text-xl font-semibold leading-tight md:text-2xl">{data.booth.name}</h1>
+                <p className="num text-sm text-ink-faint" suppressHydrationWarning>{shopClock(now)}</p>
+              </div>
+              <Link href="/booth" className="btn btn-sm">เปลี่ยนบูธ</Link>
+            </div>
             <div className="ml-auto text-right">
-              <p className="text-xs font-medium text-ink-faint">ยอดขายวันนี้ · <span className="num">{data.today.bills}</span> บิล</p>
-              <p className="num display text-[2rem] font-bold leading-none"><span className="mr-0.5 text-lg text-ink-faint">฿</span>{baht(data.today.total)}</p>
+              <p className="text-sm text-ink-faint">ยอดขายวันนี้ · <span className="num">{data.today.bills}</span> บิล</p>
+              <p className="num display text-3xl font-bold leading-tight">฿{baht(data.today.total)}</p>
             </div>
           </header>
 
-          <div className="seg mt-4" role="group" aria-label="มุมมอง">
+          <div className="seg mt-5" role="group" aria-label="มุมมอง">
             <span aria-pressed="true">ขาย</span>
             <Link href={`/booth/${data.booth.id}/summary`}>สรุปยอดวันนี้</Link>
           </div>
 
           <div className="mt-3 flex items-center gap-2">
             <div className="relative min-w-0 flex-1">
-              <IconSearch width={18} height={18} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-faint" />
-              <input className="field !min-h-12 !pl-11" type="search" placeholder="ค้นหาเมนู…" aria-label="ค้นหาเมนู" value={q} onChange={(e) => setQ(e.target.value)} />
+              <IconSearch width={20} height={20} aria-hidden="true" className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-ink-faint" />
+              <input className="field !pl-12" type="search" placeholder="ค้นหาเมนู…" aria-label="ค้นหาเมนู" value={q} onChange={(e) => setQ(e.target.value)} />
             </div>
             <button className="btn shrink-0" onClick={() => setBills(true)}>บิลล่าสุด</button>
           </div>
 
           {data.categories.length > 1 && (
-            <div className="mt-3 flex gap-1.5 overflow-x-auto pb-1" role="tablist" aria-label="หมวดหมู่">
+            <div className="mt-3 flex flex-wrap gap-2" role="tablist" aria-label="หมวดหมู่">
               {[{ id: "all", name: "ทั้งหมด" }, ...data.categories].map((c) => (
                 <button key={c.id} role="tab" aria-selected={cat === c.id} onClick={() => setCat(c.id)} className="chip shrink-0">{c.name}</button>
               ))}
@@ -120,7 +121,7 @@ export function BoothPos({ initial, shop }: { initial: Initial; shop: ShopPay })
           ) : shown.length === 0 ? (
             <p className="mt-8 text-center text-ink-faint">ไม่พบเมนูที่ค้นหา</p>
           ) : (
-            <ul className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 md:gap-4 xl:grid-cols-4">
+            <ul className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
               {shown.map((it) => {
                 const out = it.trackStock && it.stock <= 0;
                 const n = inCart(it.id);
@@ -128,28 +129,28 @@ export function BoothPos({ initial, shop }: { initial: Initial; shop: ShopPay })
                 return (
                   <li key={it.id}>
                     <button
-                      className={`group relative flex h-full w-full flex-col overflow-hidden rounded-2xl border-2 border-bd bg-slip text-left transition active:translate-y-px disabled:cursor-not-allowed ${n > 0 ? "outline outline-[3px] outline-offset-2 outline-accent" : ""} ${out ? "grayscale" : ""}`}
+                      className={`group relative flex h-full w-full flex-col overflow-hidden rounded-2xl bg-slip text-left transition-[transform,box-shadow] duration-150 ease-out active:scale-[.97] disabled:cursor-not-allowed ${n > 0 ? "shadow-[0_0_0_2px_var(--color-ink)]" : "shadow-[0_0_0_1px_var(--color-line)] hover:shadow-[0_0_0_1px_var(--color-bd)]"}`}
                       onClick={() => add(it.id)}
                       disabled={out || maxed}
-                      aria-label={`เพิ่ม ${it.name} ราคา ${baht(it.price)} บาท${out ? " หมดแล้ว" : ""}`}
+                      aria-label={`เพิ่ม ${it.name} ราคา ${baht(it.price)} บาท${n > 0 ? ` ในตะกร้า ${n}` : ""}${out ? " หมดแล้ว" : ""}`}
                     >
-                      <span className="tile-booth relative block aspect-[4/3] w-full overflow-hidden border-b-2 border-bd">
+                      <span className={`tile-booth relative block aspect-[4/3] w-full overflow-hidden ${out ? "opacity-50 grayscale" : ""}`}>
                         {it.imageUrl ? (
                           // eslint-disable-next-line @next/next/no-img-element
-                          <img src={it.imageUrl} alt="" loading="lazy" className="h-full w-full object-cover" />
+                          <img src={it.imageUrl} alt="" loading="lazy" width={320} height={240} className="h-full w-full object-cover" />
                         ) : (
-                          <span className="display text-booth grid h-full w-full place-items-center text-[68px] font-bold leading-none" aria-hidden="true">{Array.from(it.name)[0]}</span>
+                          <span className="display text-booth grid h-full w-full place-items-center text-6xl font-semibold leading-none" aria-hidden="true">{Array.from(it.name)[0]}</span>
                         )}
-                        {n > 0 && <span className="num display absolute left-2 top-2 grid h-8 min-w-8 place-items-center rounded-full border-2 border-bd bg-accent px-2.5 font-semibold text-white">{n}</span>}
+                        {n > 0 && <span className="num absolute right-2 top-2 grid h-9 min-w-9 place-items-center rounded-full bg-accent px-2.5 text-lg font-bold text-white" aria-hidden="true">{n}</span>}
                         {it.trackStock && (
-                          <span className={`num absolute bottom-2 left-2 rounded-md border-2 bg-slip px-2 py-0.5 text-xs font-semibold ${out || it.stock <= 5 ? "border-chili text-chili-deep" : "border-bd text-ink"}`}>{out ? "หมดแล้ว" : `เหลือ ${it.stock}`}</span>
+                          <span className={`num absolute bottom-2 left-2 rounded-full px-2.5 py-0.5 text-xs font-semibold ${out ? "bg-ink text-paper" : it.stock <= 5 ? "bg-chili-wash text-chili-deep" : "bg-slip/90 text-ink-soft"}`}>{out ? "หมดแล้ว" : `เหลือ ${it.stock}`}</span>
                         )}
                       </span>
-                      <span className="flex flex-1 flex-col gap-1 p-3">
-                        <span className="block text-base font-semibold leading-snug">{it.name}</span>
-                        <span className="mt-auto flex items-end justify-between gap-2">
-                          <span className="num display text-2xl font-bold leading-none"><span className="mr-0.5 text-sm font-medium text-ink-faint">฿</span>{baht(it.price)}</span>
-                          <span aria-hidden="true" className="bg-booth grid h-10 w-10 shrink-0 place-items-center rounded-xl border-2 border-bd text-3xl font-semibold leading-none group-disabled:opacity-40">+</span>
+                      <span className="flex flex-1 flex-col gap-2 p-3">
+                        <span className="line-clamp-2 block text-base font-medium leading-snug">{it.name}</span>
+                        <span className="mt-auto flex items-center justify-between gap-2">
+                          <span className="num display text-xl font-bold leading-none">฿{baht(it.price)}</span>
+                          <span aria-hidden="true" className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-ink text-paper transition-colors group-hover:bg-ink-soft group-disabled:opacity-40"><IconPlus width={22} height={22} /></span>
                         </span>
                       </span>
                     </button>
@@ -161,18 +162,18 @@ export function BoothPos({ initial, shop }: { initial: Initial; shop: ShopPay })
         </section>
 
         {/* tablet / desktop: the cart sits beside the menu */}
-        <aside className="no-print sticky top-0 hidden h-dvh p-4 pl-0 md:flex" aria-label="ตะกร้า"><div className="receipt my-2 flex min-h-0 flex-1 flex-col">{cartBody}</div></aside>
+        <aside className="no-print sticky top-0 hidden h-dvh p-4 pl-0 md:flex" aria-label="ตะกร้า"><div className="receipt flex min-h-0 flex-1 flex-col">{cartBody}</div></aside>
       </div>
 
       {/* phone: a bar above the bottom nav, opens the cart */}
-      <div className="no-print fixed inset-x-0 bottom-14 z-30 border-t-2 border-bd bg-slip p-2 md:hidden">
+      <div className="no-print fixed inset-x-0 bottom-[4.5rem] z-30 border-t border-line bg-slip px-3 py-2 md:hidden">
         <button className="btn btn-pay btn-lg w-full justify-between" onClick={() => setPhoneCart(true)} disabled={count === 0}>
           <span>{count === 0 ? "ยังไม่ได้เลือก" : `ตะกร้า ${count} ชิ้น`}</span>
           <span className="num">฿{baht(totals.total)}</span>
         </button>
       </div>
       <Sheet open={phoneCart} onClose={() => setPhoneCart(false)} title="ตะกร้า">
-        <div className="receipt -mx-1 flex min-h-[50vh] flex-col">{cartBody}</div>
+        <div className="-mx-4 -my-4 flex min-h-[50vh] flex-col">{cartBody}</div>
       </Sheet>
 
       {paying !== null && (
@@ -183,7 +184,7 @@ export function BoothPos({ initial, shop }: { initial: Initial; shop: ShopPay })
           subtotal={subtotal}
           shop={shop}
           onClose={() => setPaying(null)}
-          onSold={async (r) => { setCart({}); setPaying(null); setDone(r); await refresh(); }}
+          onSold={async (r) => { setCart({}); setCleared(null); setPaying(null); setDone(r); await refresh(); }}
           onFail={async () => { await refresh(); }}
         />
       )}
@@ -202,9 +203,9 @@ export function BoothPos({ initial, shop }: { initial: Initial; shop: ShopPay })
                   <span className="block text-sm">{b.summary}</span>
                   <span className="num block text-xs text-ink-faint">{clock(b.paidAt)} · {b.method ? METHOD_LABEL[b.method] : ""}</span>
                 </span>
-                <span className="num display">฿{baht(b.total)}</span>
+                <span className="num display mr-3">฿{baht(b.total)}</span>
                 <ConfirmButton
-                  className="btn btn-quiet btn-sm"
+                  className="btn btn-danger btn-sm"
                   label="ยกเลิก"
                   title={`ยกเลิกบิล ${b.label}?`}
                   message={`คืนเงิน ฿${baht(b.total)} ให้ลูกค้า บิลนี้จะไม่ถูกนับในยอดขาย และสต็อกที่ตัดไปจะกลับคืน`}
@@ -225,45 +226,50 @@ export function BoothPos({ initial, shop }: { initial: Initial; shop: ShopPay })
   );
 }
 
-function CartBody({ lines, totals, shop, nextQueue, count, onQty, onClear, onPay }: {
+function CartBody({ lines, totals, shop, nextQueue, count, onQty, onClear, onPay, undo }: {
   lines: { item: { id: string; name: string; price: number; trackStock: boolean; stock: number }; qty: number }[];
   totals: { subtotal: number; discount: number; serviceAmount: number; vatAmount: number; total: number };
-  shop: ShopPay; nextQueue: string; count: number; onQty: (id: string, n: number) => void; onClear: () => void; onPay: () => void;
+  shop: ShopPay; nextQueue: string; count: number; onQty: (id: string, n: number) => void; onClear: () => void; onPay: () => void; undo?: () => void;
 }) {
   const pct = (bp: number) => `${bp / 100}`;
   return (
     <>
-      <div className="bg-booth flex items-start justify-between gap-2 border-b-2 border-bd px-5 pb-4 pt-4">
+      <div className="flex items-start justify-between gap-2 border-t-[6px] border-[var(--color-booth)] px-5 pb-3 pt-4">
         <div>
-          <p className="text-[13px] font-medium opacity-85">ออเดอร์ใหม่ · คิวถัดไป</p>
-          <h2 className="num display text-[52px] font-bold leading-none">{nextQueue}</h2>
+          <p className="text-sm text-ink-faint">ออเดอร์ใหม่ · คิวถัดไป</p>
+          <h2 className="num display text-booth text-5xl font-bold leading-none">{nextQueue}</h2>
         </div>
-        {count > 0 && <button className="p-2 text-[13px] font-medium text-white underline underline-offset-2" onClick={onClear}>ล้างทั้งหมด</button>}
+        {count > 0 && <button className="btn btn-sm btn-quiet -mr-2 text-ink-soft" onClick={onClear}>ล้างตะกร้า</button>}
       </div>
-      <ul className="min-h-0 flex-1 divide-y divide-dashed divide-line overflow-y-auto px-5">
-        {lines.length === 0 && <li className="py-10 text-center text-ink-faint">แตะเมนูเพื่อเพิ่มลงออเดอร์</li>}
+      <ul className="min-h-0 flex-1 divide-y divide-line overflow-y-auto border-t border-line px-5" aria-live="polite">
+        {lines.length === 0 && (
+          <li className="py-10 text-center text-ink-faint">
+            {undo ? (
+              <>ล้างตะกร้าแล้ว <button className="btn btn-sm ml-1" onClick={undo}>เอากลับคืน</button></>
+            ) : "แตะเมนูเพื่อเพิ่มลงออเดอร์"}
+          </li>
+        )}
         {lines.map(({ item, qty }) => (
-          <li key={item.id} className="flex items-center gap-2 py-3">
+          <li key={item.id} className="flex items-center gap-3 py-3">
             <span className="min-w-0 flex-1">
-              <span className="block font-semibold leading-tight">{item.name}</span>
-              <span className="num text-sm text-ink-faint">฿{baht(item.price)} / ชิ้น</span>
+              <span className="block font-medium leading-tight">{item.name}</span>
+              <span className="num text-sm text-ink-faint">฿{baht(item.price)} × {qty} = <span className="font-semibold text-ink">฿{baht(item.price * qty)}</span></span>
             </span>
             <Stepper value={qty} onChange={(n) => onQty(item.id, n)} max={item.trackStock ? item.stock : 99} label={item.name} />
-            <span className="num w-16 text-right font-semibold">฿{baht(item.price * qty)}</span>
           </li>
         ))}
       </ul>
-      <div className="border-t-2 border-bd px-5 pb-5 pt-3">
+      <div className="border-t border-line bg-paper px-5 pb-5 pt-4">
         <dl className="num space-y-1 text-sm text-ink-soft">
           <div className="flex justify-between"><dt>รวมย่อย · {count} ชิ้น</dt><dd>฿{baht(totals.subtotal)}</dd></div>
           {totals.serviceAmount > 0 && <div className="flex justify-between"><dt>ค่าบริการ {pct(shop.serviceBp)}%</dt><dd>฿{baht(totals.serviceAmount)}</dd></div>}
           {shop.vatBp > 0 && <div className="flex justify-between"><dt>VAT {pct(shop.vatBp)}%{shop.vatIncluded ? " (รวมในราคา)" : ""}</dt><dd>฿{baht(totals.vatAmount)}</dd></div>}
         </dl>
-        <div className="mb-4 mt-3 flex items-baseline justify-between border-t-[3px] border-double border-bd pt-3">
+        <div className="mb-4 mt-2 flex items-baseline justify-between">
           <span className="font-semibold">ยอดสุทธิ</span>
-          <span className="num display text-[52px] font-bold leading-none">฿{baht(totals.total)}</span>
+          <span className="num display text-5xl font-bold leading-none">฿{baht(totals.total)}</span>
         </div>
-        <button className="btn btn-pay btn-lg !min-h-16 w-full !rounded-2xl !text-xl" onClick={onPay} disabled={count === 0}>รับเงิน</button>
+        <button className="btn btn-pay btn-lg !min-h-16 w-full !text-xl" onClick={onPay} disabled={count === 0}>{count === 0 ? "ยังไม่มีรายการ" : `รับเงิน ฿${baht(totals.total)}`}</button>
       </div>
     </>
   );
@@ -274,15 +280,15 @@ function DoneScreen({ done, onNext }: { done: Done; onNext: () => void }) {
   return (
     <div className="no-print fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-paper p-5" role="dialog" aria-modal="true" aria-label={`รับเงินแล้ว คิว ${done.queueLabel}`}>
       <div className="w-full max-w-md text-center">
-        <p className="text-lg font-semibold text-ok">✓ รับเงินแล้ว</p>
+        <p className="inline-flex items-center gap-2 text-lg font-semibold text-ok"><IconCheck width={22} height={22} aria-hidden="true" /> รับเงินแล้ว</p>
         <p className="mt-4 text-sm font-semibold text-ink-faint">คิวของลูกค้า</p>
-        <div className="bg-booth mx-auto mt-2 w-fit min-w-56 rounded-3xl border-2 border-bd px-8 py-5 shadow-[8px_8px_0_var(--color-bd)]">
-          <p className="num display text-[112px] font-bold leading-none">{done.queueLabel}</p>
+        <div className="bg-booth mx-auto mt-2 w-fit min-w-56 rounded-3xl px-10 py-6">
+          <p className="num display text-[7rem] font-bold leading-none">{done.queueLabel}</p>
         </div>
         <p className="num mt-7 text-lg">ยอด <span className="display text-3xl font-bold">฿{baht(done.total)}</span></p>
         {done.change > 0 && <p className="mt-1 text-lg">เงินทอน <span className="num display text-5xl font-bold text-ok">฿{baht(done.change)}</span></p>}
         <div className="mt-8 flex gap-3">
-          <a className="btn btn-lg flex-1" href={`/receipt/${done.orderId}?print=1`} target="_blank" rel="noopener"><IconPrint width={20} height={20} /> ใบเสร็จ</a>
+          <a className="btn btn-lg flex-1" href={`/receipt/${done.orderId}?print=1`} target="_blank" rel="noopener"><IconPrint width={20} height={20} aria-hidden="true" /> ใบเสร็จ</a>
           <button className="btn btn-ink btn-lg flex-[1.4]" onClick={onNext} autoFocus>ขายต่อ</button>
         </div>
       </div>
@@ -343,7 +349,7 @@ function PaySheet({ boothId, lines, subtotal, shop, onClose, onSold, onFail }: {
         <legend className="label">วิธีชำระเงิน</legend>
         <div className="grid grid-cols-3 gap-2">
           {METHODS.map((m) => (
-            <label key={m.id} className={`btn btn-lg cursor-pointer text-center leading-tight has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-brand ${method === m.id ? "btn-ink" : ""}`}>
+            <label key={m.id} className={`btn btn-lg cursor-pointer text-center leading-tight has-[:focus-visible]:outline has-[:focus-visible]:outline-[3px] has-[:focus-visible]:outline-[var(--color-focus)] ${method === m.id ? "btn-ink" : ""}`}>
               <input type="radio" name="method" value={m.id} checked={method === m.id} onChange={() => setMethod(m.id)} className="sr-only" />
               {m.label}
             </label>
@@ -363,7 +369,7 @@ function PaySheet({ boothId, lines, subtotal, shop, onClose, onSold, onFail }: {
           </div>
           <p className="mt-3 text-lg" aria-live="polite">
             {received === null ? null : change >= 0 ? (
-              <>เงินทอน <span className="num display text-4xl text-herb">฿{baht(change)}</span></>
+              <>เงินทอน <span className="num display text-4xl font-bold text-ok">฿{baht(change)}</span></>
             ) : (
               <span className="font-bold text-chili-deep">ยังขาดอีก ฿{baht(-change)}</span>
             )}
@@ -405,7 +411,7 @@ function Keypad({ value, onChange }: { value: string; onChange: (v: string) => v
   return (
     <div className="mt-3 grid grid-cols-3 gap-2 md:mt-0" aria-label="แป้นตัวเลข">
       {KEYS.map((k) => (
-        <button key={k} type="button" className="btn num !min-h-[3.25rem] text-2xl font-semibold" onClick={() => press(k)} aria-label={k === "⌫" ? "ลบ" : k}>{k}</button>
+        <button key={k} type="button" className="btn num !min-h-14 text-2xl font-semibold" onClick={() => press(k)} aria-label={k === "⌫" ? "ลบ" : k}>{k}</button>
       ))}
     </div>
   );

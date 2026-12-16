@@ -21,7 +21,7 @@ export default async function BoothSummary({ params }: { params: Promise<{ id: s
     <main className="mx-auto max-w-5xl px-4 py-6 md:px-6" style={boothStyle(booth.prefix)}>
       <BoothTint prefix={booth.prefix} />
       <header className="flex flex-wrap items-center gap-3">
-        <span className="display bg-booth grid h-12 w-12 place-items-center rounded-xl border-2 border-bd text-2xl font-bold" aria-hidden="true">{booth.prefix}</span>
+        <span className="display bg-booth grid h-12 w-12 place-items-center rounded-xl text-2xl font-bold" aria-hidden="true">{booth.prefix}</span>
         <div className="mr-auto">
           <h1 className="text-2xl md:text-3xl">{booth.name}</h1>
           <p className="text-sm text-ink-faint">สรุปยอดขายประจำวัน · {today}</p>

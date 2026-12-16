@@ -99,7 +99,7 @@ export function KitchenBoard({ initial }: { initial: Initial }) {
 
       <main className="px-4 py-6 md:px-6">
         {groups.length === 0 ? (
-          <div className="rounded-2xl border-2 border-dashed border-bd px-6 py-16 text-center">
+          <div className="rounded-2xl border border-dashed border-bd px-6 py-16 text-center">
             <p className="display text-xl">ไม่มีออเดอร์ค้างในครัว</p>
             <p className="mt-1 text-ink-faint">ออเดอร์ใหม่จะขึ้นที่นี่เอง ไม่ต้องรีเฟรช</p>
           </div>
@@ -110,11 +110,11 @@ export function KitchenBoard({ initial }: { initial: Initial }) {
               const late = oldest >= LATE_AFTER_MIN;
               return (
                 <article key={g.orderId} className={`ticket overflow-hidden ${late ? "ticket-urgent" : ""}`} aria-label={`ออเดอร์ ${g.title}`}>
-                  <header className={`flex items-baseline justify-between gap-2 border-b-2 px-4 py-3 text-white ${late ? "border-chili bg-chili" : "border-bd bg-[#10151b]"}`}>
+                  <header className={`flex items-baseline justify-between gap-2 border-b px-4 py-3 ${late ? "border-chili bg-chili-wash text-chili-deep" : "border-line bg-paper-deep"}`}>
                     <h2 className="display truncate text-[1.7rem] font-bold leading-none">{g.title}</h2>
-                    <p className="num display font-semibold">{oldest < 1 ? "เพิ่งสั่ง" : ageText(oldest)}{late ? " · ช้าแล้ว" : ""}</p>
+                    <p className="num display font-semibold">{late ? "ช้าแล้ว · " : ""}{oldest < 1 ? "เพิ่งสั่ง" : ageText(oldest)}</p>
                   </header>
-                  <ul className="divide-y-2 divide-dashed divide-line px-2 py-1">
+                  <ul className="divide-y divide-line px-2 py-1">
                     {g.items.map((it) => (
                       <li key={it.id}>
                         <button
