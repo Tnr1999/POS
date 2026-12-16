@@ -1,6 +1,8 @@
 import { letterOf } from "@/lib/letter";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { redirect } from "next/navigation";
+import { BoothMemory } from "./BoothMemory";
 import { PageHeader } from "@/components/PageHeader";
 import { IconTent } from "@/components/icons";
 import { boothStyle } from "@/lib/boothColor";
@@ -11,8 +13,11 @@ import { Badge, EmptyState, PageContainer } from "@/components/ui";
 export const metadata: Metadata = { title: "เลือกบูธ" };
 export const dynamic = "force-dynamic";
 
-export default async function BoothPicker() {
-  const [booths, role] = await Promise.all([listBooths({ activeOnly: true }), currentRole()]);
+export default async function BoothPicker({ searchParams }: { searchParams: Promise<{ pick?: string }> }) {
+  const [booths, role, sp] = await Promise.all([listBooths({ activeOnly: true }), currentRole(), searchParams]);
+  const pick = sp.pick === "1";
+  // one active booth: nothing to choose
+  if (!pick && booths.length === 1) redirect(`/event/${booths[0].id}`);
   return (
     <PageContainer width="lg">
       <PageHeader
@@ -21,6 +26,7 @@ export default async function BoothPicker() {
         hint="เลือกครั้งเดียว แล้วกด “เพิ่มลงหน้าจอหลัก” ของเบราว์เซอร์ จะเปิดเข้าบูธนี้ได้ทันทีโดยไม่ต้องเลือกซ้ำ"
         actions={role === "OWNER" ? <Link href="/event/booths" className="btn">จัดการบูธ</Link> : undefined}
       />
+      <BoothMemory active={booths.map((b) => ({ id: b.id, name: b.name }))} auto={!pick} />
       {booths.length === 0 ? (
         <EmptyState icon={<IconTent />} title="ยังไม่มีบูธ" hint={role === "OWNER" ? undefined : "ให้เจ้าของร้านสร้างบูธก่อน"} action={role === "OWNER" ? <Link className="btn btn-brand" href="/event/booths">สร้างบูธ</Link> : undefined} />
       ) : (

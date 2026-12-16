@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useState, useTransition } from "react";
 import { useNow } from "@/lib/useNow";
 import { QrSvg } from "@/components/QrSvg";
 import { Sheet } from "@/components/Sheet";
@@ -18,6 +18,7 @@ import { clock } from "@/lib/time";
 import { calcTotals } from "@/lib/totals";
 import { useLive } from "@/lib/useLive";
 import { boothStyle } from "@/lib/boothColor";
+import { rememberBooth } from "@/lib/lastBooth";
 import type { BoothData } from "@/server/booth";
 import { cashShortcuts, type ShopPay } from "../../shop/CheckoutSheet";
 import { logoutAction } from "@/app/login/actions";
@@ -46,6 +47,8 @@ type Done = { orderId: string; queueLabel: string; total: number; change: number
 
 export function BoothPos({ initial, shop, sellerName }: { initial: Initial; shop: ShopPay; sellerName: string | null }) {
   const { data, stale, refresh } = useLive<Initial>(`/api/live/booth/${initial.booth.id}`, initial, 3000);
+  // this device now "belongs" to this booth: the picker and the summary tab jump straight back here
+  useEffect(() => { rememberBooth({ id: initial.booth.id, name: initial.booth.name }); }, [initial.booth.id, initial.booth.name]);
   const [cart, setCart] = useState<Cart>({});
   const [cat, setCat] = useState("all");
   const [q, setQ] = useState("");
@@ -105,7 +108,7 @@ export function BoothPos({ initial, shop, sellerName }: { initial: Initial; shop
                 <h1 className="truncate text-xl font-semibold leading-tight md:text-2xl">{data.booth.name}</h1>
                 <p className="num text-sm text-ink-faint" suppressHydrationWarning>{shopClock(now)}</p>
               </div>
-              <Link href="/event" className="btn btn-sm">เปลี่ยนบูธ</Link>
+              <Link href="/event?pick=1" className="btn btn-sm" aria-label={`บูธ ${data.booth.name} เปลี่ยนบูธ`}><span className="bg-booth h-2.5 w-2.5 rounded-full" aria-hidden="true" />เปลี่ยน ▾</Link>
             </div>
             {sellerName && (
               <div className="flex items-center gap-2 text-sm text-ink-soft">
@@ -166,7 +169,7 @@ export function BoothPos({ initial, shop, sellerName }: { initial: Initial; shop
 
       {/* phone: a bar above the bottom nav, opens the cart */}
       <div className="no-print fixed inset-x-0 bottom-[4.5rem] z-30 border-t border-line bg-slip px-3 py-2 md:hidden">
-        <button className="btn btn-pay btn-lg w-full justify-between" onClick={() => setPhoneCart(true)} disabled={count === 0}>
+        <button className="btn btn-brand btn-lg w-full justify-between" onClick={() => setPhoneCart(true)} disabled={count === 0}>
           <span>{count === 0 ? "ยังไม่ได้เลือก" : `ตะกร้า ${count} ชิ้น`}</span>
           <span className="num">฿{baht(totals.total)}</span>
         </button>
@@ -283,7 +286,7 @@ function CartBody({ lines, totals, shop, nextQueue, count, onQty, onClear, onPay
           <span className="font-semibold">ยอดสุทธิ</span>
           <span className="num display text-5xl font-bold leading-none">฿{baht(totals.total)}</span>
         </div>
-        <button className="btn btn-pay btn-lg !min-h-16 w-full !text-xl" onClick={onPay} disabled={count === 0}>{count === 0 ? "ยังไม่มีรายการ" : `รับเงิน ฿${baht(totals.total)}`}</button>
+        <button className="btn btn-brand btn-lg w-full" onClick={onPay} disabled={count === 0}>{count === 0 ? "ยังไม่มีรายการ" : `คิดเงิน ฿${baht(totals.total)}`}</button>
       </div>
     </>
   );

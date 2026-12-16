@@ -71,7 +71,10 @@ export function Dashboard({ r, period }: { r: Report; period: string }) {
 
             <Panel title="ช่องทางชำระเงิน">
               <ul className="num space-y-3">
-                {r.byMethod.map((m) => {
+                {(["CASH", "PROMPTPAY", "CARD"] as const).map((k) => {
+                  // always show all three so the layout is the same every day; 0 when nobody paid that way
+                  const found = r.byMethod.find((x) => x.method === k);
+                  const m = { method: k, count: found?.count ?? 0, total: found?.total ?? 0 };
                   const pct = Math.round((m.total / methodTotal) * 100);
                   return (
                     <li key={m.method}>

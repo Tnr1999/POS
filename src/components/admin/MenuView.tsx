@@ -12,21 +12,21 @@ function Row({ it, area, menu, booths }: { it: Item; area: "shop" | "event"; men
   return (
     <li>
       <details className="group">
-        <summary className="flex min-h-16 cursor-pointer list-none items-center gap-3 px-4 py-2 hover:bg-paper-deep/60 [&::-webkit-details-marker]:hidden">
+        <summary className={`flex min-h-16 cursor-pointer list-none items-center gap-3 px-4 py-2 hover:bg-paper-deep/60 [&::-webkit-details-marker]:hidden ${it.active ? "" : "bg-paper-deep"}`}>
           {it.imageUrl ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img src={it.imageUrl} alt="" width={44} height={44} loading="lazy" className="h-11 w-11 shrink-0 rounded-lg bg-paper-deep object-cover" />
           ) : (
-            <span className="display grid h-11 w-11 shrink-0 place-items-center rounded-lg bg-brand-wash text-lg text-brand" aria-hidden="true">{letterOf(it.name)}</span>
+            <span className={`display grid h-11 w-11 shrink-0 place-items-center rounded-lg text-lg ${it.active ? "bg-brand-wash text-brand" : "bg-edge text-ink-soft"}`} aria-hidden="true">{letterOf(it.name)}</span>
           )}
           <span className="min-w-0 flex-1">
-            <span className={`block truncate font-medium ${it.active ? "" : "text-ink-faint line-through"}`}>{it.name}</span>
+            <span className={`block truncate font-medium ${it.active ? "" : "text-ink-soft"}`}>{it.name}</span>
             <span className="flex flex-wrap gap-1.5 pt-0.5">
               {!it.active && <Badge>ปิดขาย</Badge>}
               {it.trackStock && <Badge tone={it.stock <= 3 ? "danger" : "ok"} className="num">สต็อก {it.stock}</Badge>}
             </span>
           </span>
-          <span className="num display text-lg">฿{baht(it.price)}</span>
+          <span className={`num display text-lg ${it.active ? "" : "text-ink-soft"}`}>฿{baht(it.price)}</span>
           <IconChevronRight className="text-ink-faint transition-transform group-open:rotate-90" width={18} height={18} aria-hidden="true" />
         </summary>
         <div className="space-y-4 border-t border-line bg-paper p-4">
@@ -53,7 +53,6 @@ export async function MenuView({ area }: { area: "shop" | "event" }) {
     <PageContainer width="md">
       <PageHeader
         title={area === "shop" ? "เมนูร้านอาหาร" : "เมนูของบูธ"}
-        back={{ href: `/${area}/manage`, label: "จัดการ" }}
         icon={<IconMenu />}
         hint={area === "shop" ? "เมนูที่โต๊ะสั่ง และที่ลูกค้าเห็นเมื่อสแกน QR" : "แต่ละบูธมีเมนูของตัวเอง เมนูหนึ่งรายการอยู่ได้บูธเดียว"}
       />

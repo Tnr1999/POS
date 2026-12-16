@@ -17,7 +17,6 @@ export async function StockView({ area }: { area: "shop" | "event" }) {
       <PageHeader
         title={area === "shop" ? "สต็อกร้านอาหาร" : "สต็อกของบูธ"}
         icon={<IconBox />}
-        back={{ href: `/${area}/manage`, label: "จัดการ" }}
         hint={<>ตัดให้อัตโนมัติเมื่อขาย และคืนให้เมื่อยกเลิกบิล ของหมดแล้วจะขึ้นว่า “หมดแล้ว” ทันที เปิดตัดสต็อกของเมนูใหม่ได้ที่ <Link href={`/${area}/menu`} className="font-medium underline">หน้าเมนู</Link></>}
       />
 
