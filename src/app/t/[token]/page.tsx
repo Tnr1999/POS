@@ -31,7 +31,7 @@ export default async function CustomerPage({ params }: { params: Promise<{ token
         shopName={shop.name}
         menu={menu}
         initial={live}
-        extras={shop.serviceBp > 0 || (shop.vatBp > 0 && !shop.vatIncluded)}
+        extras={shop.serviceBp > 0}
       />
     </div>
   );

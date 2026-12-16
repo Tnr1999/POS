@@ -45,7 +45,7 @@ export function ManageHub({ area }: { area: "shop" | "event" }) {
 
       <h2 className="mb-3 mt-10 text-lg font-semibold">ทั้งระบบ</h2>
       <div className="card flex flex-wrap items-center gap-3 p-4">
-        <Link href="/settings" className="btn"><IconGear width={20} height={20} aria-hidden="true" /> ตั้งค่าร้าน (VAT · ค่าบริการ · พร้อมเพย์)</Link>
+        <Link href="/settings" className="btn"><IconGear width={20} height={20} aria-hidden="true" /> ตั้งค่าร้าน (ค่าบริการ · พร้อมเพย์)</Link>
         <ThemeButton className="btn" />
         <form action={logoutAction} className="ml-auto"><button className="btn"><IconLogout width={20} height={20} aria-hidden="true" /> ออกจากระบบ</button></form>
       </div>

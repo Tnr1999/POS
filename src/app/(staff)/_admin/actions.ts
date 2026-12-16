@@ -156,15 +156,13 @@ export async function saveSettingsAction(_p: ActionState, fd: FormData): Promise
   await requireRole("OWNER");
   const name = z.string().min(1).max(60).safeParse(text(fd, "name"));
   if (!name.success) return fail("ใส่ชื่อร้าน");
-  const vatBp = pct(text(fd, "vat"));
   const serviceBp = pct(text(fd, "service"));
-  if (vatBp === null || serviceBp === null) return fail("VAT และค่าบริการต้องเป็น % ระหว่าง 0–30");
+  if (serviceBp === null) return fail("ค่าบริการต้องเป็น % ระหว่าง 0–30");
   const pp = text(fd, "promptPayId");
   if (pp && !normalizePromptPayId(pp)) return fail("เลขพร้อมเพย์ต้องเป็นเบอร์มือถือ 10 หลัก หรือเลขบัตรประชาชน/ภาษี 13 หลัก");
   return run("/settings", () => catalog.updateShop({
     name: name.data,
-    vatBp, serviceBp,
-    vatIncluded: text(fd, "vatMode") !== "added",
+    serviceBp,
     promptPayId: pp ? pp.replace(/\D/g, "") : null,
     receiptFooter: text(fd, "footer").slice(0, 120) || null,
   }), "บันทึกการตั้งค่าแล้ว");

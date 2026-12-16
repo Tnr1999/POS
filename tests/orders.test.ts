@@ -194,20 +194,20 @@ describe("cancel", () => {
 });
 
 describe("payOrder", () => {
-  it("freezes totals with service charge and VAT, and records change", async () => {
+  it("freezes totals with service charge, and records change", async () => {
     const { placeOrder, payOrder } = await svc();
     const { rice } = await seedMenu();
     const prisma = await db();
-    await prisma.shop.create({ data: { id: 1, serviceBp: 1000, vatBp: 700, vatIncluded: false } });
+    await prisma.shop.create({ data: { id: 1, serviceBp: 1000 } });
     const { orderId } = await placeOrder({ lines: [{ menuItemId: rice.id, qty: 2 }], source: "STAFF" }); // 120.00
     const r = await payOrder(orderId, { method: "CASH", discount: 2000, received: 20000 });
-    expect([r.alreadyPaid, r.total, r.change]).toEqual([false, 11770, 8230]);
+    expect([r.alreadyPaid, r.total, r.change]).toEqual([false, 11000, 9000]);
     const again = await payOrder(orderId, { method: "CASH", received: 1 });
-    expect([again.alreadyPaid, again.total, again.change]).toEqual([true, 11770, 8230]); // reports what was really charged
+    expect([again.alreadyPaid, again.total, again.change]).toEqual([true, 11000, 9000]); // reports what was really charged
     const o = await prisma.order.findUniqueOrThrow({ where: { id: orderId } });
-    // (12000-2000)=10000; service 1000; vat 7% of 11000 = 770; total 11770
-    expect([o.subtotal, o.discount, o.serviceAmount, o.vatAmount, o.total]).toEqual([12000, 2000, 1000, 770, 11770]);
-    expect([o.received, o.change, o.status, o.payMethod]).toEqual([20000, 8230, "PAID", "CASH"]);
+    // (12000-2000)=10000; service 1000; total 11000
+    expect([o.subtotal, o.discount, o.serviceAmount, o.total]).toEqual([12000, 2000, 1000, 11000]);
+    expect([o.received, o.change, o.status, o.payMethod]).toEqual([20000, 9000, "PAID", "CASH"]);
     expect(o.paidAt).toBeInstanceOf(Date);
   });
 
@@ -217,10 +217,10 @@ describe("payOrder", () => {
     const { orderId } = await placeOrder({ lines: [{ menuItemId: rice.id, qty: 1 }], source: "STAFF" });
     await payOrder(orderId, { method: "PROMPTPAY" });
     const prisma = await db();
-    await prisma.shop.update({ where: { id: 1 }, data: { vatBp: 700, serviceBp: 1000 } });
+    await prisma.shop.update({ where: { id: 1 }, data: { serviceBp: 1000 } });
     await prisma.menuItem.update({ where: { id: rice.id }, data: { price: 99999 } });
     const o = await prisma.order.findUniqueOrThrow({ where: { id: orderId }, include: { items: true } });
-    expect([o.total, o.vatBp, o.serviceBp, o.items[0].price]).toEqual([6000, 0, 0, 6000]);
+    expect([o.total, o.serviceBp, o.items[0].price]).toEqual([6000, 0, 6000]);
   });
 
   it("rejects short cash, accepts exact, ignores received for non-cash", async () => {
@@ -231,7 +231,7 @@ describe("payOrder", () => {
     await expect(payOrder(a.orderId, { method: "CASH", received: -1 })).rejects.toMatchObject({ code: "BAD_AMOUNT" });
     await payOrder(a.orderId, { method: "CASH", received: 6000 });
     const b = await placeOrder({ lines: [{ menuItemId: rice.id, qty: 1 }], source: "STAFF" });
-    await payOrder(b.orderId, { method: "CARD", received: 1 });
+    await payOrder(b.orderId, { method: "PROMPTPAY", received: 1 });
     const prisma = await db();
     const o = await prisma.order.findUniqueOrThrow({ where: { id: b.orderId } });
     expect([o.received, o.change]).toEqual([6000, 0]);

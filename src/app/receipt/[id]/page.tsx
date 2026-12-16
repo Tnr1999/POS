@@ -10,7 +10,7 @@ import { PrintButton } from "@/components/PrintButton";
 export const metadata: Metadata = { title: "ใบเสร็จ" };
 export const dynamic = "force-dynamic";
 
-const METHOD = { CASH: "เงินสด", PROMPTPAY: "พร้อมเพย์", CARD: "บัตร" } as const;
+const METHOD = { CASH: "เงินสด", PROMPTPAY: "พร้อมเพย์", CARD: "บัตร" } as const; // CARD: bills paid before card was removed
 
 export default async function ReceiptPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ print?: string }> }) {
   await requireRole("STAFF");
@@ -26,7 +26,6 @@ export default async function ReceiptPage({ params, searchParams }: { params: Pr
   if (!order || order.status !== "PAID") notFound();
 
   const hasService = (order.serviceAmount ?? 0) > 0;
-  const hasVat = (order.vatBp ?? 0) > 0;
 
   return (
     <main className="min-h-dvh bg-paper-deep px-3 py-6 print:bg-white print:p-0">
@@ -40,7 +39,6 @@ export default async function ReceiptPage({ params, searchParams }: { params: Pr
       {/* 80 mm thermal paper: literal black on white, never themed */}
       <article className="num mx-auto w-[72mm] max-w-full bg-white px-3 py-4 font-mono text-[12.5px] leading-[1.5] text-black print:w-[72mm] print:max-w-none">
         <h1 className="text-center text-[17px] font-bold" style={{ fontFamily: "var(--font-display)" }}>{shop.name}</h1>
-        {hasVat && <p className="text-center text-[11px]">ใบเสร็จรับเงิน / Receipt</p>}
         <hr className="my-2 border-t border-dashed border-black" />
         <div className="flex justify-between"><span>เลขที่ #{order.no}</span><span>{order.table?.name ?? order.booth?.name ?? (order.type === "TAKEAWAY" ? "กลับบ้าน" : "")}</span></div>
         {order.booth && order.queueNo != null && (
@@ -67,11 +65,9 @@ export default async function ReceiptPage({ params, searchParams }: { params: Pr
         <Line label="รวม" value={order.subtotal ?? 0} />
         {(order.discount ?? 0) > 0 && <Line label="ส่วนลด" value={-(order.discount ?? 0)} />}
         {hasService && <Line label={`ค่าบริการ ${(order.serviceBp ?? 0) / 100}%`} value={order.serviceAmount ?? 0} />}
-        {hasVat && !order.vatIncluded && <Line label={`VAT ${(order.vatBp ?? 0) / 100}%`} value={order.vatAmount ?? 0} />}
         <div className="mt-1 flex justify-between border-y border-black py-1 text-[16px] font-bold">
           <span>ยอดสุทธิ</span><span>{bahtFixed(order.total ?? 0)}</span>
         </div>
-        {hasVat && order.vatIncluded && <p className="mt-1 text-[11px]">รวม VAT {(order.vatBp ?? 0) / 100}% = {bahtFixed(order.vatAmount ?? 0)}</p>}
 
         <div className="mt-2">
           <Line label={`ชำระโดย ${order.payMethod ? METHOD[order.payMethod] : ""}`} value={order.received ?? order.total ?? 0} />

@@ -10,12 +10,11 @@ import { calcTotals } from "@/lib/totals";
 import type { BoardOrder } from "@/server/live";
 import { payOrderAction } from "./actions";
 
-export type ShopPay = { vatBp: number; vatIncluded: boolean; serviceBp: number; promptPayId: string | null };
-type Method = "CASH" | "PROMPTPAY" | "CARD";
+export type ShopPay = { serviceBp: number; promptPayId: string | null };
+type Method = "CASH" | "PROMPTPAY";
 const METHODS: { id: Method; label: string }[] = [
   { id: "CASH", label: "เงินสด" },
   { id: "PROMPTPAY", label: "พร้อมเพย์" },
-  { id: "CARD", label: "บัตร" },
 ];
 
 /** Round the bill up to notes the customer is likely to hand over. */
@@ -44,7 +43,7 @@ export function CheckoutSheet({ order, latest, shop, onClose, onPaid }: { order:
 
   const discount = parseBaht(discountText || "0") ?? 0;
   const t = useMemo(
-    () => calcTotals({ lines: order.items, discount, serviceBp: shop.serviceBp, vatBp: shop.vatBp, vatIncluded: shop.vatIncluded }),
+    () => calcTotals({ lines: order.items, discount, serviceBp: shop.serviceBp }),
     [order, discount, shop],
   );
   const received = receivedText === "" ? null : parseBaht(receivedText);
@@ -117,7 +116,6 @@ export function CheckoutSheet({ order, latest, shop, onClose, onPaid }: { order:
         <Row label="รวมรายการ" value={t.subtotal} />
         {t.discount > 0 && <Row label="ส่วนลด" value={-t.discount} />}
         {t.serviceAmount > 0 && <Row label={`ค่าบริการ ${shop.serviceBp / 100}%`} value={t.serviceAmount} />}
-        {shop.vatBp > 0 && <Row label={`VAT ${shop.vatBp / 100}% ${shop.vatIncluded ? "(รวมในราคาแล้ว)" : ""}`} value={t.vatAmount} faint={shop.vatIncluded} />}
       </dl>
       <hr className="rule-dash my-3" />
       <div className="flex items-baseline justify-between">
@@ -132,7 +130,7 @@ export function CheckoutSheet({ order, latest, shop, onClose, onPaid }: { order:
 
       <fieldset className="mt-5">
         <legend className="label">วิธีชำระเงิน</legend>
-        <div className="grid grid-cols-3 gap-2">
+        <div className="grid grid-cols-2 gap-2">
           {METHODS.map((m) => (
             <label key={m.id} className={`btn btn-lg cursor-pointer has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-brand ${method === m.id ? "btn-ink" : ""}`}>
               <input type="radio" name="method" value={m.id} checked={method === m.id} onChange={() => setMethod(m.id)} className="sr-only" />
@@ -179,7 +177,6 @@ export function CheckoutSheet({ order, latest, shop, onClose, onPaid }: { order:
         </div>
       )}
 
-      {method === "CARD" && <p className="mt-5 rounded-md bg-paper-deep px-3 py-2 text-sm">รูดบัตรที่เครื่อง EDC ให้ครบ ฿{baht(t.total)} แล้วกดยืนยัน</p>}
     </Sheet>
   );
 }

@@ -32,7 +32,7 @@ describe("calcTotals", () => {
     { price: 3500, qty: 1 },
   ]; // 135.00
   it("plain total", () => {
-    expect(calcTotals({ lines })).toEqual({ subtotal: 13500, discount: 0, serviceAmount: 0, vatAmount: 0, total: 13500 });
+    expect(calcTotals({ lines })).toEqual({ subtotal: 13500, discount: 0, serviceAmount: 0, total: 13500 });
   });
   it("discount is clamped to the subtotal", () => {
     expect(calcTotals({ lines, discount: 999999 }).total).toBe(0);
@@ -43,23 +43,10 @@ describe("calcTotals", () => {
     expect(t.serviceAmount).toBe(1200);
     expect(t.total).toBe(13200);
   });
-  it("VAT included: total unchanged, VAT extracted", () => {
-    const t = calcTotals({ lines, vatBp: 700, vatIncluded: true });
-    expect(t.total).toBe(13500);
-    expect(t.vatAmount).toBe(Math.round((13500 * 700) / 10700));
-  });
-  it("VAT excluded: VAT added on top of service", () => {
-    const t = calcTotals({ lines, serviceBp: 1000, vatBp: 700, vatIncluded: false });
-    expect(t.serviceAmount).toBe(1350);
-    expect(t.vatAmount).toBe(Math.round(((13500 + 1350) * 700) / 10000));
-    expect(t.total).toBe(13500 + 1350 + t.vatAmount);
-  });
   it("components always add back up to the total", () => {
     for (const serviceBp of [0, 500, 1000]) {
-      for (const vatBp of [0, 700]) {
-        const t = calcTotals({ lines, discount: 333, serviceBp, vatBp, vatIncluded: false });
-        expect(t.subtotal - t.discount + t.serviceAmount + t.vatAmount).toBe(t.total);
-      }
+      const t = calcTotals({ lines, discount: 333, serviceBp });
+      expect(t.subtotal - t.discount + t.serviceAmount).toBe(t.total);
     }
   });
 });

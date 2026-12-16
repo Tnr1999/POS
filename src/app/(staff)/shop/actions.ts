@@ -62,7 +62,7 @@ export async function cancelOrderAction(orderId: string): Promise<Result<{ chang
 
 const payInput = z.object({
   orderId: z.string().min(1).max(40),
-  method: z.enum(["CASH", "PROMPTPAY", "CARD"]),
+  method: z.enum(["CASH", "PROMPTPAY"]),
   discount: z.number().int().min(0).max(100_000_000).optional(),
   received: z.number().int().min(0).max(1_000_000_000).optional(),
 });

@@ -38,7 +38,7 @@ export async function salesReport(from: string, to: string, boothId?: string, ar
   const booth = boothId ?? null;
 
   const [sum, byMethod, byBooth, series, top, sold, recent] = await Promise.all([
-    prisma.order.aggregate({ where, _sum: { total: true, discount: true, vatAmount: true, serviceAmount: true }, _count: true }),
+    prisma.order.aggregate({ where, _sum: { total: true, discount: true, serviceAmount: true }, _count: true }),
     prisma.order.groupBy({ by: ["payMethod"], where, _sum: { total: true }, _count: true }),
     prisma.order.groupBy({ by: ["boothId", "payMethod"], where: { status: "PAID", paidAt: { gte, lt }, ...areaWhere }, _sum: { total: true }, _count: true }),
     singleDay
@@ -81,7 +81,6 @@ export async function salesReport(from: string, to: string, boothId?: string, ar
     })),
     average: bills ? Math.round(total / bills) : 0,
     discount: sum._sum.discount ?? 0,
-    vat: sum._sum.vatAmount ?? 0,
     service: sum._sum.serviceAmount ?? 0,
     byMethod: byMethod.map((m) => ({ method: m.payMethod, count: m._count, total: m._sum.total ?? 0 })),
     /** Per booth (null = non-booth sales), with the cash part separated for drawer counting. */

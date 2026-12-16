@@ -13,7 +13,7 @@ export default async function PosPage() {
     <PosBoard
       initial={{ v, ...board }}
       menu={menu}
-      shop={{ vatBp: shop.vatBp, vatIncluded: shop.vatIncluded, serviceBp: shop.serviceBp, promptPayId: shop.promptPayId }}
+      shop={{ serviceBp: shop.serviceBp, promptPayId: shop.promptPayId }}
     />
   );
 }

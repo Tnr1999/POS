@@ -21,13 +21,12 @@ import { cashShortcuts, type ShopPay } from "../../shop/CheckoutSheet";
 import { boothSaleAction, voidBoothAction } from "../actions";
 
 type Initial = BoothData & { v: string };
-type Method = "CASH" | "PROMPTPAY" | "CARD";
+type Method = "CASH" | "PROMPTPAY";
 const METHODS: { id: Method; label: string }[] = [
   { id: "CASH", label: "เงินสด" },
   { id: "PROMPTPAY", label: "โอน / พร้อมเพย์" },
-  { id: "CARD", label: "บัตร" },
 ];
-const METHOD_LABEL = { CASH: "เงินสด", PROMPTPAY: "โอน", CARD: "บัตร" } as const;
+const METHOD_LABEL = { CASH: "เงินสด", PROMPTPAY: "โอน", CARD: "บัตร" } as const; // CARD: bills paid before card was removed
 type Cart = Record<string, number>;
 const DAYS = ["อาทิตย์", "จันทร์", "อังคาร", "พุธ", "พฤหัสบดี", "ศุกร์", "เสาร์"];
 const MONTHS = ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."];
@@ -60,7 +59,7 @@ export function BoothPos({ initial, shop }: { initial: Initial; shop: ShopPay })
     .filter((l) => l.qty > 0);
   const count = lines.reduce((s, l) => s + l.qty, 0);
   const subtotal = lines.reduce((s, l) => s + l.item.price * l.qty, 0);
-  const totals = calcTotals({ lines: lines.map((l) => ({ price: l.item.price, qty: l.qty })), serviceBp: shop.serviceBp, vatBp: shop.vatBp, vatIncluded: shop.vatIncluded });
+  const totals = calcTotals({ lines: lines.map((l) => ({ price: l.item.price, qty: l.qty })), serviceBp: shop.serviceBp });
 
   const needle = q.trim().toLowerCase();
   const shown = data.items.filter((i) => (cat === "all" || i.categoryId === cat) && (!needle || i.name.toLowerCase().includes(needle)));
@@ -228,7 +227,7 @@ export function BoothPos({ initial, shop }: { initial: Initial; shop: ShopPay })
 
 function CartBody({ lines, totals, shop, nextQueue, count, onQty, onClear, onPay, undo }: {
   lines: { item: { id: string; name: string; price: number; trackStock: boolean; stock: number }; qty: number }[];
-  totals: { subtotal: number; discount: number; serviceAmount: number; vatAmount: number; total: number };
+  totals: { subtotal: number; discount: number; serviceAmount: number; total: number };
   shop: ShopPay; nextQueue: string; count: number; onQty: (id: string, n: number) => void; onClear: () => void; onPay: () => void; undo?: () => void;
 }) {
   const pct = (bp: number) => `${bp / 100}`;
@@ -263,7 +262,6 @@ function CartBody({ lines, totals, shop, nextQueue, count, onQty, onClear, onPay
         <dl className="num space-y-1 text-sm text-ink-soft">
           <div className="flex justify-between"><dt>รวมย่อย · {count} ชิ้น</dt><dd>฿{baht(totals.subtotal)}</dd></div>
           {totals.serviceAmount > 0 && <div className="flex justify-between"><dt>ค่าบริการ {pct(shop.serviceBp)}%</dt><dd>฿{baht(totals.serviceAmount)}</dd></div>}
-          {shop.vatBp > 0 && <div className="flex justify-between"><dt>VAT {pct(shop.vatBp)}%{shop.vatIncluded ? " (รวมในราคา)" : ""}</dt><dd>฿{baht(totals.vatAmount)}</dd></div>}
         </dl>
         <div className="mb-4 mt-2 flex items-baseline justify-between">
           <span className="font-semibold">ยอดสุทธิ</span>
@@ -308,7 +306,7 @@ function PaySheet({ boothId, lines, subtotal, shop, onClose, onSold, onFail }: {
   const [submissionId] = useState(() => crypto.randomUUID());
 
   const t = useMemo(
-    () => calcTotals({ lines: [{ price: subtotal, qty: 1 }], serviceBp: shop.serviceBp, vatBp: shop.vatBp, vatIncluded: shop.vatIncluded }),
+    () => calcTotals({ lines: [{ price: subtotal, qty: 1 }], serviceBp: shop.serviceBp }),
     [subtotal, shop],
   );
   const received = receivedText === "" ? null : parseBaht(receivedText);
@@ -347,7 +345,7 @@ function PaySheet({ boothId, lines, subtotal, shop, onClose, onSold, onFail }: {
 
       <fieldset className="mt-5">
         <legend className="label">วิธีชำระเงิน</legend>
-        <div className="grid grid-cols-3 gap-2">
+        <div className="grid grid-cols-2 gap-2">
           {METHODS.map((m) => (
             <label key={m.id} className={`btn btn-lg cursor-pointer text-center leading-tight has-[:focus-visible]:outline has-[:focus-visible]:outline-[3px] has-[:focus-visible]:outline-[var(--color-focus)] ${method === m.id ? "btn-ink" : ""}`}>
               <input type="radio" name="method" value={m.id} checked={method === m.id} onChange={() => setMethod(m.id)} className="sr-only" />
@@ -394,7 +392,6 @@ function PaySheet({ boothId, lines, subtotal, shop, onClose, onSold, onFail }: {
         </div>
       )}
 
-      {method === "CARD" && <p className="mt-5 rounded-lg bg-paper-deep px-3 py-2 text-sm">รูดบัตรให้ครบ ฿{baht(t.total)} แล้วกดยืนยัน</p>}
     </Sheet>
   );
 }
@@ -409,7 +406,7 @@ function Keypad({ value, onChange }: { value: string; onChange: (v: string) => v
     onChange(next);
   };
   return (
-    <div className="mt-3 grid grid-cols-3 gap-2 md:mt-0" aria-label="แป้นตัวเลข">
+    <div className="mt-3 grid grid-cols-2 gap-2 md:mt-0" aria-label="แป้นตัวเลข">
       {KEYS.map((k) => (
         <button key={k} type="button" className="btn num !min-h-14 text-2xl font-semibold" onClick={() => press(k)} aria-label={k === "⌫" ? "ลบ" : k}>{k}</button>
       ))}

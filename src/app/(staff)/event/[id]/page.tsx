@@ -14,7 +14,7 @@ export default async function BoothPage({ params }: { params: Promise<{ id: stri
   return (
     <BoothPos
       initial={{ v, ...data }}
-      shop={{ vatBp: shop.vatBp, vatIncluded: shop.vatIncluded, serviceBp: shop.serviceBp, promptPayId: shop.promptPayId }}
+      shop={{ serviceBp: shop.serviceBp, promptPayId: shop.promptPayId }}
     />
   );
 }

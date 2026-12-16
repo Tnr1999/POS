@@ -135,7 +135,7 @@ export async function rotateTableToken(id: string) {
 }
 
 export async function updateShop(data: {
-  name: string; vatBp: number; vatIncluded: boolean; serviceBp: number; promptPayId: string | null; receiptFooter: string | null;
+  name: string; serviceBp: number; promptPayId: string | null; receiptFooter: string | null;
 }) {
   await prisma.shop.upsert({ where: { id: 1 }, update: data, create: { id: 1, ...data } });
 }
