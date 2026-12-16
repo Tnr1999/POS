@@ -103,7 +103,7 @@ export function CustomerApp({ token, shopName, menu, initial, extras }: { token:
         <Badge tone="sun" className="shrink-0 !min-h-10 !px-4 !text-base">{data.table.name}</Badge>
       </header>
 
-      <div className="sticky top-0 z-30 bg-paper/95 px-4 pb-2 pt-1 backdrop-blur-[2px] sm:px-6 min-[900px]:px-8">
+      <div className="sticky top-0 z-30 bg-paper/95 px-4 pb-2 pt-1 backdrop-blur-[2px] sm:px-6 min-[900px]:static min-[900px]:bg-transparent min-[900px]:px-8 min-[900px]:pb-0 min-[900px]:backdrop-blur-none">
         <div className="min-[900px]:hidden"><div className="seg flex w-full" role="tablist" aria-label="เมนูหรือออเดอร์">
           {([["menu", "เมนู"], ["order", "ออเดอร์ของโต๊ะ"]] as const).map(([k, label]) => (
             <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className="flex-1 justify-center gap-2">
@@ -112,17 +112,28 @@ export function CustomerApp({ token, shopName, menu, initial, extras }: { token:
             </button>
           ))}
         </div></div>
-        {sections.length > 1 && (
-          <nav className={`-mx-4 mt-3 gap-2 ${tab === "menu" ? "flex" : "flex max-[899px]:hidden"} overflow-x-auto px-4 pb-1 sm:-mx-6 sm:px-6 min-[900px]:mx-0 min-[900px]:px-0`} aria-label="หมวดหมู่">
-            {sections.map((c) => (
-              <a key={c.id} href={`#cat-${c.id}`} className="chip shrink-0">{c.name}</a>
-            ))}
-          </nav>
+        {sections.length > 1 && tab === "menu" && (
+          <div className="min-[900px]:hidden">
+            <nav className="-mx-4 mt-3 flex gap-2 overflow-x-auto px-4 pb-1 sm:-mx-6 sm:px-6" aria-label="หมวดหมู่">
+              {sections.map((c) => (
+                <a key={c.id} href={`#cat-${c.id}`} className="chip shrink-0">{c.name}</a>
+              ))}
+            </nav>
+          </div>
         )}
       </div>
 
       <div className="min-[900px]:grid min-[900px]:grid-cols-[minmax(0,1fr)_25rem] min-[900px]:items-start min-[900px]:gap-8 min-[900px]:px-8">
         <main className={`px-4 sm:max-[899px]:px-6 min-[900px]:px-0 ${tab === "menu" ? "" : "max-[899px]:hidden"}`}>
+          {sections.length > 1 && (
+            <div className="sticky top-0 z-30 hidden bg-paper py-3 min-[900px]:block">
+              <nav className="flex gap-2 overflow-x-auto" aria-label="หมวดหมู่ (จอกว้าง)">
+                {sections.map((c) => (
+                  <a key={c.id} href={`#cat-${c.id}`} className="chip shrink-0">{c.name}</a>
+                ))}
+              </nav>
+            </div>
+          )}
           {sections.length === 0 && <div className="mt-8"><EmptyState icon={<IconBag />} title="ร้านยังไม่ได้ใส่เมนู" hint="กรุณาเรียกพนักงานเพื่อสั่งอาหาร" /></div>}
           {sections.map((c) => (
             <section key={c.id} id={`cat-${c.id}`} className="scroll-mt-28 pt-6" aria-labelledby={`h-${c.id}`}>

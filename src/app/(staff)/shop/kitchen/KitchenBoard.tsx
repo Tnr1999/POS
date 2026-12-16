@@ -99,8 +99,8 @@ export function KitchenBoard({ initial }: { initial: Initial }) {
             <h1 className="text-2xl md:text-3xl">ครัว</h1>
             <p className="hint mt-1">แตะรายการเพื่อเปลี่ยนสถานะ ออเดอร์ใหม่ขึ้นเอง ไม่ต้องรีเฟรช</p>
           </div>
-          <Badge tone="warn" className="num !min-h-9 !px-3 !text-sm">รอทำ {waiting}</Badge>
-          <Badge tone="info" className="num !min-h-9 !px-3 !text-sm">กำลังทำ {cooking}</Badge>
+          <Badge tone="warn" className="num !min-h-9 !px-3 !text-sm">รอทำ {waiting} รายการ</Badge>
+          <Badge tone="info" className="num !min-h-9 !px-3 !text-sm">กำลังทำ {cooking} รายการ</Badge>
           <button className={`btn btn-sm ${sound ? "btn-brand" : ""}`} onClick={() => { setSound((s) => !s); if (!sound) chime(); }} aria-pressed={sound}>
             {sound ? <IconSound width={18} height={18} /> : <IconSoundOff width={18} height={18} />} เสียงเตือน {sound ? "เปิด" : "ปิด"}
           </button>
@@ -112,13 +112,13 @@ export function KitchenBoard({ initial }: { initial: Initial }) {
           <>
             <div className="mb-4 min-[900px]:hidden"><div className="seg w-full" role="tablist" aria-label="สถานะ">
               {([["PENDING", "รอทำ", waiting], ["PREPARING", "กำลังทำ", cooking]] as const).map(([k, label, n]) => (
-                <button key={k} role="tab" aria-selected={lane === k} onClick={() => setLane(k)} className="flex flex-1 items-center justify-center gap-2">{label} <span className="num">{n}</span></button>
+                <button key={k} role="tab" aria-selected={lane === k} onClick={() => setLane(k)} className="flex flex-1 items-center justify-center gap-2">{label} <span className="num">{n} รายการ</span></button>
               ))}
             </div></div>
             <div className="grid items-start gap-6 min-[900px]:grid-cols-2">
               {([["PENDING", "รอทำ", "warn", lanes.PENDING], ["PREPARING", "กำลังทำ", "info", lanes.PREPARING]] as const).map(([k, label, tone, list]) => (
                 <section key={k} aria-label={label} className={lane === k ? "" : "hidden min-[900px]:block"}>
-                  <h2 className="mb-3 hidden items-center gap-2 text-lg min-[900px]:flex">{label} <Badge tone={tone} className="num">{list.length}</Badge></h2>
+                  <h2 className="mb-3 hidden items-center gap-2 text-lg min-[900px]:flex">{label} <Badge tone={tone} className="num">{list.length} บิล</Badge></h2>
                   {list.length === 0 ? (
                     <p className="empty">ไม่มีรายการ{label}</p>
                   ) : (

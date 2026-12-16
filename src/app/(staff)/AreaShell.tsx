@@ -95,7 +95,7 @@ export function AreaShell({ area, role, shopName, userName, switchable = false, 
           const on = i.active(path);
           return (
             <Link key={i.href} href={i.href} aria-current={on ? "page" : undefined}
-              className={`flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 rounded-2xl text-xs font-medium ${on ? "bg-brand-wash font-semibold text-brand" : "text-ink-soft"}`}>
+              className={`flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 rounded-2xl text-xs font-medium ${on ? "bg-brand-wash font-semibold text-brand-deep" : "text-ink-soft"}`}>
               <span aria-hidden="true">{i.icon}</span>
               {i.label}
             </Link>
