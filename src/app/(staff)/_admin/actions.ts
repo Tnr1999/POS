@@ -204,6 +204,11 @@ export async function setAccessAction(_p: ActionState, fd: FormData): Promise<Ac
   return runStaff(() => staff.setStaffAccess(text(fd, "id"), text(fd, "role"), text(fd, "area")), "เปลี่ยนสิทธิ์แล้ว");
 }
 
+export async function deleteStaffAction(id: string): Promise<ActionState> {
+  await requireRole("OWNER");
+  return runStaff(() => staff.deleteStaff(String(id)), "ลบพนักงานแล้ว");
+}
+
 export async function setStaffActiveAction(id: string, active: boolean): Promise<ActionState> {
   await requireRole("OWNER");
   return runStaff(() => staff.setStaffActive(String(id), !!active), active ? "เปิดใช้งานแล้ว" : "ปิดการใช้งานแล้ว");

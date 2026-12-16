@@ -1,7 +1,10 @@
 "use client";
 
+import { useState } from "react";
 import { ActionForm, ConfirmButton, SubmitButton } from "@/components/forms";
-import { createStaffAction, resetPinAction, setAccessAction, setStaffActiveAction } from "../actions";
+import { Sheet } from "@/components/Sheet";
+import { letterOf } from "@/lib/letter";
+import { createStaffAction, deleteStaffAction, resetPinAction, setAccessAction, setStaffActiveAction } from "../actions";
 
 type Person = { id: string; name: string; active: boolean; role: string; area: string };
 
@@ -12,7 +15,6 @@ const ACCESS = [
   { role: "STAFF", area: "ALL", label: "พนักงาน — ทั้งสองฝั่ง" },
   { role: "OWNER", area: "ALL", label: "เจ้าของ — ทุกอย่าง รวมรายงานและตั้งค่า" },
 ] as const;
-const accessLabel = (role: string, area: string) => (ACCESS.find((a) => a.role === role && (role === "OWNER" || a.area === area)) ?? ACCESS[2]).label;
 
 /** The access dropdown posts "ROLE:AREA"; these two selects keep role and area as separate fields for the action. */
 function AccessSelect({ id, role, area }: { id: string; role: string; area: string }) {
@@ -54,37 +56,61 @@ export function AddStaffForm() {
   );
 }
 
+const SHORT = (role: string, area: string) => (role === "OWNER" ? "เจ้าของ" : area === "EVENT" ? "ออกบูธ" : area === "SHOP" ? "ร้านอาหาร" : "ทั้งสองฝั่ง");
+
+/** One line per person; everything else (side, PIN, switch off, delete) lives in the sheet behind "จัดการ". */
 export function StaffRow({ p }: { p: Person }) {
+  const [open, setOpen] = useState(false);
   return (
-    <li className="flex flex-wrap items-center gap-3 px-4 py-3">
-      <span className={`min-w-0 flex-1 font-medium ${p.active ? "" : "text-ink-faint line-through"}`}>{p.name}{!p.active && <span className="ml-2 text-xs font-semibold no-underline">(ปิดอยู่)</span>}</span>
-      {p.active && (
-        <ActionForm action={setAccessAction} className="flex items-center gap-2">
-          <input type="hidden" name="id" value={p.id} />
-          <input type="hidden" name="role" defaultValue={p.role} />
-          <input type="hidden" name="area" defaultValue={p.area} />
-          <AccessSelect id={`ac-${p.id}`} role={p.role} area={p.area} />
-          <SubmitButton className="btn btn-sm" pendingText="…">บันทึกสิทธิ์</SubmitButton>
-        </ActionForm>
-      )}
-      {!p.active && <span className="text-xs text-ink-faint">{accessLabel(p.role, p.area)}</span>}
-      {p.active && (
-        <ActionForm action={resetPinAction} resetOnSuccess className="flex items-center gap-2">
-          <input type="hidden" name="id" value={p.id} />
-          <label className="sr-only" htmlFor={`pin-${p.id}`}>PIN ใหม่ของ {p.name}</label>
-          <input id={`pin-${p.id}`} name="pin" className="field num w-28" inputMode="numeric" pattern="\d{4,6}" maxLength={6} placeholder="PIN ใหม่" required autoComplete="off" />
-          <SubmitButton className="btn btn-sm" pendingText="…">เปลี่ยน PIN</SubmitButton>
-        </ActionForm>
-      )}
-      {p.active ? (
-        <ConfirmButton
-          label="ปิดการใช้งาน" title={`ปิด ${p.name}?`}
-          message="คนนี้จะเข้าขายไม่ได้อีก ประวัติการขายเดิมยังอยู่ครบ เปิดกลับมาได้ภายหลัง" confirmLabel="ปิดการใช้งาน"
-          onConfirm={() => setStaffActiveAction(p.id, false)}
-        />
-      ) : (
-        <button className="btn btn-sm" onClick={() => void setStaffActiveAction(p.id, true)}>เปิดใช้งานอีกครั้ง</button>
-      )}
+    <li className="flex items-center gap-3 px-4 py-3">
+      <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-brand-wash font-semibold text-brand" aria-hidden="true">{letterOf(p.name)}</span>
+      <span className="min-w-0 flex-1">
+        <span className={`block truncate font-medium ${p.active ? "" : "text-ink-faint line-through"}`}>{p.name}</span>
+        <span className="mt-0.5 flex gap-1.5 text-xs font-semibold">
+          <span className="rounded-full bg-paper-deep px-2 py-0.5 text-ink-soft">{SHORT(p.role, p.area)}</span>
+          {!p.active && <span className="rounded-full bg-chili-wash px-2 py-0.5 text-chili-deep">ปิดอยู่</span>}
+        </span>
+      </span>
+      <button className="btn btn-sm" onClick={() => setOpen(true)}>จัดการ</button>
+      <Sheet open={open} onClose={() => setOpen(false)} title={p.name}>
+        <div className="space-y-6">
+          <section>
+            <h3 className="label">เข้าได้ที่ไหน</h3>
+            <ActionForm action={setAccessAction} className="flex gap-2">
+              <input type="hidden" name="id" value={p.id} />
+              <input type="hidden" name="role" defaultValue={p.role} />
+              <input type="hidden" name="area" defaultValue={p.area} />
+              <div className="min-w-0 flex-1"><AccessSelect id={`ac-${p.id}`} role={p.role} area={p.area} /></div>
+              <SubmitButton className="btn btn-brand" pendingText="…">บันทึก</SubmitButton>
+            </ActionForm>
+          </section>
+          <section>
+            <h3 className="label">เปลี่ยน PIN</h3>
+            <ActionForm action={resetPinAction} resetOnSuccess className="flex gap-2">
+              <input type="hidden" name="id" value={p.id} />
+              <label className="sr-only" htmlFor={`pin-${p.id}`}>PIN ใหม่ของ {p.name}</label>
+              <input id={`pin-${p.id}`} name="pin" className="field num min-w-0 flex-1" inputMode="numeric" pattern="\d{4,6}" maxLength={6} placeholder="PIN ใหม่ 4–6 หลัก" required autoComplete="off" />
+              <SubmitButton className="btn btn-brand" pendingText="…">เปลี่ยน</SubmitButton>
+            </ActionForm>
+          </section>
+          <section className="flex flex-wrap gap-2 border-t border-line pt-4">
+            {p.active ? (
+              <ConfirmButton
+                label="ปิดการใช้งาน" title={`ปิด ${p.name}?`}
+                message="คนนี้จะเข้าระบบไม่ได้และหลุดทันที ประวัติเดิมอยู่ครบ เปิดกลับมาได้ภายหลัง" confirmLabel="ปิดการใช้งาน"
+                onConfirm={() => setStaffActiveAction(p.id, false)}
+              />
+            ) : (
+              <button className="btn btn-sm" onClick={() => void setStaffActiveAction(p.id, true)}>เปิดใช้งานอีกครั้ง</button>
+            )}
+            <ConfirmButton
+              className="btn btn-danger btn-sm" label="ลบพนักงาน" title={`ลบ ${p.name}?`}
+              message="ลบออกถาวร เข้าระบบไม่ได้อีก ชื่อในบิลและประวัติที่ผ่านมายังอยู่ แต่เปิดกลับมาไม่ได้ ต้องเพิ่มใหม่ ถ้าแค่ไม่ให้เข้าชั่วคราว ใช้ “ปิดการใช้งาน” แทน" confirmLabel="ลบถาวร"
+              onConfirm={() => deleteStaffAction(p.id)}
+            />
+          </section>
+        </div>
+      </Sheet>
     </li>
   );
 }
