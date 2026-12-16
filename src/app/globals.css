@@ -1,39 +1,40 @@
 @import "tailwindcss";
 
 /*
- * Two skins on one component set. The restaurant ("shop") is warm: cream paper, terracotta, hairline
- * borders and soft corners. The event side ("event") is built for sun and speed: cool paper, indigo,
- * 2px borders and big type. Login, the area chooser and settings use the neutral slate defaults.
- * Skins are switched by data-area on a wrapper element; only tokens change, components are shared.
- *
- * Base language: flat and calm, built for a busy counter.
- * Slate neutrals, white surfaces with 1px hairlines and no decorative shadows. Dark slate is the one
- * "do it" colour, green is reserved for taking money, red for errors and destructive actions.
- * Each booth keeps its own colour (--color-booth) for identity only: its letter badge, a top stripe
- * and the current queue. Touch targets are 48px, money buttons 56px+.
- * Every colour is a CSS variable so the dark theme is a single override block below.
+ * One design language for the whole app, modelled on a modern tablet till: a soft blue-grey canvas,
+ * white rounded surfaces with a gentle shadow, a rose primary for "do it" (send, charge), a sunny
+ * yellow for the selected category, round dish photos and big touch targets (48px, money buttons 56px+).
+ * Every colour is a CSS variable so the dark theme is a single override block. Components only use
+ * the tokens below; nothing is styled per area. Each booth keeps its own colour (--color-booth) for
+ * identity only (its letter badge and queue number).
  */
 @theme {
-  --color-paper: #f8fafc;
-  --color-paper-deep: #f1f5f9;
+  --color-paper: #f3f5fa;
+  --color-paper-deep: #e9edf5;
   --color-slip: #ffffff;
-  --color-ink: #0f172a;
-  --color-ink-soft: #334155;
-  --color-ink-faint: #64748b;
-  --color-line: #e2e8f0;
-  /* control outlines: 3:1 against white, so fields and buttons read as controls */
-  --color-bd: #7b8799;
-  --color-brand: #0f172a;
-  --color-brand-deep: #1e293b;
-  --color-brand-wash: #e2e8f0;
+  --color-ink: #1b1d2a;
+  --color-ink-soft: #454a5e;
+  --color-ink-faint: #666c85;
+  --color-line: #e6e9f2;
+  /* control outlines (text fields): 3:1 against white so they read as controls */
+  --color-bd: #8a90a8;
+  /* quiet outline for secondary buttons and cards, whose labels already say what they are */
+  --color-edge: #cfd4e4;
+  --color-brand: #d6245f;
+  --color-brand-deep: #b31b4e;
+  --color-brand-wash: #ffe6ee;
   --color-onbrand: #ffffff;
-  /* money: the pay button, the cart count, change due */
-  --color-accent: #047857;
-  --color-accent-deep: #065f46;
-  --color-accent-wash: #d1fae5;
+  /* selected category / highlighted tile */
+  --color-sun: #ffd23f;
+  --color-sun-wash: #fff3cf;
+  --color-onsun: #3a2b00;
+  /* small counters (quantity badges) */
+  --color-accent: #d6245f;
+  --color-accent-deep: #b31b4e;
+  --color-accent-wash: #ffe6ee;
   --color-focus: #2563eb;
   --color-rail: #ffffff;
-  --color-booth: #14513a;
+  --color-booth: #3b4cca;
   --color-ok: #047857;
   --color-chili: #dc2626;
   --color-chili-deep: #b91c1c;
@@ -42,36 +43,39 @@
   --color-mustard-wash: #fef3c7;
   --color-herb: #047857;
   --color-herb-wash: #d1fae5;
-  --color-tile-brown: #6b4226;
-  --color-tile-green: #2f7a55;
-  --color-tile-red: #c8472b;
-  --color-tile-mustard: #9a6b1c;
 
   --font-display: "IBM Plex Sans Thai", ui-sans-serif, system-ui, sans-serif;
   --font-sans: "IBM Plex Sans Thai", ui-sans-serif, system-ui, sans-serif;
 
-  --radius-sm: 8px;
-  --radius-md: 12px;
-  --radius-lg: 16px;
+  --radius-sm: 10px;
+  --radius-md: 14px;
+  --radius-lg: 20px;
 }
 
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --color-paper: #0b1120;
-  --color-paper-deep: #1e293b;
-  --color-slip: #111827;
-  --color-ink: #f1f5f9;
-  --color-ink-soft: #cbd5e1;
-  --color-ink-faint: #94a3b8;
-  --color-line: #1f2a3c;
-  --color-bd: #64748b;
-  --color-brand: #f1f5f9;
-  --color-brand-deep: #e2e8f0;
-  --color-brand-wash: #1e293b;
-  --color-onbrand: #0f172a;
-  --color-accent-wash: #063b2c;
+  --color-paper: #12131c;
+  --color-paper-deep: #232536;
+  --color-slip: #1b1d2a;
+  --color-ink: #f2f3f8;
+  --color-ink-soft: #cdd0e0;
+  --color-ink-faint: #9aa0ba;
+  --color-line: #2a2d40;
+  --color-bd: #6f7691;
+  --color-edge: #3a3e56;
+  --color-brand: #ff6b96;
+  --color-brand-deep: #ff8fb0;
+  --color-brand-wash: #3a1522;
+  --color-onbrand: #2a0a14;
+  --color-sun: #ffd23f;
+  --color-sun-wash: #3a3010;
+  --color-onsun: #3a2b00;
+  --color-accent: #ff6b96;
+  --color-accent-deep: #ff8fb0;
+  --color-accent-wash: #3a1522;
   --color-focus: #60a5fa;
-  --color-rail: #0f172a;
+  --color-rail: #161824;
+  --color-booth: #8fa0ff;
   --color-ok: #34d399;
   --color-chili: #f87171;
   --color-chili-deep: #fca5a5;
@@ -82,39 +86,8 @@
   --color-herb-wash: #063b2c;
 }
 
-:root { --bw: 1px; --r-card: 16px; --r-ctl: 12px; }
-
-/* ---------- skin: restaurant ---------- */
-[data-area] { background: var(--color-paper); color: var(--color-ink); }
-[data-area="shop"] {
-  --color-paper: #fbf7f2; --color-paper-deep: #f3ebe1; --color-slip: #ffffff;
-  --color-ink: #2a1c14; --color-ink-soft: #57443a; --color-ink-faint: #6f5b4d;
-  --color-line: #eadfd0; --color-bd: #8f7a6a;
-  --color-brand: #9a3412; --color-brand-deep: #7c2a0e; --color-brand-wash: #fbe6d8; --color-onbrand: #ffffff;
-  --color-rail: #ffffff; --r-card: 18px; --r-ctl: 14px;
-}
-/* ---------- skin: event ---------- */
-[data-area="event"] {
-  --color-paper: #f2f4fb; --color-paper-deep: #e6eaf7; --color-slip: #ffffff;
-  --color-ink: #0e1433; --color-ink-soft: #373f66; --color-ink-faint: #525b8a;
-  --color-line: #d5dbf0; --color-bd: #66719b;
-  --color-brand: #3730a3; --color-brand-deep: #2e2788; --color-brand-wash: #e0e4fb; --color-onbrand: #ffffff;
-  --color-rail: #ffffff; --bw: 2px; --r-card: 14px; --r-ctl: 12px;
-}
-:root[data-theme="dark"] [data-area="shop"] {
-  --color-paper: #1a120d; --color-paper-deep: #2b1f17; --color-slip: #231912;
-  --color-ink: #f7ede4; --color-ink-soft: #d9c8ba; --color-ink-faint: #b09a8a;
-  --color-line: #3a2c22; --color-bd: #8a7565;
-  --color-brand: #f0a478; --color-brand-deep: #f4b894; --color-brand-wash: #3a2216; --color-onbrand: #2a1208;
-  --color-rail: #150e0a;
-}
-:root[data-theme="dark"] [data-area="event"] {
-  --color-paper: #0a0f24; --color-paper-deep: #1a2147; --color-slip: #111a3a;
-  --color-ink: #eef0ff; --color-ink-soft: #c4c9ee; --color-ink-faint: #9aa2d4;
-  --color-line: #232c5a; --color-bd: #6f78b3;
-  --color-brand: #a5b4fc; --color-brand-deep: #c7d2fe; --color-brand-wash: #1f2760; --color-onbrand: #0e1433;
-  --color-rail: #0c1230;
-}
+:root { --bw: 1px; --r-card: 22px; --r-ctl: 16px; --shadow-card: 0 1px 2px rgb(27 29 42 / .05), 0 10px 28px -14px rgb(27 29 42 / .18); }
+:root[data-theme="dark"] { --shadow-card: 0 1px 2px rgb(0 0 0 / .4), 0 10px 28px -14px rgb(0 0 0 / .6); }
 
 html {
   background: var(--color-paper);
@@ -153,7 +126,7 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 600; line-height: 1.
 .btn {
   display: inline-flex; align-items: center; justify-content: center; gap: .5rem;
   min-height: 3rem; padding: 0 1.125rem; border-radius: var(--r-ctl);
-  border: var(--bw) solid var(--color-bd); background: var(--color-slip); color: var(--color-ink);
+  border: var(--bw) solid var(--color-edge); background: var(--color-slip); color: var(--color-ink);
   font-family: var(--font-display); font-weight: 600; font-size: 1rem; line-height: 1;
   white-space: nowrap; user-select: none;
   transition: background-color .15s ease-out, color .15s ease-out, border-color .15s ease-out, transform .1s ease-out;
@@ -164,9 +137,10 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 600; line-height: 1.
 /* the dark "do it" button */
 .btn-ink, .btn-brand { background: var(--color-brand); border-color: var(--color-brand); color: var(--color-onbrand); }
 .btn-ink:hover:not(:disabled), .btn-brand:hover:not(:disabled) { background: var(--color-brand-deep); border-color: var(--color-brand-deep); }
-/* the one green button: money changes hands */
-.btn-pay { background: var(--color-accent); border-color: var(--color-accent); color: #fff; }
-.btn-pay:hover:not(:disabled) { background: var(--color-accent-deep); border-color: var(--color-accent-deep); }
+/* money changes hands: the big rose button with a soft glow, like "Charge" on a till */
+.btn-pay { background: var(--color-brand); border-color: var(--color-brand); color: var(--color-onbrand); box-shadow: 0 10px 22px -10px color-mix(in srgb, var(--color-brand) 80%, transparent); }
+.btn-pay:hover:not(:disabled) { background: var(--color-brand-deep); border-color: var(--color-brand-deep); }
+.btn-brand { box-shadow: 0 10px 22px -12px color-mix(in srgb, var(--color-brand) 80%, transparent); }
 .btn-danger { color: var(--color-chili-deep); border-color: var(--color-chili); background: transparent; }
 .btn-danger:hover:not(:disabled) { background: var(--color-chili-wash); }
 .btn-danger-solid { background: var(--color-chili-deep); border-color: var(--color-chili-deep); color: #fff; }
@@ -186,15 +160,15 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 600; line-height: 1.
 .label { display: block; font-size: .875rem; font-weight: 600; color: var(--color-ink-soft); margin-bottom: .375rem; }
 
 /* ---------- surfaces ---------- */
-.card { background: var(--color-slip); border: var(--bw) solid var(--color-line); border-radius: var(--r-card); }
-.ticket { background: var(--color-slip); border: var(--bw) solid var(--color-line); border-radius: var(--r-card); }
+.card { background: var(--color-slip); border: var(--bw) solid var(--color-line); border-radius: var(--r-card); box-shadow: var(--shadow-card); }
+.ticket { background: var(--color-slip); border: var(--bw) solid var(--color-line); border-radius: var(--r-card); box-shadow: var(--shadow-card); }
 .ticket-urgent { border: 2px solid var(--color-chili); }
 
 /* the booth colour: identity only */
 .text-booth { color: var(--color-booth); }
 :root[data-theme="dark"] .text-booth { color: color-mix(in srgb, var(--color-booth) 40%, white); }
 .bg-booth { background: var(--color-booth); color: #fff; }
-.tile-booth { background: color-mix(in srgb, var(--color-booth) 10%, var(--color-slip)); }
+.tile-booth { background: var(--color-sun-wash); }
 .rule-dash { border: 0; border-top: 1px dashed var(--color-line); }
 
 
@@ -205,7 +179,7 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 600; line-height: 1.
 }
 
 /* ---------- the order panel ---------- */
-.receipt { background: var(--color-slip); border: var(--bw) solid var(--color-line); border-radius: var(--r-card); overflow: hidden; }
+.receipt { background: var(--color-slip); border: var(--bw) solid var(--color-line); border-radius: var(--r-card); overflow: hidden; box-shadow: var(--shadow-card); }
 
 .theme-moon { display: none; }
 :root[data-theme="dark"] .theme-moon { display: inline; }
@@ -214,13 +188,13 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 600; line-height: 1.
 /* ---------- chips / segmented toggle ---------- */
 .chip {
   display: inline-flex; align-items: center; gap: .375rem; min-height: 2.75rem; padding: 0 1rem; border-radius: 999px;
-  background: var(--color-slip); border: var(--bw) solid var(--color-bd); color: var(--color-ink);
+  background: var(--color-slip); border: var(--bw) solid var(--color-edge); color: var(--color-ink);
   font-weight: 500; white-space: nowrap; transition: background-color .15s ease-out, color .15s ease-out;
 }
 .chip:hover { background: var(--color-paper-deep); }
-.chip[aria-pressed="true"], .chip[aria-selected="true"] { background: var(--color-brand); border-color: var(--color-brand); color: var(--color-onbrand); font-weight: 600; }
-.seg { display: inline-flex; padding: 4px; gap: 4px; background: var(--color-paper-deep); border-radius: 14px; }
-.seg > * { display: inline-flex; align-items: center; min-height: 2.5rem; padding: 0 1.125rem; border-radius: 10px; font-weight: 500; color: var(--color-ink-soft); transition: background-color .15s ease-out; }
+.chip[aria-pressed="true"], .chip[aria-selected="true"] { background: var(--color-sun); border-color: var(--color-sun); color: var(--color-onsun); font-weight: 600; }
+.seg { display: inline-flex; padding: 4px; gap: 4px; background: var(--color-paper-deep); border-radius: 16px; }
+.seg > * { display: inline-flex; align-items: center; min-height: 2.5rem; padding: 0 1.125rem; border-radius: 12px; font-weight: 500; color: var(--color-ink-soft); transition: background-color .15s ease-out; }
 .seg > a:hover { color: var(--color-ink); }
 .seg > [aria-current="page"], .seg > [aria-pressed="true"] { background: var(--color-slip); color: var(--color-ink); font-weight: 600; box-shadow: 0 1px 2px rgb(15 23 42 / .12); }
 
@@ -228,13 +202,13 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 600; line-height: 1.
 dialog.sheet {
   margin: auto auto 0; width: 100%; max-width: 640px; max-height: 92dvh; padding: 0;
   background: var(--color-slip); color: var(--color-ink);
-  border: none; border-radius: 20px 20px 0 0; overflow: hidden;
+  border: none; border-radius: 28px 28px 0 0; overflow: hidden;
 }
 dialog.sheet[open] { display: flex; flex-direction: column; animation: sheet-in .22s cubic-bezier(.2,.8,.2,1); }
 dialog.sheet.full { height: 94dvh; max-height: 94dvh; }
-dialog.sheet::backdrop { background: rgb(2 6 23 / .6); }
+dialog.sheet::backdrop { background: rgb(27 29 42 / .55); backdrop-filter: blur(2px); }
 @media (min-width: 768px) {
-  dialog.sheet { margin: auto; border-radius: 20px; max-height: 88dvh; border: 1px solid var(--color-line); box-shadow: 0 24px 48px -12px rgb(2 6 23 / .35); }
+  dialog.sheet { margin: auto; border-radius: 28px; max-height: 88dvh; border: 1px solid var(--color-line); box-shadow: 0 24px 48px -12px rgb(2 6 23 / .35); }
   dialog.sheet.wide { max-width: 960px; }
   dialog.sheet.full { width: min(1180px, 96vw); max-width: none; height: 90dvh; max-height: 90dvh; }
 }

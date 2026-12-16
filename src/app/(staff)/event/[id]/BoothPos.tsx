@@ -7,9 +7,9 @@ import { QrSvg } from "@/components/QrSvg";
 import { Sheet } from "@/components/Sheet";
 import { Stepper } from "@/components/Stepper";
 import { OnlineBanner } from "@/components/OnlineBanner";
+import { CategoryTiles, MenuCard } from "@/components/pos/MenuCard";
 import { BoothTint } from "@/components/BoothTint";
-import { IconCheck, IconPlus, IconPrint, IconSearch } from "@/components/icons";
-import { letterOf } from "@/lib/letter";
+import { IconCheck, IconPrint, IconSearch } from "@/components/icons";
 import { baht, parseBaht } from "@/lib/money";
 import { resolvePicks, type OptionGroup, type Pick } from "@/lib/options";
 import { promptPayPayload } from "@/lib/promptpay";
@@ -138,13 +138,7 @@ export function BoothPos({ initial, shop, sellerName }: { initial: Initial; shop
             <button className="btn shrink-0" onClick={() => setBills(true)}>บิลล่าสุด</button>
           </div>
 
-          {data.categories.length > 1 && (
-            <div className="mt-3 flex flex-wrap gap-2" role="tablist" aria-label="หมวดหมู่">
-              {[{ id: "all", name: "ทั้งหมด" }, ...data.categories].map((c) => (
-                <button key={c.id} role="tab" aria-selected={cat === c.id} onClick={() => setCat(c.id)} className="chip shrink-0">{c.name}</button>
-              ))}
-            </div>
-          )}
+          {data.categories.length > 1 && <div className="mt-2"><CategoryTiles categories={data.categories} value={cat} onChange={setCat} /></div>}
 
           {data.items.length === 0 ? (
             <p className="card mt-8 border-dashed px-4 py-10 text-center text-ink-faint">
@@ -155,38 +149,10 @@ export function BoothPos({ initial, shop, sellerName }: { initial: Initial; shop
           ) : (
             <ul className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
               {shown.map((it) => {
-                const out = it.trackStock && it.stock <= 0;
                 const n = inCart(it.id);
-                const maxed = it.trackStock && n >= it.stock;
                 return (
                   <li key={it.id}>
-                    <button
-                      className={`group relative flex h-full w-full flex-col overflow-hidden rounded-2xl bg-slip text-left transition-[transform,box-shadow] duration-150 ease-out active:scale-[.97] disabled:cursor-not-allowed ${n > 0 ? "shadow-[0_0_0_3px_var(--color-brand)]" : "shadow-[0_0_0_1px_var(--color-line)] hover:shadow-[0_0_0_1px_var(--color-bd)]"}`}
-                      onClick={() => add(it.id)}
-                      disabled={out || maxed}
-                      aria-label={`เพิ่ม ${it.name} ราคา ${baht(it.price)} บาท${n > 0 ? ` ในตะกร้า ${n}` : ""}${out ? " หมดแล้ว" : ""}`}
-                    >
-                      <span className={`tile-booth relative block aspect-[4/3] w-full overflow-hidden ${out ? "opacity-50 grayscale" : ""}`}>
-                        {it.imageUrl ? (
-                          // eslint-disable-next-line @next/next/no-img-element
-                          <img src={it.imageUrl} alt="" loading="lazy" width={320} height={240} className="h-full w-full object-cover" />
-                        ) : (
-                          <span className="display text-booth grid h-full w-full place-items-center text-6xl font-semibold leading-none" aria-hidden="true">{letterOf(it.name)}</span>
-                        )}
-                        {n > 0 && <span className="num absolute right-2 top-2 grid h-9 min-w-9 place-items-center rounded-full bg-accent px-2.5 text-lg font-bold text-white" aria-hidden="true">{n}</span>}
-                        {it.trackStock && (
-                          <span className={`num absolute bottom-2 left-2 rounded-full px-2.5 py-0.5 text-xs font-semibold ${out ? "bg-ink text-paper" : isLow(it.stock) ? "bg-chili-wash text-chili-deep" : "bg-slip/90 text-ink-soft"}`}>{out ? "หมดแล้ว" : `เหลือ ${it.stock}`}</span>
-                        )}
-                      </span>
-                      <span className="flex flex-1 flex-col gap-2 p-3">
-                        <span className="line-clamp-2 block text-base font-medium leading-snug">{it.name}</span>
-                        {it.options.length > 0 && <span className="-mt-1 block text-xs font-medium text-ink-faint">เลือกตัวเลือกได้</span>}
-                        <span className="mt-auto flex items-center justify-between gap-2">
-                          <span className="num display text-xl font-bold leading-none">฿{baht(it.price)}</span>
-                          <span aria-hidden="true" className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-brand text-onbrand transition-colors group-hover:bg-brand-deep group-disabled:opacity-40"><IconPlus width={22} height={22} /></span>
-                        </span>
-                      </span>
-                    </button>
+                    <MenuCard item={it} qty={n} hint={it.options.length > 0 ? "เลือกตัวเลือกได้" : undefined} maxed={it.trackStock && n >= it.stock} onAdd={() => add(it.id)} />
                   </li>
                 );
               })}
@@ -195,7 +161,7 @@ export function BoothPos({ initial, shop, sellerName }: { initial: Initial; shop
         </section>
 
         {/* tablet / desktop: the cart sits beside the menu */}
-        <aside className="no-print sticky top-0 hidden h-dvh p-4 pl-0 md:flex" aria-label="ตะกร้า"><div className="receipt flex min-h-0 flex-1 flex-col">{cartBody}</div></aside>
+        <aside className="no-print sticky top-0 hidden h-dvh bg-slip shadow-[var(--shadow-card)] md:flex md:rounded-l-[2rem]" aria-label="ตะกร้า"><div className="flex min-h-0 flex-1 flex-col">{cartBody}</div></aside>
       </div>
 
       {/* phone: a bar above the bottom nav, opens the cart */}
@@ -282,10 +248,10 @@ function CartBody({ lines, totals, shop, nextQueue, count, onQty, onClear, onPay
   const pct = (bp: number) => `${bp / 100}`;
   return (
     <>
-      <div className="flex items-start justify-between gap-2 border-t-[6px] border-[var(--color-booth)] px-5 pb-3 pt-4">
+      <div className="flex items-start justify-between gap-2 px-5 pb-3 pt-5">
         <div>
           <p className="text-sm text-ink-faint">ออเดอร์ใหม่ · คิวถัดไป</p>
-          <h2 className="num display text-booth text-5xl font-bold leading-none">{nextQueue}</h2>
+          <h2 className="num display text-5xl font-bold leading-none">{nextQueue}</h2>
         </div>
         {count > 0 && <button className="btn btn-sm btn-quiet -mr-2 text-ink-soft" onClick={onClear}>ล้างตะกร้า</button>}
       </div>
@@ -308,7 +274,7 @@ function CartBody({ lines, totals, shop, nextQueue, count, onQty, onClear, onPay
           </li>
         ))}
       </ul>
-      <div className="border-t border-line bg-paper px-5 pb-5 pt-4">
+      <div className="mx-3 mb-3 rounded-[1.5rem] bg-paper px-4 pb-4 pt-4">
         <dl className="num space-y-1 text-sm text-ink-soft">
           <div className="flex justify-between"><dt>รวมย่อย · {count} ชิ้น</dt><dd>฿{baht(totals.subtotal)}</dd></div>
           {totals.serviceAmount > 0 && <div className="flex justify-between"><dt>ค่าบริการ {pct(shop.serviceBp)}%</dt><dd>฿{baht(totals.serviceAmount)}</dd></div>}

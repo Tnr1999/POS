@@ -27,7 +27,9 @@ const NAV: Record<Exclude<Area, "neutral">, Item[]> = {
 };
 const AREA_NAME = { shop: "ร้านอาหาร", event: "ออกบูธ", neutral: "ตั้งค่า" } as const;
 
-const rail = "flex min-h-14 w-full flex-col items-center justify-center gap-1 rounded-xl py-2 text-xs font-medium text-ink-soft transition-colors hover:bg-paper-deep hover:text-ink";
+/* A rail entry: the icon sits in a rounded square that fills with the brand colour when it is the current screen. */
+const rail = "group flex w-full flex-col items-center justify-center gap-1 rounded-2xl py-1.5 text-[0.75rem] font-medium text-ink-soft transition-colors hover:text-ink";
+const chip = "grid h-12 w-12 place-items-center rounded-2xl transition-colors group-hover:bg-paper-deep";
 
 export function AreaShell({ area, role, shopName, switchable = true, children }: { area: Area; role: Role; shopName: string; switchable?: boolean; children: React.ReactNode }) {
   const path = usePathname();
@@ -40,29 +42,28 @@ export function AreaShell({ area, role, shopName, switchable = true, children }:
       <a href="#main" className="skip-link no-print">ข้ามไปเนื้อหา</a>
 
       {/* tablet / desktop rail */}
-      <aside className="no-print sticky top-0 hidden h-dvh flex-col items-center gap-1 overflow-y-auto border-r border-line bg-rail px-2 py-4 text-ink md:flex" aria-label={`${shopName} · ${AREA_NAME[area]}`}>
-        <Link href={switchable ? "/" : `/${area}`} className="mb-3 flex w-full flex-col items-center gap-1.5 rounded-xl py-1 text-center hover:bg-paper-deep" aria-label={switchable ? `${AREA_NAME[area]} · สลับพื้นที่` : AREA_NAME[area]}>
-          <span className="grid h-11 w-11 place-items-center rounded-xl bg-brand text-onbrand">{area === "neutral" ? <IconSliders width={24} height={24} /> : badge}</span>
-          <span className="text-[0.8125rem] font-semibold leading-tight">{AREA_NAME[area]}</span>
+      <aside className="no-print sticky top-0 hidden h-dvh flex-col items-center gap-1 overflow-y-auto bg-rail px-2 py-5 text-ink shadow-[1px_0_0_var(--color-line)] md:flex" aria-label={`${shopName} · ${AREA_NAME[area]}`}>
+        <Link href={switchable ? "/" : `/${area}`} className="mb-4 flex w-full flex-col items-center gap-1.5 text-center" aria-label={switchable ? `${AREA_NAME[area]} · สลับพื้นที่` : AREA_NAME[area]}>
+          <span className="grid h-12 w-12 place-items-center rounded-2xl bg-sun text-onsun shadow-sm">{area === "neutral" ? <IconSliders width={26} height={26} /> : badge}</span>
+          <span className="text-[0.75rem] font-semibold leading-tight">{AREA_NAME[area]}</span>
         </Link>
-        <nav className="flex w-full flex-1 flex-col items-center gap-1.5" aria-label="เมนูหลัก">
+        <nav className="flex w-full flex-1 flex-col items-center gap-2" aria-label="เมนูหลัก">
           {items.map((i) => {
             const on = i.active(path);
             return (
-              <Link key={i.href} href={i.href} aria-current={on ? "page" : undefined}
-                className={`${rail} min-h-16 ${on ? "!bg-brand !text-onbrand font-semibold hover:!bg-brand-deep" : ""}`}>
-                <span aria-hidden="true">{i.icon}</span>
+              <Link key={i.href} href={i.href} aria-current={on ? "page" : undefined} className={`${rail} ${on ? "!text-ink font-semibold" : ""}`}>
+                <span aria-hidden="true" className={`${chip} ${on ? "!bg-brand text-onbrand shadow-[0_10px_20px_-10px_var(--color-brand)]" : ""}`}>{i.icon}</span>
                 <span className="text-center">{i.label}</span>
               </Link>
             );
           })}
         </nav>
-        <div className="flex w-full flex-col gap-1 border-t border-line pt-3">
-          {switchable && <Link href="/" className={rail}><IconSwap aria-hidden="true" /> สลับพื้นที่</Link>}
-          {owner && area !== "neutral" && <Link href="/settings" className={rail}><IconSliders aria-hidden="true" /> ตั้งค่า</Link>}
-          <ThemeButton className={rail} />
+        <div className="flex w-full flex-col gap-1 pt-3">
+          {switchable && <Link href="/" className={rail}><span aria-hidden="true" className={chip}><IconSwap /></span>สลับพื้นที่</Link>}
+          {owner && area !== "neutral" && <Link href="/settings" className={rail}><span aria-hidden="true" className={chip}><IconSliders /></span>ตั้งค่า</Link>}
+          <ThemeButton className={rail} iconClassName={chip} />
           <form action={logoutAction} className="w-full">
-            <button className={`${rail} hover:!bg-chili-wash hover:!text-chili-deep`}><IconLogout aria-hidden="true" /> ออกจากระบบ</button>
+            <button className={`${rail} hover:!text-chili-deep`}><span aria-hidden="true" className={`${chip} group-hover:!bg-chili-wash`}><IconLogout /></span>ออกจากระบบ</button>
           </form>
         </div>
       </aside>
@@ -70,12 +71,12 @@ export function AreaShell({ area, role, shopName, switchable = true, children }:
       <div id="main" tabIndex={-1} className="min-w-0 pb-24 outline-none md:pb-0">{children}</div>
 
       {/* phone bottom bar: top-level screens only, never more than five */}
-      <nav className="no-print safe-b fixed inset-x-0 bottom-0 z-40 flex gap-1 border-t border-line bg-rail px-2 pt-1.5 md:hidden" aria-label="เมนูหลัก">
+      <nav className="no-print safe-b fixed inset-x-0 bottom-0 z-40 flex gap-1 bg-rail px-2 pt-1.5 shadow-[0_-1px_0_var(--color-line)] md:hidden" aria-label="เมนูหลัก">
         {items.map((i) => {
           const on = i.active(path);
           return (
             <Link key={i.href} href={i.href} aria-current={on ? "page" : undefined}
-              className={`flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl text-xs font-medium ${on ? "bg-brand font-semibold text-onbrand" : "text-ink-soft"}`}>
+              className={`flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 rounded-2xl text-xs font-medium ${on ? "bg-brand-wash font-semibold text-brand" : "text-ink-soft"}`}>
               <span aria-hidden="true">{i.icon}</span>
               {i.label}
             </Link>
