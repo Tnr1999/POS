@@ -171,3 +171,21 @@ describe("low stock", () => {
     expect(await lowStockItems("shop")).toHaveLength(0); // booth items never count as the restaurant's
   });
 });
+
+describe("deleting a person", () => {
+  it("removes them but keeps the names already written on bills and the audit trail", async () => {
+    const { createStaff, deleteStaff, pinsEnabled, verifyPin } = await staff();
+    const { boothSale, voidBoothOrder } = await orders();
+    const { riceBooth, rice } = await seedBooths();
+    const p = await createStaff("ปอ", "1234");
+    const s = await boothSale({ boothId: riceBooth.id, lines: [{ menuItemId: rice.id, qty: 1 }], method: "CASH", submissionId: sid(), soldBy: p });
+    await voidBoothOrder({ orderId: s.orderId, reason: "ทดสอบ", by: p });
+    await deleteStaff(p.id);
+    expect(await pinsEnabled()).toBe(false);
+    await expect(verifyPin("1234", "d")).rejects.toMatchObject({ code: "INVALID" });
+    await expect(deleteStaff(p.id)).rejects.toMatchObject({ code: "NOT_FOUND" });
+    const prisma = await db();
+    expect((await prisma.order.findUniqueOrThrow({ where: { id: s.orderId } })).soldByName).toBe("ปอ");
+    expect((await prisma.auditLog.findFirstOrThrow()).staffName).toBe("ปอ");
+  });
+});

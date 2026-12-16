@@ -66,6 +66,12 @@ export async function setStaffAccess(id: string, role: string, area: string): Pr
   if (r.count === 0) throw new DomainError("NOT_FOUND", "ไม่พบพนักงานคนนี้");
 }
 
+/** Remove a person for good. Past bills and the audit trail keep their copied name, so history still reads right. */
+export async function deleteStaff(id: string): Promise<void> {
+  const r = await prisma.staff.deleteMany({ where: { id } });
+  if (r.count === 0) throw new DomainError("NOT_FOUND", "ไม่พบพนักงานคนนี้");
+}
+
 export async function setStaffActive(id: string, active: boolean): Promise<void> {
   const r = await prisma.staff.updateMany({ where: { id }, data: { active } });
   if (r.count === 0) throw new DomainError("NOT_FOUND", "ไม่พบพนักงานคนนี้");
