@@ -1,34 +1,57 @@
 import "server-only";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { SESSION_COOKIE, SESSION_TTL_SECONDS, canAccess, signSession, verifySession, type Role } from "@/lib/auth";
+import {
+  SESSION_COOKIE, SESSION_TTL_SECONDS, canAccess, canWorkIn, signSession, verifySessionFull,
+  type Area, type Role, type Session,
+} from "@/lib/auth";
+import { stillActive } from "./staff";
 
-export async function currentRole(): Promise<Role | null> {
+/** Seconds a PIN sign-in lasts: a shift, not a week, because tablets get passed around. */
+const STAFF_TTL_SECONDS = 60 * 60 * 12;
+
+/**
+ * Who is signed in. A person who signed in with a PIN is checked against the database each time, so
+ * switching them off (or changing what they may open) takes effect at once.
+ */
+export async function currentSession(): Promise<Session | null> {
   const jar = await cookies();
-  return verifySession(jar.get(SESSION_COOKIE)?.value);
+  const s = await verifySessionFull(jar.get(SESSION_COOKIE)?.value);
+  if (!s || !s.staffId) return s;
+  const p = await stillActive(s.staffId);
+  if (!p) return null;
+  return { role: p.role, area: p.role === "OWNER" ? "ALL" : p.area, staffId: p.id, name: p.name };
 }
 
-/** For pages/layouts/actions: send visitors without the right role elsewhere. */
-export async function requireRole(need: Role): Promise<Role> {
-  const role = await currentRole();
-  if (!role) redirect("/login");
-  if (!canAccess(role, need)) redirect("/");
-  return role;
+export async function currentRole(): Promise<Role | null> {
+  return (await currentSession())?.role ?? null;
+}
+
+/** For pages/layouts/actions: send visitors without the right role (or without access to `area`) elsewhere. */
+export async function requireRole(need: Role, area?: "SHOP" | "EVENT"): Promise<Role> {
+  const s = await currentSession();
+  if (!s) redirect("/login");
+  if (!canAccess(s.role, need) || (area && !canWorkIn(s.area, area))) redirect("/");
+  return s.role;
 }
 
 /** For route handlers: no redirects, just a yes/no. */
-export async function hasRole(need: Role): Promise<boolean> {
-  return canAccess(await currentRole(), need);
+export async function hasRole(need: Role, area?: "SHOP" | "EVENT"): Promise<boolean> {
+  const s = await currentSession();
+  return !!s && canAccess(s.role, need) && (!area || canWorkIn(s.area, area));
 }
 
-export async function startSession(role: Role) {
+type Who = { id: string; name: string; area?: Area };
+
+export async function startSession(role: Role, who?: Who) {
+  const area: Area = who?.area ?? "ALL";
   const jar = await cookies();
-  jar.set(SESSION_COOKIE, await signSession(role), {
+  jar.set(SESSION_COOKIE, await signSession(role, undefined, Date.now(), who ? { id: who.id, name: who.name, area } : undefined, who ? STAFF_TTL_SECONDS : SESSION_TTL_SECONDS), {
     httpOnly: true,
     sameSite: "lax",
     secure: process.env.NODE_ENV === "production",
     path: "/",
-    maxAge: SESSION_TTL_SECONDS,
+    maxAge: who ? STAFF_TTL_SECONDS : SESSION_TTL_SECONDS,
   });
 }
 

@@ -7,7 +7,7 @@ import { ThemeButton } from "@/components/ThemeButton";
 import { baht } from "@/lib/money";
 import { prisma } from "@/server/db";
 import { dayStart, todayInShop } from "@/server/reports";
-import { currentRole } from "@/server/session";
+import { currentSession } from "@/server/session";
 import { getShop } from "@/server/shop";
 
 export const metadata: Metadata = { title: "เลือกพื้นที่ทำงาน" };
@@ -29,8 +29,12 @@ async function stats() {
 }
 
 export default async function Home() {
-  const role = await currentRole();
-  if (!role) redirect("/login");
+  const session = await currentSession();
+  if (!session) redirect("/login");
+  const role = session.role;
+  // Someone allowed into only one side goes straight there.
+  if (session.area === "SHOP") redirect("/shop");
+  if (session.area === "EVENT") redirect("/event");
   const [shop, s] = await Promise.all([getShop(), stats().catch(() => null)]);
   const owner = role === "OWNER";
 

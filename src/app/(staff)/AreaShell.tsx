@@ -28,7 +28,7 @@ const AREA_NAME = { shop: "ร้านอาหาร", event: "ออกบู
 
 const rail = "flex min-h-14 w-full flex-col items-center justify-center gap-1 rounded-xl py-2 text-xs font-medium text-ink-soft transition-colors hover:bg-paper-deep hover:text-ink";
 
-export function AreaShell({ area, role, shopName, children }: { area: Area; role: Role; shopName: string; children: React.ReactNode }) {
+export function AreaShell({ area, role, shopName, switchable = true, children }: { area: Area; role: Role; shopName: string; switchable?: boolean; children: React.ReactNode }) {
   const path = usePathname();
   const owner = role === "OWNER";
   const items = area === "neutral" ? [] : NAV[area].filter((i) => owner || !i.owner);
@@ -40,7 +40,7 @@ export function AreaShell({ area, role, shopName, children }: { area: Area; role
 
       {/* tablet / desktop rail */}
       <aside className="no-print sticky top-0 hidden h-dvh flex-col items-center gap-1 overflow-y-auto border-r border-line bg-rail px-2 py-4 text-ink md:flex" aria-label={`${shopName} · ${AREA_NAME[area]}`}>
-        <Link href="/" className="mb-3 flex w-full flex-col items-center gap-1.5 rounded-xl py-1 text-center hover:bg-paper-deep" aria-label={`${AREA_NAME[area]} · สลับพื้นที่`}>
+        <Link href={switchable ? "/" : `/${area}`} className="mb-3 flex w-full flex-col items-center gap-1.5 rounded-xl py-1 text-center hover:bg-paper-deep" aria-label={switchable ? `${AREA_NAME[area]} · สลับพื้นที่` : AREA_NAME[area]}>
           <span className="grid h-11 w-11 place-items-center rounded-xl bg-brand text-onbrand">{area === "neutral" ? <IconSliders width={24} height={24} /> : badge}</span>
           <span className="text-[0.8125rem] font-semibold leading-tight">{AREA_NAME[area]}</span>
         </Link>
@@ -57,7 +57,7 @@ export function AreaShell({ area, role, shopName, children }: { area: Area; role
           })}
         </nav>
         <div className="flex w-full flex-col gap-1 border-t border-line pt-3">
-          <Link href="/" className={rail}><IconSwap aria-hidden="true" /> สลับพื้นที่</Link>
+          {switchable && <Link href="/" className={rail}><IconSwap aria-hidden="true" /> สลับพื้นที่</Link>}
           {owner && area !== "neutral" && <Link href="/settings" className={rail}><IconSliders aria-hidden="true" /> ตั้งค่า</Link>}
           <ThemeButton className={rail} />
           <form action={logoutAction} className="w-full">
@@ -80,9 +80,11 @@ export function AreaShell({ area, role, shopName, children }: { area: Area; role
             </Link>
           );
         })}
-        <Link href="/" className="flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl text-xs font-medium text-ink-soft">
-          <IconSwap aria-hidden="true" /> สลับ
-        </Link>
+        {switchable && (
+          <Link href="/" className="flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl text-xs font-medium text-ink-soft">
+            <IconSwap aria-hidden="true" /> สลับ
+          </Link>
+        )}
         {!owner && (
           <form action={logoutAction} className="flex flex-1">
             <button className="flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl text-xs font-medium text-ink-soft">

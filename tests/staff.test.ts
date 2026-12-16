@@ -47,7 +47,7 @@ describe("staff", () => {
     const { createStaff, verifyPin } = await staff();
     const p = await createStaff("ปอ", "1234");
     const b = await createStaff("บี", "5678");
-    expect(await verifyPin("1234", "dev1")).toEqual({ id: p.id, name: "ปอ" });
+    expect(await verifyPin("1234", "dev1")).toMatchObject({ id: p.id, name: "ปอ" });
     expect((await verifyPin("5678", "dev1")).id).toBe(b.id);
     for (let i = 0; i < 10; i++) await expect(verifyPin("0000", "dev2")).rejects.toMatchObject({ code: "INVALID" });
     await expect(verifyPin("1234", "dev2")).rejects.toThrow(/หลายครั้ง/); // locked, even with a right PIN
@@ -79,6 +79,20 @@ describe("staff", () => {
     await setStaffActive(p.id, false);
     await expect(verifyPin("1234", "d")).rejects.toMatchObject({ code: "INVALID" });
     expect(await stillActive(p.id)).toBeNull();
+  });
+
+  it("gives each person a role and a side, and an owner always gets everything", async () => {
+    const { createStaff, verifyPin, setStaffAccess, stillActive, listStaff } = await staff();
+    const booth = await createStaff("ปอ", "1234", "STAFF", "EVENT");
+    const owner = await createStaff("เจ้า", "5678", "OWNER", "EVENT");
+    expect(await verifyPin("1234", "d")).toMatchObject({ id: booth.id, role: "STAFF", area: "EVENT" });
+    expect(await verifyPin("5678", "d")).toMatchObject({ id: owner.id, role: "OWNER", area: "ALL" });
+    await setStaffAccess(booth.id, "STAFF", "SHOP");
+    expect(await stillActive(booth.id)).toMatchObject({ role: "STAFF", area: "SHOP" });
+    expect((await listStaff()).find((p) => p.id === booth.id)).toMatchObject({ role: "STAFF", area: "SHOP" });
+    await expect(setStaffAccess(booth.id, "ADMIN", "ALL")).rejects.toMatchObject({ code: "INVALID" });
+    await expect(setStaffAccess(booth.id, "STAFF", "MOON")).rejects.toMatchObject({ code: "INVALID" });
+    await expect(createStaff("x", "4321", "ROOT", "ALL")).rejects.toMatchObject({ code: "INVALID" });
   });
 
   it("never stores the PIN itself", async () => {

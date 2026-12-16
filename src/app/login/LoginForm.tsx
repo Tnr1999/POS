@@ -8,8 +8,8 @@ export function LoginForm({ next }: { next: string }) {
     <ActionForm action={loginAction} className="mt-8 space-y-4">
       <input type="hidden" name="next" value={next} />
       <div>
-        <label htmlFor="password" className="label">รหัสผ่าน</label>
-        <input id="password" name="password" type="password" className="field" autoComplete="current-password" autoFocus required />
+        <label htmlFor="password" className="label">PIN หรือรหัสผ่าน</label>
+        <input id="password" name="password" type="password" className="field" autoComplete="current-password" inputMode="text" autoFocus required />
       </div>
       <SubmitButton className="btn btn-ink btn-lg w-full" pendingText="กำลังเข้า…">เข้าสู่ระบบ</SubmitButton>
     </ActionForm>

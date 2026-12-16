@@ -191,12 +191,17 @@ async function runStaff(fn: () => Promise<void>, message: string): Promise<Actio
 
 export async function createStaffAction(_p: ActionState, fd: FormData): Promise<ActionState> {
   await requireRole("OWNER");
-  return runStaff(async () => { await staff.createStaff(text(fd, "name"), text(fd, "pin")); }, "เพิ่มพนักงานแล้ว");
+  return runStaff(async () => { await staff.createStaff(text(fd, "name"), text(fd, "pin"), text(fd, "role"), text(fd, "area")); }, "เพิ่มพนักงานแล้ว");
 }
 
 export async function resetPinAction(_p: ActionState, fd: FormData): Promise<ActionState> {
   await requireRole("OWNER");
   return runStaff(() => staff.resetStaffPin(text(fd, "id"), text(fd, "pin")), "เปลี่ยน PIN แล้ว");
+}
+
+export async function setAccessAction(_p: ActionState, fd: FormData): Promise<ActionState> {
+  await requireRole("OWNER");
+  return runStaff(() => staff.setStaffAccess(text(fd, "id"), text(fd, "role"), text(fd, "area")), "เปลี่ยนสิทธิ์แล้ว");
 }
 
 export async function setStaffActiveAction(id: string, active: boolean): Promise<ActionState> {

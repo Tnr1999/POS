@@ -4,9 +4,8 @@ import { z } from "zod";
 import { explain, isDomainError } from "@/server/errors";
 import { saveBoothClose } from "@/server/closing";
 import { boothSale, voidBoothOrder } from "@/server/orders";
-import { clientIp, requireRole } from "@/server/session";
-import { verifyPin } from "@/server/staff";
-import { forgetWho, rememberWho, whoForAction } from "@/server/who";
+import { requireRole } from "@/server/session";
+import { whoForAction } from "@/server/who";
 
 export type Result<T = object> = ({ ok: true } & T) | { ok: false; error: string };
 
@@ -24,7 +23,7 @@ const sale = z.object({
 });
 
 export async function boothSaleAction(input: unknown): Promise<Result<{ orderId: string; queueLabel: string; total: number; change: number; duplicate: boolean }>> {
-  await requireRole("STAFF");
+  await requireRole("STAFF", "EVENT");
   const p = sale.safeParse(input);
   if (!p.success) return { ok: false, error: "ข้อมูลไม่ถูกต้อง" };
   try {
@@ -38,7 +37,7 @@ export async function boothSaleAction(input: unknown): Promise<Result<{ orderId:
 }
 
 export async function voidBoothAction(orderId: string, reason?: string): Promise<Result<{ changed: boolean }>> {
-  await requireRole("STAFF");
+  await requireRole("STAFF", "EVENT");
   try {
     const why = typeof reason === "string" ? reason.trim().slice(0, 100) : "";
     if (!why) return { ok: false, error: "เลือกเหตุผลที่ยกเลิกบิล" };
@@ -59,7 +58,7 @@ const close = z.object({
 
 /** Save the closing cash count of a booth (staff do this at the booth when they pack up). */
 export async function saveCloseAction(input: unknown): Promise<Result<{ diff: number; expected: number }>> {
-  await requireRole("STAFF");
+  await requireRole("STAFF", "EVENT");
   const p = close.safeParse(input);
   if (!p.success) return { ok: false, error: "ข้อมูลไม่ถูกต้อง" };
   try {
@@ -70,23 +69,4 @@ export async function saveCloseAction(input: unknown): Promise<Result<{ diff: nu
     if (!isDomainError(e)) console.error("booth close failed", e);
     return { ok: false, error: explain(e) };
   }
-}
-
-/** Sign in at the till with a PIN. Needs the shop login first. */
-export async function signInStaffAction(pin: string): Promise<Result<{ name: string }>> {
-  await requireRole("STAFF");
-  try {
-    const who = await verifyPin(String(pin).slice(0, 12), await clientIp());
-    await rememberWho(who);
-    return { ok: true, name: who.name };
-  } catch (e) {
-    if (!isDomainError(e)) console.error("staff sign-in failed", e);
-    return { ok: false, error: explain(e) };
-  }
-}
-
-export async function signOutStaffAction(): Promise<Result> {
-  await requireRole("STAFF");
-  await forgetWho();
-  return { ok: true };
 }

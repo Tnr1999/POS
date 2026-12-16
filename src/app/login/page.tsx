@@ -15,7 +15,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
     <main className="mx-auto flex min-h-dvh max-w-sm flex-col justify-center px-6 py-10">
       <p className="stamp self-start text-sm">พนักงาน</p>
       <h1 className="mt-4 text-4xl">{shop?.name ?? "ร้านของฉัน"}</h1>
-      <p className="mt-2 text-ink-soft">ใส่รหัสผ่านเพื่อเข้าหน้าขาย</p>
+      <p className="mt-2 text-ink-soft">ใส่ PIN ของคุณ (หรือรหัสผ่านของร้าน) เพื่อเข้าใช้งาน</p>
       <LoginForm next={next ?? ""} />
     </main>
   );

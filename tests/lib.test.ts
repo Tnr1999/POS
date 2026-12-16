@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { baht, parseBaht, satangToInput } from "@/lib/money";
 import { calcTotals } from "@/lib/totals";
 import { crc16, normalizePromptPayId, promptPayPayload } from "@/lib/promptpay";
-import { canAccess, passwordMatches, signData, signSession, verifyData, verifySession } from "@/lib/auth";
+import { areaOfPath, canAccess, canWorkIn, passwordMatches, signSession, verifySession, verifySessionFull } from "@/lib/auth";
 import { hit } from "@/lib/rateLimit";
 
 describe("money", () => {
@@ -109,22 +109,39 @@ describe("auth", () => {
   });
 });
 
-describe("signed till identity", () => {
+describe("per-person sessions", () => {
   const secret = "test-secret-0123456789";
-  it("round-trips, and rejects tampering, a wrong key and expiry", async () => {
-    const t = await signData({ i: "s1", n: "ปอ" }, 60, secret, 1_000_000);
-    expect(await verifyData(t, secret, 1_000_000)).toEqual({ i: "s1", n: "ปอ" });
-    expect(await verifyData(t, "another-secret-0123456", 1_000_000)).toBeNull();
-    expect(await verifyData(t, secret, 1_000_000 + 61_000)).toBeNull();
-    const [p, sig] = t.split(".");
-    const forged = btoa(JSON.stringify({ d: { i: "owner", n: "x" }, e: 9_999_999_999 })).replace(/=+$/, "");
-    expect(await verifyData(`${forged}.${sig}`, secret, 1_000_000)).toBeNull();
-    expect(await verifyData(p, secret)).toBeNull();
-    expect(await verifyData(undefined, secret)).toBeNull();
+  const who = { id: "s1", name: "ปอ", area: "EVENT" as const };
+
+  it("carries who and which side a person may open, and rejects tampering or expiry", async () => {
+    const t = await signSession("STAFF", secret, 1_000_000, who, 60);
+    expect(await verifySessionFull(t, secret, 1_000_000)).toEqual({ role: "STAFF", area: "EVENT", staffId: "s1", name: "ปอ" });
+    expect(await verifySessionFull(t, "another-secret-0123456", 1_000_000)).toBeNull();
+    expect(await verifySessionFull(t, secret, 1_000_000 + 61_000)).toBeNull();
+    const [, sig] = t.split(".");
+    const forged = btoa(JSON.stringify({ r: "OWNER", e: 9_999_999_999, a: "ALL", i: "s1", n: "x" })).replace(/=+$/, "");
+    expect(await verifySessionFull(`${forged}.${sig}`, secret, 1_000_000)).toBeNull();
   });
-  it("is not interchangeable with the role session cookie", async () => {
-    expect(await verifySession(await signData({ i: "s1" }, 60, secret), secret)).toBeNull();
-    expect(await verifyData(await signSession("OWNER", secret), secret)).toBeNull();
+
+  it("a shop-password session has no name and opens everything; an owner always opens everything", async () => {
+    const plain = await signSession("STAFF", secret, 1_000_000);
+    expect(await verifySessionFull(plain, secret, 1_000_000)).toEqual({ role: "STAFF", area: "ALL", staffId: null, name: null });
+    const owner = await signSession("OWNER", secret, 1_000_000, { id: "o", name: "เจ้าของ", area: "EVENT" });
+    expect((await verifySessionFull(owner, secret, 1_000_000))?.area).toBe("ALL");
+    expect(await verifySession(plain, secret, 1_000_000)).toBe("STAFF");
+  });
+
+  it("keeps people on their own side", () => {
+    expect(canWorkIn("EVENT", "EVENT")).toBe(true);
+    expect(canWorkIn("EVENT", "SHOP")).toBe(false);
+    expect(canWorkIn("ALL", "SHOP")).toBe(true);
+    expect(areaOfPath("/shop/kitchen")).toBe("SHOP");
+    expect(areaOfPath("/api/live/kitchen")).toBe("SHOP");
+    expect(areaOfPath("/event/abc")).toBe("EVENT");
+    expect(areaOfPath("/api/live/booth/abc")).toBe("EVENT");
+    expect(areaOfPath("/settings")).toBeNull();
+    expect(areaOfPath("/receipt/1")).toBeNull();
+    expect(areaOfPath("/shopping")).toBeNull();
   });
 });
 
