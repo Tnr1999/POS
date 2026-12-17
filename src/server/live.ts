@@ -83,14 +83,14 @@ export async function customerData(token: string) {
       where: { tableId: table.id, status: "OPEN" },
       select: {
         id: true,
-        items: { where: { status: { not: "CANCELLED" } }, orderBy: { createdAt: "asc" }, select: { id: true, name: true, price: true, qty: true, status: true } },
+        items: { where: { status: { not: "CANCELLED" } }, orderBy: { createdAt: "asc" }, select: { id: true, name: true, price: true, qty: true, status: true, note: true, createdAt: true } },
       },
     }),
     prisma.menuItem.findMany({ where: { active: true, trackStock: true }, select: { id: true, stock: true } }),
   ]);
   return {
     table,
-    order,
+    order: order && { id: order.id, items: order.items.map((i) => ({ ...i, createdAt: i.createdAt.toISOString() })) },
     stock: Object.fromEntries(tracked.map((t) => [t.id, t.stock])) as Record<string, number>,
   };
 }
