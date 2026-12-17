@@ -32,7 +32,6 @@ export function StockBoard({ items, moves, isBooth }: { items: Item[]; moves: Mo
   const inBooth = items.filter((i) => booth === "all" || i.booth === booth);
   const count = (f: Filter) => inBooth.filter((i) => f === "all" || state(i.stock) === f).length;
   const shown = inBooth.filter((i) => filter === "all" || state(i.stock) === filter);
-  const top = Math.max(20, ...items.map((i) => i.stock));
   const cur = items.find((i) => i.id === sel) ?? shown[0] ?? items[0];
 
   // one panel beside the list (wide screens) and one inside the sheet (below 1200px); only one is ever on screen
@@ -40,14 +39,8 @@ export function StockBoard({ items, moves, isBooth }: { items: Item[]; moves: Mo
 
   return (
     <>
-      <div className="grid gap-6 min-[1200px]:grid-cols-[minmax(0,1fr)_25rem] min-[1200px]:items-start">
-        <div>
-          <dl className="mb-4 grid grid-cols-3 gap-3">
-            {([["ติดตามอยู่", count("all"), ""], [`ใกล้หมด (≤ ${LOW_STOCK})`, count("low"), "text-mustard"], ["หมดแล้ว", count("out"), "text-chili-deep"]] as const).map(([label, n, cls]) => (
-              <div key={label} className="card px-4 py-3"><dt className="text-sm text-ink-soft">{label}</dt><dd className={`num display text-3xl ${cls}`}>{n}</dd></div>
-            ))}
-          </dl>
-
+      <div className="grid min-w-0 grid-cols-1 gap-6 min-[1200px]:grid-cols-[minmax(0,1fr)_25rem] min-[1200px]:items-start">
+        <div className="min-w-0">
           {isBooth && booths.length > 1 && (
             <div className="mb-3 flex gap-2 overflow-x-auto" role="group" aria-label="บูธ">
               {["all", ...booths].map((b) => (
@@ -56,36 +49,30 @@ export function StockBoard({ items, moves, isBooth }: { items: Item[]; moves: Mo
             </div>
           )}
           <div className="mb-4 flex gap-2 overflow-x-auto" role="group" aria-label="กรอง">
-            {([["all", "ทั้งหมด"], ["low", "ใกล้หมด"], ["out", "หมดแล้ว"]] as const).map(([k, label]) => (
-              <button key={k} type="button" className="chip shrink-0" aria-pressed={filter === k} onClick={() => setFilter(k)}>{label} <span className="num">{count(k)}</span></button>
+            {([["all", "ทั้งหมด"], ["low", `ใกล้หมด (≤ ${LOW_STOCK})`], ["out", "หมดแล้ว"]] as const).map(([k, label]) => (
+              <button key={k} type="button" className="chip shrink-0 whitespace-nowrap" aria-pressed={filter === k} onClick={() => setFilter(k)}>{label} <span className="num">{count(k)}</span></button>
             ))}
           </div>
 
           <ul className="card divide-y divide-line overflow-hidden">
-            {shown.length === 0 && <li className="p-6 text-center text-ink-faint">ไม่มีรายการ</li>}
+            {shown.length === 0 && <li className="p-6 text-center text-ink-soft">ไม่มีรายการ</li>}
             {shown.map((i) => {
               const st = state(i.stock);
               const on = i.id === cur.id;
-              const pct = Math.min(100, Math.round((i.stock / top) * 100));
               return (
                 <li key={i.id}>
                   <button
                     type="button"
                     onClick={() => { setSel(i.id); setSheet(!window.matchMedia("(min-width: 1200px)").matches); }}
                     aria-current={on ? "true" : undefined}
-                    className={`grid min-h-[4.25rem] w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-4 py-2.5 text-left hover:bg-paper-deep min-[768px]:grid-cols-[minmax(0,1fr)_7.5rem_7rem] ${on ? "bg-brand-wash min-[1200px]:shadow-[inset_3px_0_0_var(--color-brand)]" : ""}`}
+                    className={`flex min-h-16 w-full items-center gap-3 border-l-4 py-2.5 pl-3 pr-4 text-left hover:bg-paper-deep ${on ? "border-brand bg-paper-deep" : "border-transparent"}`}
                   >
-                    <span className="min-w-0">
-                      <span className={`block truncate text-lg font-semibold ${i.active ? "" : "text-ink-soft"}`}>{i.name}</span>
-                      {i.booth && <span className="block text-sm text-ink-faint">{i.booth}</span>}
+                    <span className="min-w-0 flex-1">
+                      <span className={`block truncate text-base font-medium ${i.active ? "" : "text-ink-soft"}`}>{i.name}</span>
+                      {i.booth && <span className="block text-sm text-ink-soft">{i.booth}</span>}
                     </span>
-                    <span className="hidden min-[768px]:block" role="img" aria-label={`ระดับสต็อก ${pct}%`}>
-                      <span className="block h-2 overflow-hidden rounded-full bg-paper-deep"><span className={`block h-full rounded-full ${st === "ok" ? "bg-ok" : "bg-chili"}`} style={{ width: `${pct}%` }} /></span>
-                    </span>
-                    <span className="flex items-center justify-end gap-2">
-                      <span className="num display text-2xl">{i.stock}</span>
-                      <Badge tone={STATE_BADGE[st][0]}>{STATE_BADGE[st][1]}</Badge>
-                    </span>
+                    {st !== "ok" && <Badge tone={STATE_BADGE[st][0]} className="shrink-0">{STATE_BADGE[st][1]}</Badge>}
+                    <span className="flex shrink-0 items-baseline gap-1"><span className="sr-only">เหลือ</span><span className={`num display text-2xl ${st === "out" ? "text-chili-deep" : ""}`}>{i.stock}</span></span>
                   </button>
                 </li>
               );

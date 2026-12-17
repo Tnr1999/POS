@@ -18,28 +18,22 @@ export default async function TablesAdmin({ searchParams }: { searchParams: Prom
   await requireRole("OWNER");
   const print = (await searchParams).view === "print";
   const [tables, base, shop] = await Promise.all([listTables(), baseUrl(), getShop()]);
-  const qrs = print
-    ? await Promise.all(
-        tables.map(async (t) => ({
-          ...t,
-          svg: await QRCode.toString(`${base}/t/${t.token}`, { type: "svg", margin: 0, errorCorrectionLevel: "M", color: { dark: "#000000", light: "#ffffff" } }),
-        })),
-      )
-    : [];
+  const qrs = await Promise.all(
+    tables.map(async (t) => ({
+      ...t,
+      svg: await QRCode.toString(`${base}/t/${t.token}`, { type: "svg", margin: 0, errorCorrectionLevel: "M", color: { dark: "#000000", light: "#ffffff" } }),
+    })),
+  );
 
   return (
-    <PageContainer width={print ? "lg" : "md"}>
+    <PageContainer width={print ? "lg" : "lg"}>
       <div className="no-print">
         <PageHeader
           title="โต๊ะและ QR"
           hint="ลูกค้าสแกน QR ที่โต๊ะเพื่อดูเมนูและสั่งอาหาร ออเดอร์จะเข้าบิลของโต๊ะนั้นอัตโนมัติ"
-          actions={
-            <div className="seg" role="group" aria-label="มุมมอง">
-              <Link href="/shop/tables" aria-current={print ? undefined : "page"}>โต๊ะ</Link>
-              <Link href="/shop/tables?view=print" aria-current={print ? "page" : undefined}>พิมพ์ QR ทั้งหมด</Link>
-            </div>
-          }
+          actions={print ? <Link href="/shop/tables" className="btn">กลับไปรายการโต๊ะ</Link> : <AddTable />}
         />
+        {!print && tables.length > 0 && <p className="-mt-2 mb-4"><Link href="/shop/tables?view=print" className="inline-flex min-h-11 items-center text-sm font-medium text-brand-deep underline underline-offset-2">พิมพ์ QR ทั้งหมด (A4)</Link></p>}
       </div>
 
       {print ? (
@@ -64,11 +58,13 @@ export default async function TablesAdmin({ searchParams }: { searchParams: Prom
         </>
       ) : (
         <>
-          <div className="card p-4"><AddTable /></div>
-          <ul className="card mt-5 divide-y divide-line overflow-hidden">
-            {tables.length === 0 && <li className="p-3"><EmptyState icon={<IconTable />} title="ยังไม่มีโต๊ะ" hint="เพิ่มโต๊ะแรกด้านบนได้เลย" /></li>}
-            {tables.map((t) => <TableRow key={t.id} table={t} link={`${base}/t/${t.token}`} />)}
-          </ul>
+          {tables.length === 0 ? (
+            <EmptyState icon={<IconTable />} title="ยังไม่มีโต๊ะ" hint="กด “เพิ่มโต๊ะ” เพื่อเริ่ม" />
+          ) : (
+            <div className="grid gap-x-4 lg:grid-cols-2">
+              {qrs.map((t) => <ul key={t.id} className="card mb-3 overflow-hidden"><TableRow table={t} link={`${base}/t/${t.token}`} qr={t.svg} /></ul>)}
+            </div>
+          )}
         </>
       )}
     </PageContainer>
