@@ -63,6 +63,7 @@ export function BoothPos({ initial, shop, sellerName }: { initial: Initial; shop
   const [voiding, setVoiding] = useState<{ id: string; label: string; total: number } | null>(null);
 
   const byId = useMemo(() => new Map(data.items.map((i) => [i.id, i])), [data.items]);
+  const boothCatCounts = useMemo(() => { const m: Record<string, number> = {}; for (const i of data.items) if (i.categoryId) m[i.categoryId] = (m[i.categoryId] ?? 0) + 1; return m; }, [data.items]);
   // Quantities are clamped to what is in stock right now (shared by every line of the same item),
   // so a sold-out item can't linger in the cart. A line whose options no longer fit the item is dropped.
   const left = new Map(data.items.map((i) => [i.id, i.trackStock ? Math.max(0, i.stock) : Infinity]));
@@ -136,7 +137,7 @@ export function BoothPos({ initial, shop, sellerName }: { initial: Initial; shop
             <button className="btn shrink-0" onClick={() => setBills(true)}>บิลล่าสุด</button>
           </div>
 
-          {data.categories.length > 1 && <div className="mt-2"><CategoryTiles categories={data.categories} value={cat} onChange={setCat} /></div>}
+          {data.categories.length > 1 && <div className="mt-2"><CategoryTiles categories={data.categories} value={cat} onChange={setCat} emptyCheck={boothCatCounts} /></div>}
 
           {data.items.length === 0 ? (
             <p className="card mt-8 border-dashed px-4 py-10 text-center text-ink-faint">
