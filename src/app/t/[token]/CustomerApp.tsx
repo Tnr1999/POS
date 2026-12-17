@@ -139,7 +139,7 @@ export function CustomerApp({ token, shopName, menu, initial, extras }: { token:
           {sections.map((c) => (
             <section key={c.id} id={`cat-${c.id}`} className="scroll-mt-28 pt-6" aria-labelledby={`h-${c.id}`}>
               <h2 id={`h-${c.id}`} className="mb-3 flex items-baseline gap-2 text-xl">{c.name} <span className="num text-sm font-normal text-ink-faint">{c.items.length}</span></h2>
-              <ul className="grid gap-x-8 md:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2 3xl:grid-cols-3">
+              <ul className="grid gap-x-8 md:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
                 {c.items.map((it) => {
                   const qty = qtyOf(it.id);
                   const left = stockOf(it.id);

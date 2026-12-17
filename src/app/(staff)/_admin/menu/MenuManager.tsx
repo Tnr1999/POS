@@ -76,7 +76,7 @@ export function MenuManager({ area, items, categories, booths, canUpload = false
       {area === "event" && booths.length === 0 ? (
         <EmptyState title="ยังไม่มีบูธ" hint="ไปสร้างบูธที่หน้า “บูธ” ก่อน แล้วค่อยเพิ่มเมนู" />
       ) : (
-        <div className="lg:grid lg:grid-cols-[minmax(22rem,26rem)_1fr] 2xl:grid-cols-[clamp(400px,26vw,480px)_minmax(0,1fr)] lg:items-start lg:gap-8">
+        <div className="lg:grid lg:grid-cols-[minmax(min(22rem,40vw),min(26rem,45vw))_minmax(0,1fr)] 2xl:grid-cols-[clamp(400px,26vw,480px)_minmax(0,1fr)] lg:items-start lg:gap-8">
           <div className="min-w-0">
             <div className="relative">
               <IconSearch width={20} height={20} aria-hidden="true" className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-ink-faint" />
@@ -126,7 +126,7 @@ export function MenuManager({ area, items, categories, booths, canUpload = false
           </div>
 
           {/* ≥1024: the form sits beside the list */}
-          <aside className="hidden lg:sticky lg:top-6 lg:block 2xl:max-w-[45rem]" aria-label="แก้ไขเมนู">
+          <aside className="hidden min-w-0 lg:sticky lg:top-6 lg:block 2xl:max-w-[45rem]" aria-label="แก้ไขเมนู">
             {form ? (
               <div className="card p-5">
                 <h2 className="mb-4 text-lg font-semibold">{sel === "new" ? "เพิ่มเมนูใหม่" : current?.name}</h2>

@@ -127,8 +127,8 @@ export function BoothPos({ initial, shop, sellerName }: { initial: Initial; shop
             </p>
           )}
 
-          <div className="mt-3 flex items-center gap-2">
-            <div className="relative min-w-0 flex-1">
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <div className="relative min-w-0 flex-1 basis-36">
               <IconSearch width={20} height={20} aria-hidden="true" className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-ink-faint" />
               <input className="field !pl-12" type="search" placeholder="ค้นหาเมนู…" aria-label="ค้นหาเมนู" value={q} onChange={(e) => setQ(e.target.value)} />
             </div>
