@@ -1,9 +1,9 @@
 import type { SVGProps } from "react";
 
-/** A small hand-set icon family: 24px grid, 1.75 stroke, round joins. */
+/** A small hand-set icon family: 24px grid, 1.6 stroke, round joins. */
 function Svg({ children, ...p }: SVGProps<SVGSVGElement>) {
   return (
-    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" {...p}>
+    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" {...p}>
       {children}
     </svg>
   );

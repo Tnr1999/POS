@@ -13,12 +13,12 @@
  *   surfaces .card  .panel  .tbl  .empty
  *   status   .badge + .badge-ok|warn|danger|brand|sun|info
  *   actions  .btn  .btn-brand  .btn-brand  .btn-danger  .btn-quiet  (.btn-sm / .btn-lg)
- *   inputs   .field  .label  .hint  .chip  .seg
+ *   inputs   .field  .label  .hint  .chip  .seg  .tabs
  *   overlay  dialog.sheet  (the only thing with a drop shadow)
  *
  * Scale: spacing 4/8/12/16/24/32/48 (Tailwind 1/2/3/4/6/8/12); type 12/14/16/18/24/32 + --text-hero;
- * weights 400 body, 500 label, 600 heading; radii --r-ctl 14 (controls), --r-card 18 (surfaces),
- * --r-sheet 24 (sheets), 999 (pills).
+ * weights 400 body, 500 label, 600 heading; radii --r-ctl 6 (controls, tags), --r-card 8 (surfaces),
+ * --r-sheet 12 (sheets), 999 (category pills). See DESIGN.md.
  */
 @theme {
   --color-paper: #f3eee5;
@@ -31,7 +31,8 @@
   /* control outlines (text fields): 3:1 against white so they read as controls */
   --color-bd: #8c7c69;
   /* quiet outline for secondary buttons and cards, whose labels already say what they are */
-  --color-edge: #d2c6b3;
+  --color-edge: #cfc2ae;
+  --color-line-strong: #cfc2ae;
   --color-brand: #b04a24;
   --color-brand-deep: #8a3818;
   --color-brand-wash: #f7e3d8;
@@ -62,9 +63,14 @@
   --color-info: #2f5d8a;
   --color-info-wash: #dce7f1;
 
-  --radius-sm: 10px;
-  --radius-md: 14px;
-  --radius-lg: 18px;
+  /* corners: 6 controls/tags, 8 cards/tickets, 12 sheets (rounded-xl and up all map here so nothing balloons) */
+  --radius-xs: 4px;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 8px;
+  --radius-2xl: 8px;
+  --radius-3xl: 12px;
 }
 
 :root[data-theme="dark"] {
@@ -78,6 +84,7 @@
   --color-line: #3a2f25;
   --color-bd: #85766a;
   --color-edge: #4a3c30;
+  --color-line-strong: #4a3c30;
   --color-brand: #e58a5c;
   --color-brand-deep: #efa07a;
   --color-brand-wash: #3a2118;
@@ -103,7 +110,7 @@
   --color-info-wash: #1b2b3b;
 }
 
-:root { --bw: 1px; --r-card: 18px; --r-ctl: 14px; --r-sheet: 24px; --shadow-overlay: 0 24px 48px -16px rgb(27 29 42 / .35); --text-hero: 3rem; }
+:root { --bw: 1px; --r-card: 8px; --r-ctl: 6px; --r-sheet: 12px; --shadow-overlay: 0 24px 48px -16px rgb(27 29 42 / .35); --text-hero: 3rem; }
 :root[data-theme="dark"] { --shadow-overlay: 0 24px 48px -16px rgb(0 0 0 / .7); }
 
 html {
@@ -166,6 +173,10 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 600; line-height: 1.
 .btn[aria-busy="true"] { cursor: progress; }
 /* the one main action on a page or sheet (also "charge") */
 .btn-brand { background: var(--color-brand); border-color: var(--color-brand); color: var(--color-onbrand); }
+/* underline tabs: a row of views, the current one marked by a brick rule (ManageTabs, kitchen lanes) */
+.tabs { display: flex; gap: .25rem; border-bottom: var(--bw) solid var(--color-line); overflow-x: auto; }
+.tabs > * { display: inline-flex; flex: 1 0 auto; align-items: center; justify-content: center; gap: .375rem; min-height: 2.75rem; padding: 0 1rem; margin-bottom: -1px; border-bottom: 2px solid transparent; font-weight: 500; color: var(--color-ink-soft); white-space: nowrap; }
+.tabs > [aria-selected="true"], .tabs > [aria-current="page"] { border-bottom-color: var(--color-brand); color: var(--color-ink); font-weight: 600; }
 .btn-danger { color: var(--color-chili-deep); border-color: var(--color-chili); background: transparent; }
 .btn-danger-solid { background: var(--color-chili-deep); border-color: var(--color-chili-deep); color: #fff; }
 .btn-quiet { border-color: transparent; background: transparent; }
@@ -196,14 +207,14 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 600; line-height: 1.
 /* data table: header row on a tint, hairline rows, numbers right-aligned with .num */
 .tbl { width: 100%; border-collapse: collapse; font-size: .9375rem; }
 .tbl th { padding: .625rem .875rem; text-align: left; font-size: .8125rem; font-weight: 600; color: var(--color-ink-soft); background: var(--color-paper-deep); }
-.tbl th:first-child { border-top-left-radius: 12px; border-bottom-left-radius: 12px; }
-.tbl th:last-child { border-top-right-radius: 12px; border-bottom-right-radius: 12px; }
+.tbl th:first-child { border-top-left-radius: 6px; border-bottom-left-radius: 6px; }
+.tbl th:last-child { border-top-right-radius: 6px; border-bottom-right-radius: 6px; }
 .tbl td { padding: .75rem .875rem; border-bottom: var(--bw) solid var(--color-line); vertical-align: middle; }
 .tbl tbody tr:last-child td { border-bottom: 0; }
 .tbl .r { text-align: right; }
 
 /* status badges: tint + dark text, never colour alone (always carries a word) */
-.badge { display: inline-flex; align-items: center; gap: .25rem; min-height: 1.5rem; padding: 0 .625rem; border-radius: 999px; font-size: .8125rem; font-weight: 600; line-height: 1; white-space: nowrap; background: var(--color-paper-deep); color: var(--color-ink-soft); }
+.badge { display: inline-flex; align-items: center; gap: .25rem; min-height: 1.5rem; padding: 0 .5rem; border-radius: 6px; font-size: .8125rem; font-weight: 600; line-height: 1; white-space: nowrap; background: var(--color-paper-deep); color: var(--color-ink-soft); }
 .badge-ok { background: var(--color-herb-wash); color: var(--color-herb); }
 .badge-warn { background: var(--color-mustard-wash); color: var(--color-mustard); }
 .badge-danger { background: var(--color-chili-wash); color: var(--color-chili-deep); }
@@ -232,8 +243,8 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 600; line-height: 1.
   font-weight: 500; white-space: nowrap; transition: background-color .15s ease-out, color .15s ease-out;
 }
 .chip[aria-pressed="true"], .chip[aria-selected="true"] { background: var(--color-sun); border-color: var(--color-sun); color: var(--color-onsun); font-weight: 600; }
-.seg { display: inline-flex; padding: 4px; gap: 4px; background: var(--color-paper-deep); border-radius: 16px; }
-.seg > * { display: inline-flex; align-items: center; min-height: 2.75rem; padding: 0 1.125rem; border-radius: 12px; font-weight: 500; color: var(--color-ink-soft); transition: background-color .15s ease-out; }
+.seg { display: inline-flex; padding: 3px; gap: 3px; background: var(--color-paper-deep); border-radius: 8px; }
+.seg > * { display: inline-flex; align-items: center; min-height: 2.75rem; padding: 0 1.125rem; border-radius: 6px; font-weight: 500; color: var(--color-ink-soft); transition: background-color .15s ease-out; }
 .seg > [aria-current="page"], .seg > [aria-pressed="true"], .seg > [aria-selected="true"] { background: var(--color-slip); color: var(--color-ink); font-weight: 600; }
 
 /* ---------- dialog as bottom sheet (mobile) / modal (desktop) ---------- */

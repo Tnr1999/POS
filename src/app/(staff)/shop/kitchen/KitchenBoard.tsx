@@ -118,9 +118,9 @@ export function KitchenBoard({ initial }: { initial: Initial }) {
           <EmptyState icon={<IconCheck />} title="ไม่มีออเดอร์ค้างในครัว" hint="ออเดอร์ใหม่จะขึ้นที่นี่เอง ไม่ต้องรีเฟรช" />
         ) : (
           <>
-            <div className="mb-4 min-[1200px]:hidden"><div className="seg w-full" role="tablist" aria-label="สถานะ">
+            <div className="mb-4 min-[1200px]:hidden"><div className="tabs" role="tablist" aria-label="สถานะ">
               {LANES.map(([k, label, , n]) => (
-                <button key={k} role="tab" aria-selected={lane === k} onClick={() => setLane(k)} className="flex flex-1 items-center justify-center gap-1.5 !px-2">{label} <span className="num">{n}</span></button>
+                <button key={k} role="tab" aria-selected={lane === k} onClick={() => setLane(k)} className="!px-2">{label} <span className="num">{n}</span></button>
               ))}
             </div></div>
             <div className="grid items-start gap-6 min-[1200px]:grid-cols-3">
