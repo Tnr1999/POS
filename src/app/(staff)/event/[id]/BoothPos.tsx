@@ -107,7 +107,7 @@ export function BoothPos({ initial, shop, sellerName }: { initial: Initial; shop
             <div className="flex items-center gap-2">
               <h1 className="min-w-0 truncate text-xl font-semibold leading-tight lg:text-2xl">{data.booth.name}</h1>
               <Link href="/event?pick=1" className="btn btn-sm shrink-0 !px-3" aria-label={`บูธ ${data.booth.name} เปลี่ยนบูธ`}><span className="bg-booth num grid h-6 min-w-6 place-items-center rounded px-1 text-sm font-bold" aria-hidden="true">{data.booth.prefix}</span>เปลี่ยน ▾</Link>
-              <p className="ml-auto shrink-0 text-right leading-tight"><span className="block text-xs text-ink-soft">คิวถัดไป</span><span className="num display block text-2xl font-bold">{data.nextQueue}</span></p>
+              <p className="ml-auto shrink-0 text-right leading-tight lg:hidden"><span className="block text-xs text-ink-soft">คิวถัดไป</span><span className="num display block text-2xl font-bold">{data.nextQueue}</span></p>
             </div>
             <div className="num flex flex-wrap items-center gap-x-3 text-[0.8125rem] leading-5 text-ink-soft" suppressHydrationWarning>
               <span className="max-sm:hidden">{shopClock(now)}</span>

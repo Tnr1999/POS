@@ -38,7 +38,7 @@ export function MenuCard({ item, qty, hint, maxed, onAdd, categories = [], photo
           )}
         </span>
         <span className="flex min-h-0 flex-1 flex-col gap-1 p-2.5">
-          <span className="line-clamp-2 block w-full break-words text-sm font-medium leading-tight">{item.name}</span>
+          <span className="line-clamp-2 block w-full break-words text-sm font-medium leading-[1.45]">{item.name}</span>
           {hint && <span className="block text-xs text-ink-soft">{hint}</span>}
           <span className={`num mt-auto whitespace-nowrap pt-1 text-base font-semibold leading-none ${out ? "line-through" : ""}`}>฿{baht(item.price)}</span>
         </span>
@@ -59,7 +59,7 @@ export function MenuCard({ item, qty, hint, maxed, onAdd, categories = [], photo
         <ItemIcon item={item} categories={categories} width={24} height={24} className={`shrink-0 ${out ? "text-ink-soft" : "text-brand"}`} />
       )}
       {qty > 0 && <span className="num absolute right-1.5 top-1.5 grid h-6 min-w-6 place-items-center rounded-md bg-brand px-1.5 text-sm font-bold text-onbrand" aria-hidden="true">{qty}</span>}
-      <span className="line-clamp-2 block w-full break-words text-sm font-medium leading-tight">{item.name}</span>
+      <span className="line-clamp-2 block w-full break-words text-sm font-medium leading-[1.45]">{item.name}</span>
       {hint && <span className="block text-xs text-ink-soft">{hint}</span>}
       <span className="mt-auto flex w-full flex-wrap items-baseline justify-between gap-x-1 gap-y-1">
         <span className="num whitespace-nowrap text-base font-semibold leading-none">฿{baht(item.price)}</span>
