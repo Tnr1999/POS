@@ -31,10 +31,10 @@ export function Dashboard({ r, period }: { r: Report; period: string }) {
         <p className="text-sm font-medium text-ink-faint">ยอดขายรวม · <span className="num">{period}</span></p>
         <p className="num display mt-1 text-[2rem] font-bold leading-tight md:text-5xl">฿{baht(r.total)}</p>
         <dl className="num mt-4 grid grid-cols-3 divide-x divide-line border-t border-line pt-3">
-          {([["จำนวนบิล", String(r.bills)], ["เฉลี่ยต่อบิล", `฿${baht(r.average)}`], ["ชิ้นที่ขาย", String(r.itemsSold)]] as const).map(([k, v], i) => (
+          {([["จำนวนบิล", String(r.bills)], ["เฉลี่ยต่อบิล", `฿${baht(Math.round(r.average / 100) * 100)}`], ["ชิ้นที่ขาย", String(r.itemsSold)]] as const).map(([k, v], i) => (
             <div key={k} className={i === 0 ? "pr-3" : "px-3"}>
-              <dt className="text-sm text-ink-faint">{k}</dt>
-              <dd className="display mt-0.5 text-xl font-semibold md:text-2xl">{v}</dd>
+              <dt className="whitespace-nowrap text-sm text-ink-faint">{k}</dt>
+              <dd className="display mt-0.5 whitespace-nowrap text-xl font-semibold md:text-2xl">{v}</dd>
             </div>
           ))}
         </dl>

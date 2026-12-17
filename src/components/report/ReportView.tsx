@@ -12,7 +12,7 @@ import { closesBetween } from "@/server/closing";
 import { auditBetween, salesByPerson } from "@/server/audit";
 import { dateTime } from "@/lib/time";
 import type { ReportArea } from "@/server/reports";
-import { PageContainer } from "@/components/ui";
+import { Badge, PageContainer } from "@/components/ui";
 
 const ymd = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -47,6 +47,9 @@ export async function ReportView({ area, searchParams }: { area: ReportArea; sea
     area === "event" ? salesByPerson(from, to, boothId) : Promise.resolve([]),
     area === "event" ? auditBetween(from, to, boothId) : Promise.resolve([]),
   ]);
+  // per booth and day, the most recent count is the one that counts; older ones are shown faded
+  const latestClose = new Map<string, string>();
+  for (const c of [...closes].sort((a, b) => +new Date(a.createdAt) - +new Date(b.createdAt))) latestClose.set(`${c.boothId}|${c.day}`, c.id);
   const boothName = new Map(booths.map((b) => [b.id as string | null, b.name]));
   const base = `/${area}/reports`;
   // Keeps the chosen period when switching booth, and the booth when switching period.
@@ -149,8 +152,8 @@ export async function ReportView({ area, searchParams }: { area: ReportArea; sea
             ) : (
               <ul className="num divide-y divide-line">
                 {closes.map((c) => (
-                  <li key={c.id} className="flex flex-wrap items-baseline gap-x-4 gap-y-0.5 py-2">
-                    <span className="min-w-0 flex-1">{boothName.get(c.boothId) ?? "บูธที่ลบแล้ว"} <span className="text-ink-faint">· {c.day} · {dateTime(c.createdAt)}{c.staffName ? ` · ${c.staffName}` : ""}</span>{c.note && <span className="block text-sm text-ink-soft">{c.note}</span>}</span>
+                  <li key={c.id} className={`flex flex-wrap items-baseline gap-x-4 gap-y-0.5 py-2 ${latestClose.get(`${c.boothId}|${c.day}`) === c.id ? "" : "opacity-60"}`}>
+                    <span className="min-w-0 flex-1">{boothName.get(c.boothId) ?? "บูธที่ลบแล้ว"}{latestClose.get(`${c.boothId}|${c.day}`) === c.id && <Badge tone="ok" className="ml-2">ล่าสุด</Badge>} <span className="text-ink-faint">· {c.day} · {dateTime(c.createdAt)}{c.staffName ? ` · ${c.staffName}` : ""}</span>{c.note && <span className="block text-sm text-ink-soft">{c.note}</span>}</span>
                     <span className="text-sm text-ink-faint">ควรมี ฿{baht(c.expected)} · นับได้ ฿{baht(c.counted)}</span>
                     <DiffText diff={c.diff} className="w-28 text-right" />
                   </li>

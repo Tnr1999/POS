@@ -59,8 +59,8 @@ export function BoothClosePanel({ boothId, cashSales, closes, today }: { boothId
       <section className="card p-4 md:p-5" aria-labelledby="close-h">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0">
-            <h2 id="close-h" className="text-lg font-semibold">ปิดยอดบูธ</h2>
-            <p className="text-sm text-ink-soft">นับเงินสดในลิ้นชักแล้วบันทึก เจ้าของดูย้อนหลังได้</p>
+            <h2 id="close-h" className="text-lg font-semibold leading-normal">ปิดยอดบูธ</h2>
+            <p className="mt-0.5 text-sm leading-normal text-ink-soft">นับเงินสดในลิ้นชักแล้วบันทึก เจ้าของดูย้อนหลังได้</p>
           </div>
           <button type="button" className="btn btn-brand btn-lg w-full sm:w-auto" onClick={() => setOpen(true)}>ปิดยอดบูธ</button>
         </div>

@@ -16,6 +16,12 @@ export function SalesBars({ points, hourly }: { points: Point[]; hourly: boolean
   const shown = points.find((p) => p.label === sel) ?? peak;
   const name = (p: Point) => (hourly ? `${p.label}:00 น.` : `วันที่ ${Number(p.label.slice(8))}/${Number(p.label.slice(5, 7))}`);
   const dense = points.length > 8;
+  // tap or drag anywhere in the chart: the bar is found from the x position, so narrow bars are no harder to hit
+  const pick = (e: React.PointerEvent<HTMLDivElement>) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    const i = Math.min(points.length - 1, Math.max(0, Math.floor(((e.clientX - r.left) / r.width) * points.length)));
+    setSel(points[i].label);
+  };
 
   return (
     <figure>
@@ -25,7 +31,10 @@ export function SalesBars({ points, hourly }: { points: Point[]; hourly: boolean
         <span className="font-semibold">฿{baht(shown.total)}</span>
         {shown === peak && sel === null && <span className="text-sm text-ink-faint"> · สูงสุด</span>}
       </p>
-      <div className="flex h-40 items-end gap-px sm:gap-1" role="group" aria-label={`กราฟยอดขาย สูงสุด ${name(peak)} ${baht(peak.total)} บาท`}>
+      <div
+        className="flex h-40 touch-pan-y items-end gap-px sm:gap-1"
+        onPointerDown={pick} onPointerMove={(e) => { if (e.buttons > 0 || e.pointerType === "touch") pick(e); }}
+        role="group" aria-label={`กราฟยอดขาย สูงสุด ${name(peak)} ${baht(peak.total)} บาท`}>
         {points.map((p) => (
           <button
             key={p.label} type="button" onClick={() => setSel(p.label)} onFocus={() => setSel(p.label)}
