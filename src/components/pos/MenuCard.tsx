@@ -13,13 +13,13 @@ type Cat = { id: string; name: string; station?: string | null };
  * One dish on the till, kept short so a phone shows a dozen: a photo (or a food icon) in a small tile, the name and the price.
  * Selecting it rings it in the brand colour with a count badge; a stock tag says when it is running out.
  */
-export function MenuCard({ item, qty, hint, maxed, onAdd, categories = [], photo = false }: { item: CardItem; qty: number; hint?: string; maxed?: boolean; onAdd: () => void; categories?: Cat[]; /** photo mode: a 4:3 picture on top of every card (a food icon stands in when there is none) */ photo?: boolean }) {
+export function MenuCard({ item, qty, hint, maxed, onAdd, categories = [], photo = false, cafe = false }: { item: CardItem; qty: number; hint?: string; maxed?: boolean; onAdd: () => void; categories?: Cat[]; /** shop-only look: softer 14px tile, round count badge, stock tag bottom-right */ cafe?: boolean; /** photo mode: a 4:3 picture on top of every card (a food icon stands in when there is none) */ photo?: boolean }) {
   const out = item.trackStock && item.stock <= 0;
   const low = !out && item.trackStock && isLow(item.stock);
   if (photo) {
     return (
       <button
-        className={`relative flex h-full w-full flex-col overflow-hidden rounded-lg bg-slip text-left transition-[transform] duration-150 ease-out active:scale-[.98] disabled:cursor-not-allowed ${out ? "border border-dashed border-bd text-ink-soft" : qty > 0 ? "border border-brand ring-1 ring-brand" : "border border-line-strong hover:border-bd"}`}
+        className={`relative flex h-full w-full flex-col overflow-hidden ${cafe ? "rounded-[14px]" : "rounded-lg"} bg-slip text-left transition-[transform] duration-150 ease-out active:scale-[.98] disabled:cursor-not-allowed ${out ? "border border-dashed border-bd text-ink-soft" : qty > 0 ? "border border-brand ring-1 ring-brand" : "border border-line-strong hover:border-bd"}`}
         onClick={onAdd}
         disabled={out || maxed}
         aria-label={`เพิ่ม ${item.name} ราคา ${baht(item.price)} บาท${qty > 0 ? ` ในออเดอร์ ${qty}` : ""}${out ? " หมดแล้ว" : ""}`}
@@ -27,9 +27,9 @@ export function MenuCard({ item, qty, hint, maxed, onAdd, categories = [], photo
         <span className="relative block aspect-[4/3] w-full shrink-0 overflow-hidden bg-paper-deep 2xl:max-h-[7.5rem]">
           <MenuImg src={item.imageUrl} width={400} height={300} className={`absolute inset-0 h-full w-full object-cover ${out ? "opacity-50 grayscale" : ""}`}
             fallback={<span className="absolute inset-0 grid place-items-center text-ink-faint"><ItemIcon item={item} categories={categories} width={26} height={26} /></span>} />
-          {qty > 0 && <span className="num absolute right-1.5 top-1.5 grid h-6 min-w-6 place-items-center rounded-md border-[1.5px] border-slip bg-brand px-1.5 text-sm font-bold text-onbrand" aria-hidden="true">{qty}</span>}
+          {qty > 0 && <span className={`num absolute right-1.5 top-1.5 grid h-6 min-w-6 place-items-center border-[1.5px] border-slip bg-brand px-1.5 text-sm font-bold text-onbrand ${cafe ? "rounded-full" : "rounded-md"}`} aria-hidden="true">{qty}</span>}
           {item.trackStock && (
-            <span className={`num absolute bottom-1.5 left-1.5 whitespace-nowrap rounded px-1.5 py-1 text-xs font-semibold leading-none ${out ? "bg-ink text-paper" : low ? "bg-slip text-chili-deep" : "bg-slip text-ink-soft"}`}>{out ? "หมด" : `เหลือ ${item.stock}`}</span>
+            <span className={`num absolute bottom-1.5 ${cafe ? "right-1.5 rounded-full px-2" : "left-1.5 rounded px-1.5"} whitespace-nowrap py-1 text-xs font-semibold leading-none ${out ? "bg-ink text-paper" : low ? "bg-slip text-chili-deep" : "bg-slip text-ink-soft"}`}>{out ? "หมด" : `เหลือ ${item.stock}`}</span>
           )}
         </span>
         <span className="flex min-h-0 flex-1 flex-col gap-1 px-2 pb-2 pt-1.5">
@@ -63,7 +63,7 @@ export function MenuCard({ item, qty, hint, maxed, onAdd, categories = [], photo
 }
 
 /** The row of category pills above the menu: icon + name on one line, scrolling sideways; the chosen one turns yellow. */
-export function CategoryTiles({ categories, value, onChange }: { categories: Cat[]; value: string; onChange: (id: string) => void }) {
+export function CategoryTiles({ categories, value, onChange, counts }: { categories: Cat[]; value: string; onChange: (id: string) => void; /** shop-only look: dark chosen pill with a dish count after the name (id → count, "all" included) */ counts?: Record<string, number> }) {
   const all = [{ id: "all", name: "ทั้งหมด", station: null as string | null }, ...categories];
   const iconed = distinctIconIds(categories);
   return (
@@ -73,10 +73,11 @@ export function CategoryTiles({ categories, value, onChange }: { categories: Cat
         return (
           <button
             key={c.id} role="tab" aria-selected={on} onClick={() => onChange(c.id)}
-            className={`inline-flex h-11 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-4 text-sm font-medium transition-colors ${on ? "bg-sun text-onsun ring-2 ring-ink" : "bg-slip text-ink-soft ring-1 ring-line hover:text-ink"}`}
+            className={`inline-flex h-11 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-4 text-sm font-medium transition-colors ${on ? (counts ? "bg-ink text-paper" : "bg-sun text-onsun ring-2 ring-ink") : "bg-slip text-ink-soft ring-1 ring-line hover:text-ink"}`}
           >
             {c.id === "all" ? <IconAll width={18} height={18} /> : iconed.has(c.id) ? <CategoryIcon name={c.name} station={c.station} width={18} height={18} /> : null}
             {c.name}
+            {counts && <span className={`num text-[0.8125rem] font-normal ${on ? "text-paper/70" : "text-ink-faint"}`}>{counts[c.id] ?? 0}</span>}
           </button>
         );
       })}
