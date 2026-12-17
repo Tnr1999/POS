@@ -69,7 +69,7 @@ export function DeleteItem({ id, name }: { id: string; name: string }) {
       className="btn btn-quiet btn-sm text-chili-deep"
       label="ลบเมนูนี้"
       title={`ลบ “${name}”?`}
-      message="บิลเก่ายังเก็บชื่อและราคาเดิมไว้ครบ ไม่กระทบรายงาน ถ้าแค่ไม่อยากขายชั่วคราว ให้เอาติ๊ก “เปิดขาย” ออกแทน"
+      message="บิลเก่ายังเก็บชื่อและราคาเดิมไว้ครบ ไม่กระทบรายงาน ถ้าแค่ไม่อยากขายชั่วคราว ให้ปิดสวิตช์ “เปิดขาย” แทน"
       confirmLabel="ลบเมนู"
       onConfirm={() => deleteItemAction(id)}
     />

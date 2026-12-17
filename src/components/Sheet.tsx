@@ -41,14 +41,14 @@ export function Sheet({
     >
       {open && (
         <>
-          <header className="flex items-center justify-between gap-3 border-b border-line px-4 py-3">
+          <header className="flex items-center justify-between gap-3 border-b border-line px-4 py-3 short:py-1.5">
             <h2 className="text-xl">{title}</h2>
             <button type="button" className="btn btn-quiet !min-h-11 !w-11 !p-0" onClick={onClose} aria-label="ปิด">
               <IconClose />
             </button>
           </header>
           <div className={full ? "flex min-h-0 flex-1 flex-col overflow-hidden" : "min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-3 md:py-4"}>{children}</div>
-          {footer && <footer className="safe-b border-t border-line bg-slip px-4 pt-3">{footer}</footer>}
+          {footer && <footer className="safe-b border-t border-line bg-slip px-4 pt-3 short:pt-1.5">{footer}</footer>}
         </>
       )}
     </dialog>

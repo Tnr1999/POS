@@ -61,8 +61,8 @@ export function AreaShell({ area, role, shopName, userName, switchable = false, 
           <span className="whitespace-nowrap text-[0.75rem] font-semibold leading-tight short:max-lg:sr-only 2xl:text-base"><span className="block whitespace-nowrap">{AREA_NAME[area]}</span><span className="hidden truncate text-xs font-normal text-ink-faint 2xl:block">{shopName}</span></span>
         </div>
         {otherArea && (
-          <Link href={otherArea.href} className="mb-3 flex min-h-11 short:max-lg:hidden w-full items-center justify-center gap-1.5 rounded-xl border border-line px-1 text-[0.6875rem] font-medium text-ink-soft hover:border-brand hover:text-ink 2xl:text-sm" aria-label={otherArea.label}>
-            <IconSwap width={16} height={16} aria-hidden="true" /> <span className="2xl:hidden">{AREA_NAME[other]}</span><span className="hidden 2xl:inline">{otherArea.label}</span>
+          <Link href={otherArea.href} className="mb-3 flex min-h-11 short:max-lg:hidden w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-line px-1 text-[0.6875rem] font-medium text-ink-soft hover:border-brand hover:text-ink 2xl:text-sm" aria-label={otherArea.label}>
+            <IconSwap width={16} height={16} aria-hidden="true" className="max-2xl:hidden" /><span className="2xl:hidden">{AREA_NAME[other]}</span><span className="hidden 2xl:inline">{otherArea.label}</span>
           </Link>
         )}
         <nav className="flex w-full flex-col items-center gap-1" aria-label="เมนูหลัก">

@@ -18,9 +18,13 @@ function Group({ title, children }: { title: string; children: React.ReactNode }
 /** Shop details in groups; the save button appears (sticky) only once something has been edited. */
 export function SettingsForm({ shop }: { shop: S }) {
   const [dirty, setDirty] = useState(false);
+  const check = (f: HTMLFormElement) => {
+    const v = (n: string) => (f.elements.namedItem(n) as HTMLInputElement).value;
+    setDirty(v("name") !== shop.name || v("service") !== String(shop.service || "") || v("promptPayId") !== shop.promptPayId || v("footer") !== shop.footer);
+  };
   return (
     <ActionForm action={saveSettingsAction} onSuccess={() => setDirty(false)}>
-      <div onInput={() => setDirty(true)}>
+      <div onInput={(e) => { const f = (e.target as HTMLInputElement).form; if (f) check(f); }}>
         <Group title="ร้าน">
           <div>
             <label className="label" htmlFor="s-name">ชื่อร้าน (แสดงบนหน้าสั่งอาหารและใบเสร็จ)</label>
