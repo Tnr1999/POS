@@ -185,7 +185,7 @@ export function SellScreen({ initial, menu, shop, start }: { initial: Initial; m
     <>
       <OnlineBanner stale={stale} />
       <div className="lg:grid lg:grid-cols-[1fr_21.25rem] 2xl:mx-auto 2xl:max-w-[80rem] 2xl:grid-cols-[1fr_23.75rem]">
-        <section className="min-w-0 px-4 pb-40 pt-3 lg:px-6 lg:pb-8 short:pb-24 short:pt-3">
+        <section className="min-w-0 px-4 pb-[calc(var(--nav-h)+6rem)] pt-3 lg:px-6 lg:pb-8 short:pb-24 short:pt-3">
           <header className="flex flex-wrap items-center gap-3">
             <h1 className="mr-auto text-2xl font-semibold max-sm:sr-only lg:text-3xl short:sr-only">สั่งอาหาร</h1>
             <div className="relative w-full sm:w-72">
@@ -216,7 +216,8 @@ export function SellScreen({ initial, menu, shop, start }: { initial: Initial; m
       </div>
 
       {/* phone: a bar above the bottom nav opens the order */}
-      <div className="no-print fixed inset-x-0 bottom-[4.5rem] z-30 flex items-center gap-3 border-t border-line bg-slip px-3 py-2 sm:px-4 lg:hidden short:bottom-0 short:left-16">
+      {(count > 0 || existing) && (
+      <div className="no-print fixed inset-x-0 bottom-[var(--nav-h)] z-30 flex items-center gap-3 border-t border-line bg-slip px-3 py-2 sm:px-4 lg:hidden short:bottom-0 short:left-16">
         <button className="min-h-12 min-w-0 flex-1 text-left" onClick={() => setPhoneCart(true)} disabled={count === 0 && !existing} aria-label="ดูออเดอร์">
           <span className="block truncate text-sm text-ink-soft">
             {chosen || existing ? <strong className="font-semibold text-ink">{destLabel}</strong> : <strong className="font-semibold text-chili-deep">ยังไม่เลือกโต๊ะ</strong>} · {count === 0 ? (existing ? "บิลเดิม" : "ยังไม่ได้เลือก") : `${count} ชิ้น`}
@@ -231,6 +232,7 @@ export function SellScreen({ initial, menu, shop, start }: { initial: Initial; m
           <button className="btn btn-brand btn-lg shrink-0 sm:min-w-[12.5rem]" onClick={() => setPickTable(true)} disabled={count === 0}>เลือกโต๊ะ</button>
         )}
       </div>
+      )}
       <Sheet side open={phoneCart} onClose={() => setPhoneCart(false)} title="ออเดอร์">
         <div className="-mx-4 -my-4 flex min-h-[50vh] flex-col">{orderPanel}</div>
       </Sheet>
