@@ -44,7 +44,7 @@ export function PosBoard({ initial, shop }: { initial: Initial; shop: ShopPay })
   return (
     <>
       <OnlineBanner stale={stale} />
-      <PageContainer width="xl">
+      <PageContainer width="tool">
         <PageHeader
           title="บิลและโต๊ะ"
           actions={<Link href="/shop" className="btn"><IconBag width={20} height={20} /> สั่งอาหาร</Link>}
@@ -63,7 +63,7 @@ export function PosBoard({ initial, shop }: { initial: Initial; shop: ShopPay })
             hint={data.orders.length === 0 ? "เลือกโต๊ะว่างด้านล่าง หรือรอลูกค้าสแกน QR สั่งอาหาร" : "ลองเลือกหมวดอื่น"}
           />
         ) : (
-          <div className="grid items-start gap-4 lg:grid-cols-[minmax(min(17rem,40vw),min(26.25rem,45vw))_minmax(0,1fr)]">
+          <div className="grid items-start gap-4 lg:grid-cols-[minmax(min(17rem,40vw),min(26.25rem,45vw))_minmax(0,1fr)] 2xl:grid-cols-[clamp(420px,26vw,520px)_minmax(0,1fr)]">
             <ul className={`card divide-y divide-line overflow-hidden ${showDetail ? "hidden lg:block" : ""}`} aria-label="รายการบิล">
               {shown.map((o) => {
                 const waiting = o.items.filter((i) => i.status === "PENDING");
@@ -93,7 +93,7 @@ export function PosBoard({ initial, shop }: { initial: Initial; shop: ShopPay })
                 );
               })}
             </ul>
-            <div className={`min-w-0 ${showDetail ? "" : "hidden lg:block"}`}>
+            <div className={`min-w-0 2xl:max-w-[53.75rem] ${showDetail ? "" : "hidden lg:block"}`}>
               <div className="mb-2 lg:hidden">
                 <button type="button" className="btn btn-quiet btn-sm" onClick={() => setSel(null)}>
                   <IconChevronLeft width={18} height={18} aria-hidden="true" /> กลับไปรายการบิล

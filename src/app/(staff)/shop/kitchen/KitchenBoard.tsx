@@ -101,7 +101,7 @@ export function KitchenBoard({ initial }: { initial: Initial }) {
   return (
     <>
       <OnlineBanner stale={stale} />
-      <PageContainer width="xl">
+      <PageContainer width="tool" className="min-[1280px]:flex min-[1280px]:h-dvh min-[1280px]:flex-col">
         <PageHeader
           title="ครัว"
           actions={
@@ -126,14 +126,15 @@ export function KitchenBoard({ initial }: { initial: Initial }) {
                 <button key={k} role="tab" aria-selected={lane === k} onClick={() => setLane(k)} className="!px-2">{label} <span className="num">{n}</span></button>
               ))}
             </div></div>
-            <div className="grid items-start gap-6 min-[1280px]:grid-cols-3">
+            <div className="grid items-start gap-6 min-[1280px]:min-h-0 min-[1280px]:flex-1 min-[1280px]:grid-cols-3 min-[1280px]:grid-rows-1 min-[1280px]:items-stretch">
               {LANES.map(([k, label, tone, , list = lanes[k]]) => (
-                <section key={k} aria-label={label} className={lane === k ? "" : "hidden min-[1280px]:block"}>
-                  <h2 className="mb-3 hidden items-center gap-2 text-lg min-[1280px]:flex">{label} <Badge tone={tone} className="num">{list.length} บิล</Badge></h2>
+                <section key={k} aria-label={label} className={`${lane === k ? "" : "hidden"} min-[1280px]:flex min-[1280px]:min-h-0 min-[1280px]:flex-col`}>
+                  <h2 className={`mb-3 hidden shrink-0 items-center gap-2 border-b-2 pb-2 text-lg min-[1280px]:flex ${k === "PENDING" ? "border-brand" : "border-line-strong"}`}>{label} <Badge tone={tone} className="num">{list.length} บิล</Badge></h2>
+                  <div className="min-[1280px]:min-h-0 min-[1280px]:flex-1 min-[1280px]:overflow-y-auto min-[1280px]:pr-1">
                   {list.length === 0 ? (
                     <p className="empty">ไม่มีรายการ{label}</p>
                   ) : (
-                    <div className="grid items-start gap-4 [grid-template-columns:repeat(auto-fill,minmax(min(100%,18.75rem),1fr))] 2xl:[grid-template-columns:repeat(auto-fill,minmax(20rem,22.5rem))]">
+                    <div className="grid items-start gap-4 [grid-template-columns:repeat(auto-fill,minmax(min(100%,18.75rem),1fr))]">
                       {list.map((g) => {
                         const oldest = Math.max(...g.items.map((i) => ageMinutes(i.createdAt, now)));
                         const late = oldest >= LATE_AFTER_MIN;
@@ -171,6 +172,7 @@ export function KitchenBoard({ initial }: { initial: Initial }) {
                       })}
                     </div>
                   )}
+                  </div>
                 </section>
               ))}
             </div>

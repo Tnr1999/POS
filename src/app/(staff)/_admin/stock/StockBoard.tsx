@@ -39,7 +39,7 @@ export function StockBoard({ items, moves, isBooth }: { items: Item[]; moves: Mo
 
   return (
     <>
-      <div className="grid min-w-0 grid-cols-1 gap-6 min-[1200px]:grid-cols-[minmax(0,1fr)_25rem] min-[1200px]:items-start">
+      <div className="grid min-w-0 grid-cols-1 gap-6 min-[1200px]:grid-cols-[minmax(0,1fr)_25rem] min-[1200px]:items-start 2xl:grid-cols-[minmax(0,1fr)_clamp(380px,24vw,420px)]">
         <div className="min-w-0">
           {isBooth && booths.length > 1 && (
             <div className="hscroll mb-3 flex gap-2 overflow-x-auto" role="group" aria-label="บูธ">
