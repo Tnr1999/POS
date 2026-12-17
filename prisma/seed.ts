@@ -46,7 +46,7 @@ async function main() {
   let catSort = 0;
   let itemSort = 0;
   for (const [catName, items] of Object.entries(menu)) {
-    const cat = await prisma.category.create({ data: { name: catName, sort: catSort++ } });
+    const cat = await prisma.category.create({ data: { name: catName, sort: catSort++, station: catName === "เครื่องดื่ม" ? "BAR" : "KITCHEN" } });
     for (const it of items) {
       const created = await prisma.menuItem.create({
         data: {
