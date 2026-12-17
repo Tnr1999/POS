@@ -42,6 +42,10 @@ export function CheckoutSheet({ order, latest, shop, onClose, onPaid }: { order:
   const [done, setDone] = useState<{ orderId: string; total: number; change: number } | null>(null);
   const [pending, start] = useTransition();
   const [discountOpen, setDiscountOpen] = useState(false);
+  // The on-screen keypad types into whichever of the two amount fields was touched last (received by default).
+  const [focused, setFocused] = useState<"received" | "discount">("received");
+  const target = discountOpen ? focused : "received";
+  const activeRing = (f: "received" | "discount") => (discountOpen && target === f ? " !border-brand ring-2 ring-brand/40" : "");
 
   const discount = parseBaht(discountText || "0") ?? 0;
   const t = useMemo(
@@ -131,7 +135,7 @@ export function CheckoutSheet({ order, latest, shop, onClose, onPaid }: { order:
           <p className="num display text-4xl font-bold leading-none md:text-[64px]">฿{baht(t.total)}</p>
         </div>
         <div className="text-right md:mt-3 md:text-center">
-          <button type="button" className="btn btn-sm btn-quiet" aria-expanded={discountOpen} onClick={() => setDiscountOpen((o) => !o)}>
+          <button type="button" className="btn btn-sm btn-quiet" aria-expanded={discountOpen} onClick={() => { setDiscountOpen((o) => !o); setFocused(discountOpen ? "received" : "discount"); }}>
             {discountOpen ? "ซ่อนส่วนลด" : t.discount > 0 ? "แก้ส่วนลด" : "ใส่ส่วนลด"}
           </button>
         </div>
@@ -145,7 +149,7 @@ export function CheckoutSheet({ order, latest, shop, onClose, onPaid }: { order:
         <div className="mt-2 rounded-xl bg-paper-deep p-3">
           <label className="flex items-center justify-center gap-2 text-sm" htmlFor="discount">
             ส่วนลด (บาท)
-            <input id="discount" className="field num !min-h-11 !w-28 text-right" inputMode="decimal" placeholder="0" value={discountText} onChange={(e) => setDiscountText(e.target.value)} aria-invalid={parseBaht(discountText || "0") === null} />
+            <input id="discount" className={`field num !min-h-11 !w-28 text-right${activeRing("discount")}`} inputMode="none" onFocus={() => setFocused("discount")} placeholder="0" value={discountText} onChange={(e) => setDiscountText(e.target.value)} aria-invalid={parseBaht(discountText || "0") === null} />
           </label>
         </div>
       )}
@@ -166,14 +170,14 @@ export function CheckoutSheet({ order, latest, shop, onClose, onPaid }: { order:
         <div className="mt-2 md:mt-5 md:grid md:grid-cols-[1fr_20rem] md:items-start md:gap-6">
           <div>
             <label htmlFor="received" className="label max-md:sr-only">รับเงินมา (บาท)</label>
-            <input id="received" className="field num !min-h-11 text-right text-3xl font-bold placeholder:font-normal placeholder:text-ink-faint/50 md:!min-h-14" inputMode="none" placeholder="รับมาเท่าไร" value={receivedText} onChange={(e) => setReceivedText(e.target.value)} />
+            <input id="received" className={`field num !min-h-11 text-right text-3xl font-bold placeholder:font-normal placeholder:text-ink-faint/50 md:!min-h-14${activeRing("received")}`} inputMode="none" onFocus={() => setFocused("received")} placeholder="รับมาเท่าไร" value={receivedText} onChange={(e) => setReceivedText(e.target.value)} />
             <div className="mt-2 grid grid-cols-4 gap-2">
               {cashShortcuts(t.total).slice(0, 4).map((v) => (
                 <button key={v} type="button" className="btn num !min-h-11 font-semibold" onClick={() => setReceivedText(String(v / 100))}>{v === t.total ? "พอดี" : `฿${baht(v)}`}</button>
               ))}
             </div>
           </div>
-          <Keypad value={receivedText} onChange={setReceivedText} />
+          <Keypad value={target === "discount" ? discountText : receivedText} onChange={target === "discount" ? setDiscountText : setReceivedText} allowDot={target === "discount"} />
         </div>
       )}
 

@@ -121,7 +121,11 @@ html {
 }
 body { min-height: 100dvh; overscroll-behavior-y: none; -webkit-tap-highlight-color: transparent; }
 /* in the base layer so utilities such as text-brand still win on buttons */
-@layer base { button, input, select, textarea { font: inherit; color: inherit; } }
+@layer base {
+  button, input, select, textarea { font: inherit; color: inherit; }
+  /* iOS Safari zooms the page when a focused field is under 16px, so fields never inherit a smaller size (a bigger utility like text-3xl still wins). */
+  input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"]), select, textarea { font-size: 1rem; }
+}
 button, a, label[for], summary { touch-action: manipulation; }
 button { cursor: pointer; }
 button:disabled { cursor: not-allowed; }

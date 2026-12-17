@@ -123,7 +123,7 @@ export function ItemForm({ area = "shop", categories, booths = [], item, default
         <div className="sm:col-span-2">
           <label className="label" htmlFor={`o-${k}`}>ตัวเลือกตอนขาย (ไม่บังคับ)</label>
           <textarea
-            id={`o-${k}`} name="options" rows={3} className="field !min-h-24 py-3 font-mono text-[.95rem]" spellCheck={false}
+            id={`o-${k}`} name="options" rows={3} className="field !min-h-24 py-3 font-mono text-base" spellCheck={false}
             defaultValue={optionsToText(readOptions(item?.options))}
             placeholder={"ความหวาน* : หวานปกติ | หวานน้อย | ไม่หวาน\nท็อปปิ้ง+ : ไข่มุก +10 | วิปครีม +15"}
           />
