@@ -34,7 +34,7 @@ export default async function BoothsAdmin() {
           <li key={b.id} className="relative">
             <div className="absolute right-12 top-2.5 z-10"><BoothSwitch booth={{ id: b.id, name: b.name, prefix: b.prefix, active: b.active }} /></div>
             <details className="group">
-              <summary className="relative flex min-h-16 cursor-pointer list-none items-center gap-3 py-2 pl-4 pr-32 hover:bg-paper-deep/60 sm:pr-44 [&::-webkit-details-marker]:hidden">
+              <summary className="relative flex min-h-16 cursor-pointer list-none items-center gap-3 py-2 pl-4 pr-44 hover:bg-paper-deep/60 [&::-webkit-details-marker]:hidden">
                 <span className="display grid h-11 w-11 shrink-0 place-items-center rounded-xl text-xl font-bold text-white" style={{ background: boothColor(b.prefix) }} aria-hidden="true">{b.prefix || letterOf(b.name)}</span>
                 <span className="min-w-0 flex-1">
                   <span className={`block font-medium ${b.active ? "" : "text-ink-faint line-through"}`}>{b.name}</span>

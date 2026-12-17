@@ -87,7 +87,7 @@ export function PosBoard({ initial, shop }: { initial: Initial; shop: ShopPay })
                     >
                       <span className="min-w-0 flex-1">
                         <span className="display block truncate text-lg leading-tight">{o.tableName ?? "กลับบ้าน"}</span>
-                        <span className="num text-sm text-ink-faint">#{o.no}{waiting.length > 0 ? ` · ${mins < 1 ? "เพิ่งสั่ง" : `รอ ${ageText(mins)}`}` : ""}</span>
+                        <span className="num text-sm text-ink-soft">#{o.no}{waiting.length > 0 ? ` · ${mins < 1 ? "เพิ่งสั่ง" : `รอ ${ageText(mins)}`}` : ""}</span>
                       </span>
                       <span className="flex flex-col items-end gap-1">
                         <span className="num display text-lg">฿{baht(total)}</span>

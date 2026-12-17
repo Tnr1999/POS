@@ -89,19 +89,23 @@ export const areaBooth = (area: Area) => (area === "shop" ? { boothId: null } : 
 
 /** `area`: shop = the restaurant's own menu, event = items that belong to a booth. */
 export async function stockOverview(area: Area) {
-  const [items, movements] = await Promise.all([
-    prisma.menuItem.findMany({
-      where: { trackStock: true, ...areaBooth(area) },
-      orderBy: [{ stock: "asc" }, { name: "asc" }],
-      select: { id: true, name: true, stock: true, active: true, booth: { select: { name: true } } },
-    }),
-    prisma.stockMovement.findMany({
-      where: { menuItem: areaBooth(area) },
-      orderBy: { createdAt: "desc" },
-      take: 40,
-      select: { id: true, menuItemId: true, reason: true, delta: true, balance: true, note: true, createdAt: true, menuItem: { select: { name: true } } },
-    }),
-  ]);
+  const items = await prisma.menuItem.findMany({
+    where: { trackStock: true, ...areaBooth(area) },
+    orderBy: [{ stock: "asc" }, { name: "asc" }],
+    select: { id: true, name: true, stock: true, active: true, booth: { select: { name: true } } },
+  });
+  // History is read per item (newest 8 each) so a quiet item never loses its entries to busy ones.
+  const perItem = await Promise.all(
+    items.map((it) =>
+      prisma.stockMovement.findMany({
+        where: { menuItemId: it.id },
+        orderBy: { createdAt: "desc" },
+        take: 8,
+        select: { id: true, menuItemId: true, reason: true, delta: true, balance: true, note: true, createdAt: true },
+      }),
+    ),
+  );
+  const movements = perItem.flat();
   return { items, movements };
 }
 

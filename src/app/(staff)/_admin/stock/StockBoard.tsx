@@ -129,9 +129,9 @@ function AdjustPanel({ item, moves, idp }: { item: Item; moves: Move[]; idp: str
         <div>
           <label htmlFor={`${id}-v`} className="label">{mode === "RESTOCK" ? "จำนวนที่เติมเข้า" : "จำนวนที่นับได้จริง"}</label>
           <div className="flex items-center gap-2">
-            <button type="button" className="btn !w-11 !px-0" aria-label="ลด" onClick={() => setAmt((a) => Math.max(0, a - 1))}>−</button>
+            <button type="button" className="btn !w-11 shrink-0 !px-0" aria-label="ลด" onClick={() => setAmt((a) => Math.max(0, a - 1))}>−</button>
             <input id={`${id}-v`} name="value" className="field num text-center text-xl" inputMode="numeric" value={amt} onChange={(e) => setAmt(Number(e.target.value.replace(/\D/g, "")) || 0)} required />
-            <button type="button" className="btn !w-11 !px-0" aria-label="เพิ่ม" onClick={() => setAmt((a) => a + 1)}>+</button>
+            <button type="button" className="btn !w-11 shrink-0 !px-0" aria-label="เพิ่ม" onClick={() => setAmt((a) => a + 1)}>+</button>
           </div>
         </div>
         <div>
