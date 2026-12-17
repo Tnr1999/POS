@@ -185,7 +185,7 @@ export function SellScreen({ initial, menu, shop, start }: { initial: Initial; m
   return (
     <>
       <OnlineBanner stale={stale} />
-      <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_min(21.25rem,40vw)] 2xl:mx-auto 2xl:max-w-[80rem] 2xl:grid-cols-[minmax(0,1fr)_min(23.75rem,40vw)]">
+      <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_min(21.25rem,40vw)] 2xl:grid-cols-[minmax(0,1fr)_clamp(340px,22vw,420px)]">
         <section className="min-w-0 px-4 pb-[calc(var(--nav-h)+6rem)] pt-3 lg:px-6 lg:pb-8 short:pb-24 short:pt-3">
           <header className="flex flex-wrap items-center gap-3">
             <h1 className="mr-auto text-2xl font-semibold max-sm:sr-only lg:text-3xl short:sr-only">สั่งอาหาร</h1>
@@ -204,7 +204,7 @@ export function SellScreen({ initial, menu, shop, start }: { initial: Initial; m
           ) : shown.length === 0 ? (
             <p className="mt-8 text-center text-ink-faint">ไม่พบเมนูที่ค้นหา</p>
           ) : (
-            <ul className={`mt-3 ${menuGridClass()}`}>
+            <ul className={`mt-3 ${menuGridClass(view.photo)}`}>
               {shown.map((it) => {
                 const n = cart[it.id]?.qty ?? 0;
                 return <li key={it.id}><MenuCard photo={view.photo} item={it} categories={menu.categories} qty={n} maxed={it.trackStock && n >= it.stock} onAdd={() => setQty(it.id, n + 1)} /></li>;

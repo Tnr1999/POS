@@ -101,7 +101,7 @@ export function BoothPos({ initial, shop, sellerName }: { initial: Initial; shop
     <>
       <OnlineBanner stale={stale} />
       <BoothTint prefix={data.booth.prefix} />
-      <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_min(21.25rem,40vw)] 2xl:mx-auto 2xl:max-w-[80rem] 2xl:grid-cols-[minmax(0,1fr)_min(23.75rem,40vw)]" style={boothStyle(data.booth.prefix)}>
+      <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_min(21.25rem,40vw)] 2xl:grid-cols-[minmax(0,1fr)_clamp(340px,22vw,420px)]" style={boothStyle(data.booth.prefix)}>
         <section className="min-w-0 px-4 pb-[calc(var(--nav-h)+6rem)] pt-3 lg:px-6 lg:pb-8 short:pb-24 short:pt-2">
           <header>
             <div className="flex items-center gap-2">
@@ -145,7 +145,7 @@ export function BoothPos({ initial, shop, sellerName }: { initial: Initial; shop
           ) : shown.length === 0 ? (
             <p className="mt-8 text-center text-ink-faint">ไม่พบเมนูที่ค้นหา</p>
           ) : (
-            <ul className={menuGridClass()}>
+            <ul className={menuGridClass(view.photo)}>
               {shown.map((it) => {
                 const n = inCart(it.id);
                 return (

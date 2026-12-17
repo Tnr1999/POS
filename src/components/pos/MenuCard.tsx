@@ -24,7 +24,7 @@ export function MenuCard({ item, qty, hint, maxed, onAdd, categories = [], photo
         disabled={out || maxed}
         aria-label={`เพิ่ม ${item.name} ราคา ${baht(item.price)} บาท${qty > 0 ? ` ในออเดอร์ ${qty}` : ""}${out ? " หมดแล้ว" : ""}`}
       >
-        <span className="relative block aspect-[4/3] w-full shrink-0 overflow-hidden bg-paper-deep">
+        <span className="relative block aspect-[4/3] w-full shrink-0 overflow-hidden bg-paper-deep 2xl:max-h-[7.5rem]">
           <MenuImg src={item.imageUrl} width={400} height={300} className={`absolute inset-0 h-full w-full object-cover ${out ? "opacity-50 grayscale" : ""}`}
             fallback={<span className="absolute inset-0 grid place-items-center text-ink-faint"><ItemIcon item={item} categories={categories} width={26} height={26} /></span>} />
           {qty > 0 && <span className="num absolute right-1.5 top-1.5 grid h-6 min-w-6 place-items-center rounded-md border-[1.5px] border-slip bg-brand px-1.5 text-sm font-bold text-onbrand" aria-hidden="true">{qty}</span>}
@@ -105,9 +105,12 @@ export function useMenuView(items: { imageUrl: string | null }[]) {
   return { hasImages, photo: hasImages && pref === "photo", setView: set };
 }
 
-/** Same columns in both modes (2 at 320, 3 at 375–390 …), so switching never reflows the page. */
-export const menuGridClass = () =>
-  "grid grid-cols-[repeat(auto-fill,minmax(min(100%,6.5rem),1fr))] gap-2 lg:grid-cols-[repeat(auto-fill,minmax(7.5rem,1fr))] lg:gap-3 2xl:grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))]";
+/**
+ * Same columns in both modes up to 1439px (2 at 320, 3 at 375–390 …), so switching never reflows the page.
+ * From 1440px photo mode uses 160px+ tiles (a taller picture would make the cards huge); text mode keeps its tiles.
+ */
+export const menuGridClass = (photo = false) =>
+  `grid grid-cols-[repeat(auto-fill,minmax(min(100%,6.5rem),1fr))] gap-2 lg:grid-cols-[repeat(auto-fill,minmax(7.5rem,1fr))] lg:gap-3 ${photo ? "2xl:grid-cols-[repeat(auto-fill,minmax(160px,1fr))] 2xl:gap-2 min-[1920px]:gap-3" : "2xl:grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))]"}`;
 
 /** Two-way switch "รูป | ตัวหนังสือ"; shown only when the menu has pictures. */
 export function ViewToggle({ photo, setView }: { photo: boolean; setView: (v: "photo" | "text") => void }) {
