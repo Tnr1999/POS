@@ -8,7 +8,7 @@ import { useToast } from "./Toast";
 export type ActionState = { ok: boolean; error?: string; message?: string };
 export const idle: ActionState = { ok: false };
 
-export function SubmitButton({ children, className = "btn btn-ink", pendingText = "กำลังบันทึก…" }: { children: React.ReactNode; className?: string; pendingText?: string }) {
+export function SubmitButton({ children, className = "btn btn-brand", pendingText = "กำลังบันทึก…" }: { children: React.ReactNode; className?: string; pendingText?: string }) {
   const { pending } = useFormStatus();
   return (
     <button type="submit" className={className} disabled={pending} aria-busy={pending}>

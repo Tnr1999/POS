@@ -25,7 +25,7 @@ export function BoothForm({ booth }: { booth?: Booth }) {
         </label>
       )}
       <div className="sm:col-span-2">
-        <SubmitButton className="btn btn-ink">{booth ? "บันทึกการแก้ไข" : "เพิ่มบูธ"}</SubmitButton>
+        <SubmitButton className="btn btn-brand">{booth ? "บันทึกการแก้ไข" : "เพิ่มบูธ"}</SubmitButton>
       </div>
     </ActionForm>
   );

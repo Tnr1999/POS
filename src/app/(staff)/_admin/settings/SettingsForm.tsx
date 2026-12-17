@@ -30,7 +30,7 @@ export function SettingsForm({ shop }: { shop: S }) {
         <input id="s-footer" name="footer" className="field" defaultValue={shop.footer} maxLength={120} />
       </div>
 
-      <SubmitButton className="btn btn-ink btn-lg">บันทึกการตั้งค่า</SubmitButton>
+      <SubmitButton className="btn btn-brand btn-lg">บันทึกการตั้งค่า</SubmitButton>
     </ActionForm>
   );
 }

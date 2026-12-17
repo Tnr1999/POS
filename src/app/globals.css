@@ -12,7 +12,7 @@
  *   layout   PageContainer / PageHeader / Section        (src/components/ui.tsx, PageHeader.tsx)
  *   surfaces .card  .panel  .tbl  .empty
  *   status   .badge + .badge-ok|warn|danger|brand|sun|info
- *   actions  .btn  .btn-brand  .btn-pay  .btn-danger  .btn-quiet  (.btn-sm / .btn-lg)
+ *   actions  .btn  .btn-brand  .btn-brand  .btn-danger  .btn-quiet  (.btn-sm / .btn-lg)
  *   inputs   .field  .label  .hint  .chip  .seg
  *   overlay  dialog.sheet  (the only thing with a drop shadow)
  *
@@ -155,8 +155,7 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 600; line-height: 1.
 }
 @media (hover: hover) {
   .btn:hover:not(:disabled) { background: var(--color-paper-deep); }
-  .btn-ink:hover:not(:disabled), .btn-brand:hover:not(:disabled) { background: var(--color-brand-deep); border-color: var(--color-brand-deep); }
-  .btn-pay:hover:not(:disabled) { background: var(--color-brand-deep); border-color: var(--color-brand-deep); }
+  .btn-brand:hover:not(:disabled) { background: var(--color-brand-deep); border-color: var(--color-brand-deep); }
   .btn-danger:hover:not(:disabled) { background: var(--color-chili-wash); }
   .btn-danger-solid:hover:not(:disabled) { filter: brightness(.92); }
   .chip:hover { background: var(--color-paper-deep); }
@@ -165,10 +164,8 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 600; line-height: 1.
 .btn:active:not(:disabled) { transform: scale(.97); }
 .btn:disabled { opacity: .45; }
 .btn[aria-busy="true"] { cursor: progress; }
-/* the dark "do it" button */
-.btn-ink, .btn-brand { background: var(--color-brand); border-color: var(--color-brand); color: var(--color-onbrand); }
-/* money changes hands: the big rose button, like "Charge" on a till */
-.btn-pay { background: var(--color-brand); border-color: var(--color-brand); color: var(--color-onbrand); }
+/* the one main action on a page or sheet (also "charge") */
+.btn-brand { background: var(--color-brand); border-color: var(--color-brand); color: var(--color-onbrand); }
 .btn-danger { color: var(--color-chili-deep); border-color: var(--color-chili); background: transparent; }
 .btn-danger-solid { background: var(--color-chili-deep); border-color: var(--color-chili-deep); color: #fff; }
 .btn-quiet { border-color: transparent; background: transparent; }

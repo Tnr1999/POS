@@ -304,7 +304,7 @@ function DoneScreen({ done, onNext }: { done: Done; onNext: () => void }) {
         {done.change > 0 && <p className="mt-1 text-lg">เงินทอน <span className="num display text-5xl font-bold text-ok">฿{baht(done.change)}</span></p>}
         <div className="mt-8 flex gap-3">
           <a className="btn btn-lg flex-1" href={`/receipt/${done.orderId}?print=1`} target="_blank" rel="noopener"><IconPrint width={20} height={20} aria-hidden="true" /> ใบเสร็จ</a>
-          <button className="btn btn-ink btn-lg flex-[1.4]" onClick={onNext} autoFocus>ขายต่อ</button>
+          <button className="btn btn-brand btn-lg flex-[1.4]" onClick={onNext} autoFocus>ขายต่อ</button>
         </div>
       </div>
     </div>
@@ -367,7 +367,7 @@ function PaySheet({ boothId, lines, subtotal, shop, onClose, onSold, onFail }: {
                 <span className="font-bold text-chili-deep">ยังขาดอีก ฿{baht(-change)}</span>
               )}
             </p>}
-          <button className="btn btn-pay btn-lg min-w-0 flex-1" onClick={confirm} disabled={pending || short}>
+          <button className="btn btn-brand btn-lg min-w-0 flex-1" onClick={confirm} disabled={pending || short}>
             {pending ? "กำลังบันทึก…" : `ยืนยันรับเงิน ฿${baht(t.total)}`}
           </button>
           </div>
@@ -398,9 +398,9 @@ function PaySheet({ boothId, lines, subtotal, shop, onClose, onSold, onFail }: {
             </label>
             <div className="flex min-w-0 flex-1 gap-2 overflow-x-auto md:flex-none md:flex-wrap md:overflow-visible" role="group" aria-label="ส่วนลดด่วน">
               {[500, 1000, 2000].map((v) => (
-                <button key={v} type="button" className={`btn btn-sm num shrink-0 ${discount === v ? "btn-ink" : ""}`} onClick={() => setDiscountText(String(v / 100))}>−฿{baht(v)}</button>
+                <button key={v} type="button" className={`btn btn-sm num shrink-0 ${discount === v ? "btn-brand" : ""}`} onClick={() => setDiscountText(String(v / 100))}>−฿{baht(v)}</button>
               ))}
-              <button type="button" className={`btn btn-sm num shrink-0 ${discount === Math.round(subtotal / 10) && discount > 0 ? "btn-ink" : ""}`} onClick={() => setDiscountText(String(Math.round(subtotal / 10) / 100))}>−10%</button>
+              <button type="button" className={`btn btn-sm num shrink-0 ${discount === Math.round(subtotal / 10) && discount > 0 ? "btn-brand" : ""}`} onClick={() => setDiscountText(String(Math.round(subtotal / 10) / 100))}>−10%</button>
               <button type="button" className="btn btn-sm btn-quiet shrink-0" onClick={() => setDiscountText("")}>ล้าง</button>
             </div>
           </div>
@@ -411,7 +411,7 @@ function PaySheet({ boothId, lines, subtotal, shop, onClose, onSold, onFail }: {
         <legend className="label max-md:sr-only">วิธีชำระเงิน</legend>
         <div className="grid grid-cols-2 gap-2">
           {METHODS.map((m) => (
-            <label key={m.id} className={`btn !min-h-11 cursor-pointer text-center md:!min-h-14 leading-tight has-[:focus-visible]:outline has-[:focus-visible]:outline-[3px] has-[:focus-visible]:outline-[var(--color-focus)] ${method === m.id ? "btn-ink" : ""}`}>
+            <label key={m.id} className={`btn !min-h-11 cursor-pointer text-center md:!min-h-14 leading-tight has-[:focus-visible]:outline has-[:focus-visible]:outline-[3px] has-[:focus-visible]:outline-[var(--color-focus)] ${method === m.id ? "btn-brand" : ""}`}>
               <input type="radio" name="method" value={m.id} checked={method === m.id} onChange={() => setMethod(m.id)} className="sr-only" />
               {m.label}
             </label>
@@ -476,7 +476,7 @@ function OptionSheet({ name, price, groups, onClose, onAdd }: {
       footer={
         <div className="space-y-2">
           {problem && <p className="text-sm font-medium text-ink-soft" aria-live="polite">{problem}</p>}
-          <button className="btn btn-pay btn-lg w-full justify-between" disabled={!result} onClick={() => onAdd(picks)}>
+          <button className="btn btn-brand btn-lg w-full justify-between" disabled={!result} onClick={() => onAdd(picks)}>
             <span>เพิ่มลงตะกร้า</span><span className="num">฿{baht(total)}</span>
           </button>
         </div>
@@ -490,7 +490,7 @@ function OptionSheet({ name, price, groups, onClose, onAdd }: {
               {g.choices.map((c) => {
                 const on = has(g.name, c.name);
                 return (
-                  <button key={c.name} type="button" aria-pressed={on} onClick={() => toggle(g, c.name)} className={`btn btn-lg ${on ? "btn-ink" : ""}`}>
+                  <button key={c.name} type="button" aria-pressed={on} onClick={() => toggle(g, c.name)} className={`btn btn-lg ${on ? "btn-brand" : ""}`}>
                     {c.name}{c.delta !== 0 && <span className="num ml-1 text-sm opacity-80">{c.delta > 0 ? "+" : "−"}{baht(Math.abs(c.delta))}</span>}
                   </button>
                 );

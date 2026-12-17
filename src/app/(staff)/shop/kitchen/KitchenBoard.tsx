@@ -1,5 +1,6 @@
 "use client";
 
+import { PageHeader } from "@/components/PageHeader";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { IconCheck, IconSound, IconSoundOff, STATION_TEXT, StatusMark } from "@/components/icons";
 import { OnlineBanner } from "@/components/OnlineBanner";
@@ -101,11 +102,8 @@ export function KitchenBoard({ initial }: { initial: Initial }) {
     <>
       <OnlineBanner stale={stale} />
       <PageContainer width="xl">
-        <header className="mb-6 flex flex-wrap items-center gap-3">
-          <div className="mr-auto">
-            <h1 className="text-2xl md:text-3xl">ครัว</h1>
-            <p className="hint mt-1">แตะรายการเพื่อเปลี่ยนสถานะ ออเดอร์ใหม่ขึ้นเอง ไม่ต้องรีเฟรช</p>
-          </div>
+        <PageHeader title="ครัว" hint="แตะรายการเพื่อเปลี่ยนสถานะ ออเดอร์ใหม่ขึ้นเอง ไม่ต้องรีเฟรช" />
+        <div className="mb-4 flex flex-wrap items-center gap-3">
           <div className="seg" role="group" aria-label="สถานี">
             {([["ALL", "ทั้งหมด"], ["KITCHEN", STATION_TEXT.KITCHEN], ["BAR", STATION_TEXT.BAR]] as const).map(([k, label]) => (
               <button key={k} type="button" aria-pressed={station === k} onClick={() => setStation(k)}>{label}</button>
@@ -114,7 +112,7 @@ export function KitchenBoard({ initial }: { initial: Initial }) {
           <button className={`btn btn-sm ${sound ? "btn-brand" : ""}`} onClick={() => { setSound((s) => !s); if (!sound) chime(); }} aria-pressed={sound}>
             {sound ? <IconSound width={18} height={18} /> : <IconSoundOff width={18} height={18} />} เสียงเตือน {sound ? "เปิด" : "ปิด"}
           </button>
-        </header>
+        </div>
 
         {data.items.length === 0 ? (
           <EmptyState icon={<IconCheck />} title="ไม่มีออเดอร์ค้างในครัว" hint="ออเดอร์ใหม่จะขึ้นที่นี่เอง ไม่ต้องรีเฟรช" />

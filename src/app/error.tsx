@@ -11,7 +11,7 @@ export default function GlobalError({ error, reset }: { error: Error & { digest?
       <p className="badge badge-brand self-start">ขัดข้อง</p>
       <h1 className="mt-4 text-3xl">มีบางอย่างผิดพลาด</h1>
       <p className="mt-2 text-ink-soft">ข้อมูลที่บันทึกไปแล้วไม่หาย ลองอีกครั้ง ถ้ายังไม่หายให้เช็กอินเทอร์เน็ตของร้าน</p>
-      <button className="btn btn-ink btn-lg mt-6 self-start" onClick={reset}>ลองอีกครั้ง</button>
+      <button className="btn btn-brand btn-lg mt-6 self-start" onClick={reset}>ลองอีกครั้ง</button>
     </main>
   );
 }

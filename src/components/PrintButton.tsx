@@ -11,7 +11,7 @@ export function PrintButton({ auto }: { auto: boolean }) {
     }
   }, [auto]);
   return (
-    <button className="btn btn-ink flex-1" onClick={() => window.print()}>
+    <button className="btn btn-brand flex-1" onClick={() => window.print()}>
       <IconPrint width={20} height={20} /> พิมพ์
     </button>
   );

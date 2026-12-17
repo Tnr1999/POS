@@ -12,7 +12,7 @@ export function AddTable() {
         <label className="label" htmlFor="new-table">เพิ่มโต๊ะ</label>
         <input id="new-table" name="name" className="field" placeholder="เช่น โต๊ะ 7 หรือ ริมหน้าต่าง" maxLength={30} required />
       </div>
-      <SubmitButton className="btn btn-ink" pendingText="…">เพิ่ม</SubmitButton>
+      <SubmitButton className="btn btn-brand" pendingText="…">เพิ่ม</SubmitButton>
     </ActionForm>
   );
 }

@@ -77,7 +77,7 @@ export async function ReportView({ area, searchParams }: { area: ReportArea; sea
             {boothId && <input type="hidden" name="booth" value={boothId} />}
             <div><label className="label" htmlFor="from">ตั้งแต่</label><input id="from" name="from" type="date" className="field" defaultValue={from} max={today} /></div>
             <div><label className="label" htmlFor="to">ถึง</label><input id="to" name="to" type="date" className="field" defaultValue={to} max={today} /></div>
-            <button className="btn btn-ink">ดู</button>
+            <button className="btn btn-brand">ดู</button>
           </form>
         </details>
       </nav>

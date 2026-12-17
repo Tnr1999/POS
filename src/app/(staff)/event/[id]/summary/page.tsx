@@ -1,3 +1,4 @@
+import { PageHeader } from "@/components/PageHeader";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { RememberBooth } from "../../RememberBooth";
@@ -24,13 +25,11 @@ export default async function BoothSummary({ params }: { params: Promise<{ id: s
     <PageContainer width="lg" style={boothStyle(booth.prefix)}>
       <BoothTint prefix={booth.prefix} />
       <RememberBooth id={booth.id} name={booth.name} />
-      <header className="flex flex-wrap items-center gap-3">
-        <span className="display bg-booth grid h-12 w-12 place-items-center rounded-xl text-2xl font-bold" aria-hidden="true">{booth.prefix}</span>
-        <div className="mr-auto">
-          <h1 className="text-2xl md:text-3xl">{booth.name}</h1>
-          <p className="text-sm text-ink-faint">สรุปยอดขายประจำวัน · {today}</p>
-        </div>
-      </header>
+      <PageHeader
+        lead={<span className="display bg-booth grid h-12 w-12 shrink-0 place-items-center rounded-xl text-2xl font-bold" aria-hidden="true">{booth.prefix}</span>}
+        title={booth.name}
+        hint={`สรุปยอดขายประจำวัน · ${today}`}
+      />
       <div className="mt-5"><Dashboard r={r} period="วันนี้" /></div>
       <BoothClosePanel
         boothId={id}

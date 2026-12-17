@@ -26,7 +26,7 @@ export async function SettingsView() {
         </div>
       </section>
 
-      <section className="mt-10" aria-labelledby="s-staff">
+      <section className="mt-6" aria-labelledby="s-staff">
         <h2 id="s-staff" className="text-lg font-semibold">พนักงานและ PIN</h2>
         <p className="mb-4 mt-1 max-w-2xl text-ink-soft">แต่ละคนมี PIN ของตัวเอง ใช้ PIN เป็นรหัสเข้าระบบได้เลย และกำหนดได้ว่าเข้าได้เฉพาะออกบูธ เฉพาะร้านอาหาร หรือทั้งสองฝั่ง ระบบจะรู้ว่าใครขายหรือยกเลิกบิล ถ้ายังไม่มีใครในรายชื่อ ทุกคนใช้รหัสผ่านร้านเหมือนเดิม</p>
         <p className={`mb-5 rounded-xl px-4 py-2.5 text-sm font-medium ${on ? "bg-ok-wash text-ok" : "bg-paper-deep text-ink-soft"}`} role="status">
@@ -41,7 +41,7 @@ export async function SettingsView() {
         <p className="mt-4 text-sm text-ink-faint">แต่ละคนต้องใช้ PIN ไม่ซ้ำกัน เพราะระบบดูจาก PIN อย่างเดียวว่าใครขาย ลืม PIN: ให้เจ้าของตั้งใหม่ให้ที่นี่ PIN เก็บแบบเข้ารหัสทางเดียว ดูย้อนหลังไม่ได้</p>
       </section>
 
-      <section className="mt-10 rounded-2xl bg-paper-deep p-5 text-sm text-ink-soft">
+      <section className="mt-6 rounded-2xl bg-paper-deep p-5 text-sm text-ink-soft">
         <h2 className="text-base font-semibold text-ink">รหัสผ่านและความปลอดภัย</h2>
         <p className="mt-2">
           รหัสผ่านเจ้าของ/พนักงานและคีย์เซ็นการล็อกอิน ตั้งในตัวแปรสภาพแวดล้อม <code>OWNER_PASSWORD</code>, <code>STAFF_PASSWORD</code>, <code>AUTH_SECRET</code> ของโฮสต์

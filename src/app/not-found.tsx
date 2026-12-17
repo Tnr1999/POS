@@ -6,7 +6,7 @@ export default function NotFound() {
       <p className="badge badge-brand self-start">404</p>
       <h1 className="mt-4 text-3xl">ไม่พบหน้านี้</h1>
       <p className="mt-2 text-ink-soft">ลิงก์อาจผิด หรือหน้านี้ถูกลบไปแล้ว</p>
-      <Link href="/" className="btn btn-ink btn-lg mt-6 self-start">กลับหน้าหลัก</Link>
+      <Link href="/" className="btn btn-brand btn-lg mt-6 self-start">กลับหน้าหลัก</Link>
     </main>
   );
 }

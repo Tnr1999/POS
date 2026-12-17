@@ -169,7 +169,7 @@ export function SellScreen({ initial, menu, shop, start }: { initial: Initial; m
           {pending ? "กำลังส่ง…" : `ส่งเข้าครัว ฿${baht(total)}`}
         </button>
         {existing && existingTotal > 0 && count === 0 && (
-          <button className="btn btn-pay btn-lg w-full" onClick={() => setPay(existing)}>คิดเงิน ฿{baht(existingTotal)}</button>
+          <button className="btn btn-brand btn-lg w-full" onClick={() => setPay(existing)}>คิดเงิน ฿{baht(existingTotal)}</button>
         )}
         {!existing && dest.kind === "takeaway" && count > 0 && (
           <button className="btn btn-lg w-full" onClick={() => send(true)} disabled={pending}>ส่งเข้าครัวและคิดเงินเลย</button>

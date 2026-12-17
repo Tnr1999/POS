@@ -93,7 +93,7 @@ export function CheckoutSheet({ order, latest, shop, onClose, onPaid }: { order:
           <a className="btn btn-lg flex-1" href={`/receipt/${done.orderId}?print=1`} target="_blank" rel="noopener">
             <IconPrint width={20} height={20} /> พิมพ์ใบเสร็จ
           </a>
-          <button className="btn btn-ink btn-lg flex-1" onClick={onClose} autoFocus>เสร็จสิ้น</button>
+          <button className="btn btn-brand btn-lg flex-1" onClick={onClose} autoFocus>เสร็จสิ้น</button>
         </div>
       </Sheet>
     );
@@ -118,7 +118,7 @@ export function CheckoutSheet({ order, latest, shop, onClose, onPaid }: { order:
                 <span className="font-bold text-chili-deep">ยังขาดอีก ฿{baht(-change)}</span>
               )}
             </p>}
-          <button className="btn btn-pay btn-lg min-w-0 flex-1" onClick={confirm} disabled={pending || short || changed}>
+          <button className="btn btn-brand btn-lg min-w-0 flex-1" onClick={confirm} disabled={pending || short || changed}>
             {pending ? "กำลังบันทึก…" : `ยืนยันรับเงิน ฿${baht(t.total)}`}
           </button>
           </div>
@@ -161,7 +161,7 @@ export function CheckoutSheet({ order, latest, shop, onClose, onPaid }: { order:
         <legend className="label max-md:sr-only">วิธีชำระเงิน</legend>
         <div className="grid grid-cols-2 gap-2">
           {METHODS.map((m) => (
-            <label key={m.id} className={`btn !min-h-11 cursor-pointer text-center md:!min-h-14 has-[:focus-visible]:outline has-[:focus-visible]:outline-[3px] has-[:focus-visible]:outline-[var(--color-focus)] ${method === m.id ? "btn-ink" : ""}`}>
+            <label key={m.id} className={`btn !min-h-11 cursor-pointer text-center md:!min-h-14 has-[:focus-visible]:outline has-[:focus-visible]:outline-[3px] has-[:focus-visible]:outline-[var(--color-focus)] ${method === m.id ? "btn-brand" : ""}`}>
               <input type="radio" name="method" value={m.id} checked={method === m.id} onChange={() => setMethod(m.id)} className="sr-only" />
               {m.label}
             </label>

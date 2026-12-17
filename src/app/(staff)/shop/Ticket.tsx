@@ -126,7 +126,7 @@ export function Ticket({ order, href, onPay, refresh }: { order: BoardOrder; hre
             <p className="text-xs text-ink-faint">รวม</p>
             <p className="num display whitespace-nowrap text-3xl leading-none">฿{baht(subtotal)}</p>
           </div>
-          <button className="btn btn-pay btn-lg" onClick={onPay} disabled={subtotal === 0}>คิดเงิน</button>
+          <button className="btn btn-brand btn-lg" onClick={onPay} disabled={subtotal === 0}>คิดเงิน</button>
         </div>
         <div className="mt-3 flex items-center gap-2">
         <Link className="btn btn-sm flex-1" href={href}>

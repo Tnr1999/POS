@@ -69,7 +69,7 @@ export function BoothClosePanel({ boothId, cashSales, closes, today }: { boothId
             <input id="close-note" className="field" maxLength={200} value={note} onChange={(e) => setNote(e.target.value)} placeholder="เช่น ทอนผิด 1 บิล" />
           </div>
           {error && <p role="alert" className="font-semibold text-chili-deep">{error}</p>}
-          <button className="btn btn-ink btn-lg w-full" onClick={save} disabled={pending || counted === null}>{pending ? "กำลังบันทึก…" : "บันทึกปิดบูธ"}</button>
+          <button className="btn btn-brand btn-lg w-full" onClick={save} disabled={pending || counted === null}>{pending ? "กำลังบันทึก…" : "บันทึกปิดบูธ"}</button>
         </div>
 
         <div>
