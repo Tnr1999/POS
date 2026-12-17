@@ -34,7 +34,7 @@ export function TableRow({ table, link, qr }: { table: { id: string; name: strin
     <li className="flex min-h-16 items-center gap-2 px-4 py-2">
       <span className="min-w-0 flex-1">
         <span className="block truncate text-base font-semibold">{table.name}</span>
-        {table.openOrderId ? <Badge tone="warn" className="mt-0.5 whitespace-nowrap">มีบิลค้าง</Badge> : <span className="text-sm text-ink-soft">ว่าง</span>}
+        {table.openOrderId ? <Badge tone="warn" className="mt-0.5 max-w-full !whitespace-normal !py-0.5 !leading-tight">มีบิลค้าง</Badge> : <span className="text-sm text-ink-soft">ว่าง</span>}
       </span>
       <button type="button" className="btn btn-quiet !min-h-11 !w-11 !p-0" onClick={() => setSheet("qr")} aria-label={`QR ${table.name}`}><IconQr width={22} height={22} /></button>
       <button type="button" className="btn btn-quiet !min-h-11 !w-11 !p-0" onClick={() => setSheet("more")} aria-label={`จัดการ ${table.name}`}><IconMore width={22} height={22} /></button>

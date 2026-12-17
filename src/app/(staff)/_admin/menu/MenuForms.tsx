@@ -17,9 +17,9 @@ type Item = { id: string; name: string; description: string | null; price: numbe
 function StationPick({ name, value, onChange, label, withDefault }: { name: string; value: string; onChange: (v: string) => void; label: string; withDefault?: boolean }) {
   const opts: [string, string][] = [...(withDefault ? ([["", "ตามหมวด"]] as [string, string][]) : []), ["KITCHEN", STATION_TEXT.KITCHEN], ["BAR", STATION_TEXT.BAR]];
   return (
-    <div className="seg flex w-full" role="radiogroup" aria-label={label}>
+    <div className="seg !flex w-full flex-wrap" role="radiogroup" aria-label={label}>
       {opts.map(([v, text]) => (
-        <label key={v} className={`flex-1 cursor-pointer justify-center text-center has-[:focus-visible]:outline has-[:focus-visible]:outline-[3px] has-[:focus-visible]:outline-[var(--color-focus)] ${value === v ? "!bg-slip !font-semibold !text-ink" : ""}`}>
+        <label key={v} className={`min-w-fit flex-1 basis-0 cursor-pointer justify-center !px-3 text-center has-[:focus-visible]:outline has-[:focus-visible]:outline-[3px] has-[:focus-visible]:outline-[var(--color-focus)] ${value === v ? "!bg-slip !font-semibold !text-ink" : ""}`}>
           <input type="radio" name={name} value={v} checked={value === v} onChange={() => onChange(v)} className="sr-only" />
           {text}
         </label>

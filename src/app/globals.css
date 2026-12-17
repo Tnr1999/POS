@@ -22,6 +22,11 @@
  */
 @custom-variant short (@media (max-height: 499px) and (orientation: landscape));
 @custom-variant lowh (@media (max-height: 699px));
+/* checkout and other dense work surfaces: any phone/tablet-portrait width, or any short window */
+@custom-variant tight {
+  @media (max-width: 1023.98px) { @slot; }
+  @media (max-height: 699px) { @slot; }
+}
 
 @theme {
   --breakpoint-2xl: 90rem;

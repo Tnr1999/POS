@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ItemIcon, CategoryIcon } from "@/components/FoodIcon";
 import { MenuImg } from "@/components/MenuImg";
 import { distinctIconIds } from "@/lib/foodIcon";
@@ -19,18 +19,26 @@ type Cat = { id: string; name: string; station?: Station };
 type Booth = { id: string; name: string; prefix: string };
 type Item = { id: string; name: string; description: string | null; price: number; imageUrl: string | null; active: boolean; trackStock: boolean; stock: number; categoryId: string | null; station?: Station | null; boothId: string | null; options?: unknown };
 
-/** The page is two panes from 1024px (list | form) and a bottom sheet below it; this tells which. */
-function useWide() {
-  return useSyncExternalStore(
-    (cb) => { const m = window.matchMedia("(min-width: 1024px)"); m.addEventListener("change", cb); return () => m.removeEventListener("change", cb); },
-    () => window.matchMedia("(min-width: 1024px)").matches,
-    () => false,
-  );
+/** Two panes (list | form) when the page body is at least this wide in rem, a bottom sheet below it. rem, not px: with larger text the panes would be too cramped at the same pixel width. */
+const TWO_PANE_REM = 52;
+function useWide(ref: React.RefObject<HTMLElement | null>) {
+  const [wide, setWide] = useState(false);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const measure = () => setWide(el.clientWidth >= TWO_PANE_REM * parseFloat(getComputedStyle(document.documentElement).fontSize));
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [ref]);
+  return wide;
 }
 
 /** Menu admin for one area. List with search and filter pills; editing is a side pane on wide screens, a sheet otherwise. */
 export function MenuManager({ area, items, categories, booths, canUpload = false }: { area: "shop" | "event"; items: Item[]; categories: Cat[]; booths: Booth[]; canUpload?: boolean }) {
-  const wide = useWide();
+  const paneBox = useRef<HTMLDivElement>(null);
+  const wide = useWide(paneBox);
   const [q, setQ] = useState("");
   const [filter, setFilter] = useState("all");
   const [sel, setSel] = useState<string | null>(null); // item id, "new", or null
@@ -76,7 +84,7 @@ export function MenuManager({ area, items, categories, booths, canUpload = false
       {area === "event" && booths.length === 0 ? (
         <EmptyState title="ยังไม่มีบูธ" hint="ไปสร้างบูธที่หน้า “บูธ” ก่อน แล้วค่อยเพิ่มเมนู" />
       ) : (
-        <div className="lg:grid lg:grid-cols-[minmax(min(22rem,40vw),min(26rem,45vw))_minmax(0,1fr)] 2xl:grid-cols-[clamp(400px,26vw,480px)_minmax(0,1fr)] lg:items-start lg:gap-8">
+        <div ref={paneBox} className="@container"><div className="@min-[52rem]:grid @min-[52rem]:grid-cols-[minmax(min(22rem,40%),min(26rem,45%))_minmax(0,1fr)] 2xl:@min-[52rem]:grid-cols-[clamp(400px,26vw,480px)_minmax(0,1fr)] @min-[52rem]:items-start @min-[52rem]:gap-8">
           <div className="min-w-0">
             <div className="relative">
               <IconSearch width={20} height={20} aria-hidden="true" className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-ink-faint" />
@@ -122,11 +130,11 @@ export function MenuManager({ area, items, categories, booths, canUpload = false
                 })}
               </ul>
             )}
-            <div className="mt-6 flex justify-center lg:justify-start"><CategoryManager categories={categories} withStation={area === "shop"} area={area} /></div>
+            <div className="mt-6 flex justify-center @min-[52rem]:justify-start"><CategoryManager categories={categories} withStation={area === "shop"} area={area} /></div>
           </div>
 
           {/* ≥1024: the form sits beside the list */}
-          <aside className="hidden min-w-0 lg:sticky lg:top-6 lg:block 2xl:max-w-[45rem]" aria-label="แก้ไขเมนู">
+          <aside className="hidden min-w-0 @min-[52rem]:sticky @min-[52rem]:top-6 @min-[52rem]:block 2xl:max-w-[45rem]" aria-label="แก้ไขเมนู">
             {form ? (
               <div className="card p-5">
                 <h2 className="mb-4 text-lg font-semibold">{sel === "new" ? "เพิ่มเมนูใหม่" : current?.name}</h2>
@@ -136,7 +144,7 @@ export function MenuManager({ area, items, categories, booths, canUpload = false
               <div className="empty">เลือกเมนูทางซ้ายเพื่อแก้ไข หรือกด “เพิ่มเมนู”</div>
             )}
           </aside>
-        </div>
+        </div></div>
       )}
 
       {/* <1024: the same form in a bottom sheet */}
