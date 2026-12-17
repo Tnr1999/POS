@@ -34,7 +34,7 @@ function navFor(area: Area, boothHref: string): Item[] {
 }
 
 /* A rail entry: the icon sits in a rounded square that fills with the brand colour when it is the current screen. */
-const rail = "group flex w-full flex-col items-center justify-center gap-0.5 rounded-2xl py-1 text-[0.75rem] font-medium text-ink-soft transition-colors hover:text-ink 2xl:flex-row 2xl:justify-start 2xl:gap-3 2xl:px-2 2xl:text-[0.9375rem]";
+const rail = "group flex w-full flex-col items-center justify-center gap-0.5 rounded-2xl py-1 lowh:min-h-11 lowh:py-0 text-[0.75rem] font-medium text-ink-soft transition-colors hover:text-ink 2xl:flex-row 2xl:justify-start 2xl:gap-3 2xl:px-2 2xl:text-[0.9375rem]";
 const chip = "grid h-11 w-11 lowh:h-9 place-items-center rounded-2xl transition-colors group-hover:bg-paper-deep";
 
 /** Placeholder names that tell nobody anything: the rail leaves the line out instead of showing them. */
@@ -65,7 +65,7 @@ export function AreaShell({ area, role, shopName, userName, switchable = false, 
           <span className="whitespace-nowrap text-[0.75rem] font-semibold leading-tight short:max-lg:sr-only 2xl:text-base"><span className="block whitespace-nowrap">{AREA_NAME[area]}</span>{showShopName && <span className="hidden truncate text-xs font-normal text-ink-faint 2xl:block">{shopName}</span>}</span>
         </div>
         {otherArea && (
-          <Link href={otherArea.href} className="mb-3 flex min-h-11 lowh:mb-2 lowh:min-h-10 short:max-lg:hidden w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-line px-1 text-[0.6875rem] font-medium text-ink-soft hover:border-brand hover:text-ink 2xl:text-sm" aria-label={otherArea.label}>
+          <Link href={otherArea.href} className="mb-3 flex min-h-11 lowh:mb-2 short:max-lg:hidden w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-line px-1 text-[0.6875rem] font-medium text-ink-soft hover:border-brand hover:text-ink 2xl:text-sm" aria-label={otherArea.label}>
             <IconSwap width={16} height={16} aria-hidden="true" className="max-2xl:hidden" /><span className="2xl:hidden">{AREA_NAME[other]}</span><span className="hidden 2xl:inline">{otherArea.label}</span>
           </Link>
         )}
