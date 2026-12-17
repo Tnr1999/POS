@@ -34,7 +34,7 @@ function navFor(area: Area, boothHref: string): Item[] {
 }
 
 /* A rail entry: the icon sits in a rounded square that fills with the brand colour when it is the current screen. */
-const rail = "group flex w-full flex-col items-center justify-center gap-0.5 rounded-2xl py-1 text-[0.75rem] font-medium text-ink-soft transition-colors hover:text-ink min-[1200px]:flex-row min-[1200px]:justify-start min-[1200px]:gap-3 min-[1200px]:px-2 min-[1200px]:text-[0.9375rem]";
+const rail = "group flex w-full flex-col items-center justify-center gap-0.5 rounded-2xl py-1 text-[0.75rem] font-medium text-ink-soft transition-colors hover:text-ink 2xl:flex-row 2xl:justify-start 2xl:gap-3 2xl:px-2 2xl:text-[0.9375rem]";
 const chip = "grid h-11 w-11 place-items-center rounded-2xl transition-colors group-hover:bg-paper-deep";
 
 export function AreaShell({ area, role, shopName, userName, switchable = false, children }: { area: Area; role: Role; shopName: string; userName?: string | null; switchable?: boolean; children: React.ReactNode }) {
@@ -51,27 +51,27 @@ export function AreaShell({ area, role, shopName, userName, switchable = false, 
   const me = userName || (owner ? "เจ้าของ" : "พนักงาน");
 
   return (
-    <div data-area={area} className="min-h-dvh md:grid md:max-[1199px]:grid-cols-[5.5rem_1fr] min-[1200px]:grid min-[1200px]:grid-cols-[15rem_1fr] print:block">
+    <div data-area={area} className="min-h-dvh short:grid short:max-lg:grid-cols-[4rem_1fr] lg:grid lg:max-2xl:grid-cols-[5.5rem_1fr] 2xl:grid 2xl:grid-cols-[15rem_1fr] print:block">
       <a href="#main" className="skip-link no-print">ข้ามไปเนื้อหา</a>
 
       {/* tablet / desktop rail */}
-      <aside className="no-print sticky top-0 hidden h-dvh flex-col items-center overflow-y-auto border-r border-line bg-rail px-2 py-4 text-ink md:flex" aria-label={`${shopName} · ${AREA_NAME[area]}`}>
-        <div className="mb-3 flex w-full flex-col items-center gap-1 text-center min-[1200px]:flex-row min-[1200px]:gap-3 min-[1200px]:px-2 min-[1200px]:text-left">
+      <aside className="no-print sticky top-0 hidden h-dvh flex-col items-center overflow-y-auto border-r border-line bg-rail px-2 py-4 text-ink lg:flex short:flex short:px-1 short:py-2" aria-label={`${shopName} · ${AREA_NAME[area]}`}>
+        <div className="mb-3 flex w-full flex-col items-center gap-1 text-center short:mb-2 2xl:flex-row 2xl:gap-3 2xl:px-2 2xl:text-left">
           <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-sun text-onsun" aria-hidden="true">{badge}</span>
-          <span className="text-[0.75rem] font-semibold leading-tight min-[1200px]:text-base"><span className="block">{AREA_NAME[area]}</span><span className="hidden truncate text-xs font-normal text-ink-faint min-[1200px]:block">{shopName}</span></span>
+          <span className="whitespace-nowrap text-[0.75rem] font-semibold leading-tight short:max-lg:sr-only 2xl:text-base"><span className="block">{AREA_NAME[area]}</span><span className="hidden truncate text-xs font-normal text-ink-faint 2xl:block">{shopName}</span></span>
         </div>
         {otherArea && (
-          <Link href={otherArea.href} className="mb-3 flex min-h-11 w-full items-center justify-center gap-1.5 rounded-xl border border-line px-1 text-[0.6875rem] font-medium text-ink-soft hover:border-brand hover:text-ink min-[1200px]:text-sm" aria-label={otherArea.label}>
-            <IconSwap width={16} height={16} aria-hidden="true" /> <span className="min-[1200px]:hidden">{AREA_NAME[other]}</span><span className="hidden min-[1200px]:inline">{otherArea.label}</span>
+          <Link href={otherArea.href} className="mb-3 flex min-h-11 short:max-lg:hidden w-full items-center justify-center gap-1.5 rounded-xl border border-line px-1 text-[0.6875rem] font-medium text-ink-soft hover:border-brand hover:text-ink 2xl:text-sm" aria-label={otherArea.label}>
+            <IconSwap width={16} height={16} aria-hidden="true" /> <span className="2xl:hidden">{AREA_NAME[other]}</span><span className="hidden 2xl:inline">{otherArea.label}</span>
           </Link>
         )}
         <nav className="flex w-full flex-col items-center gap-1" aria-label="เมนูหลัก">
           {items.map((i) => {
             const on = i.active(path);
             return (
-              <Link key={i.href} href={i.href} aria-current={on ? "page" : undefined} className={`${rail} ${on ? "!text-ink font-semibold min-[1200px]:bg-brand-wash" : ""}`}>
+              <Link key={i.href} href={i.href} aria-current={on ? "page" : undefined} className={`${rail} ${on ? "!text-ink font-semibold 2xl:bg-brand-wash" : ""}`}>
                 <span aria-hidden="true" className={`${chip} ${on ? "!bg-brand text-onbrand" : ""}`}>{i.icon}</span>
-                <span className="text-center min-[1200px]:text-left">{i.label}</span>
+                <span className="text-center short:max-lg:sr-only 2xl:text-left">{i.label}</span>
               </Link>
             );
           })}
@@ -82,15 +82,15 @@ export function AreaShell({ area, role, shopName, userName, switchable = false, 
       </aside>
 
       {/* phone top bar: where you are + the account menu */}
-      <div className="no-print flex items-center justify-between gap-2 px-4 pt-3 md:hidden">
+      <div className="no-print flex items-center justify-between gap-2 px-4 pt-3 lg:hidden short:hidden">
         <span className="flex items-center gap-2 text-sm font-semibold text-ink-soft"><span className="grid h-8 w-8 place-items-center rounded-xl bg-sun text-onsun" aria-hidden="true">{area === "event" ? <IconTent width={18} height={18} /> : <IconPot width={18} height={18} />}</span>{AREA_NAME[area]}</span>
         <AccountMenu name={me} roleLabel={owner ? "เจ้าของ" : "พนักงาน"} otherArea={otherArea} placement="top" />
       </div>
 
-      <div id="main" tabIndex={-1} className="min-w-0 pb-24 outline-none md:pb-0">{children}</div>
+      <div id="main" tabIndex={-1} className="min-w-0 pb-24 outline-none lg:pb-0 short:pb-0">{children}</div>
 
       {/* phone bottom bar: top-level screens only, never more than five */}
-      <nav className="no-print safe-b fixed inset-x-0 bottom-0 z-40 flex gap-1 border-t border-line bg-rail px-2 pt-1.5 md:hidden" aria-label="เมนูหลัก">
+      <nav className="no-print safe-b fixed inset-x-0 bottom-0 z-40 flex gap-1 border-t border-line bg-rail px-2 pt-1.5 lg:hidden short:hidden" aria-label="เมนูหลัก">
         {items.map((i) => {
           const on = i.active(path);
           return (

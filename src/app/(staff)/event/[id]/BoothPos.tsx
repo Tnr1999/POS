@@ -100,11 +100,11 @@ export function BoothPos({ initial, shop, sellerName }: { initial: Initial; shop
     <>
       <OnlineBanner stale={stale} />
       <BoothTint prefix={data.booth.prefix} />
-      <div className="md:grid md:grid-cols-[1fr_21.25rem]" style={boothStyle(data.booth.prefix)}>
-        <section className="min-w-0 px-3 pb-40 pt-4 md:px-5 md:pb-8">
+      <div className="lg:grid lg:grid-cols-[1fr_21.25rem] 2xl:grid-cols-[1fr_23.75rem]" style={boothStyle(data.booth.prefix)}>
+        <section className="min-w-0 px-4 pb-40 pt-3 lg:px-6 lg:pb-8 short:pb-20 short:pt-2">
           <header>
             <div className="flex items-center gap-2">
-              <h1 className="min-w-0 truncate text-xl font-semibold leading-tight md:text-2xl">{data.booth.name}</h1>
+              <h1 className="min-w-0 truncate text-xl font-semibold leading-tight lg:text-2xl">{data.booth.name}</h1>
               <Link href="/event?pick=1" className="btn btn-sm shrink-0 !px-3" aria-label={`บูธ ${data.booth.name} เปลี่ยนบูธ`}><span className="bg-booth num grid h-6 min-w-6 place-items-center rounded px-1 text-sm font-bold" aria-hidden="true">{data.booth.prefix}</span>เปลี่ยน ▾</Link>
               <p className="ml-auto shrink-0 text-right leading-tight"><span className="block text-xs text-ink-soft">คิวถัดไป</span><span className="num display block text-2xl font-bold">{data.nextQueue}</span></p>
             </div>
@@ -143,7 +143,7 @@ export function BoothPos({ initial, shop, sellerName }: { initial: Initial; shop
           ) : shown.length === 0 ? (
             <p className="mt-8 text-center text-ink-faint">ไม่พบเมนูที่ค้นหา</p>
           ) : (
-            <ul className="mt-3 grid grid-cols-2 min-[360px]:grid-cols-3 gap-2 sm:grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))] sm:gap-3">
+            <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,6.5rem),1fr))] gap-2 lg:grid-cols-[repeat(auto-fill,minmax(7.5rem,1fr))] lg:gap-3 2xl:grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))]">
               {shown.map((it) => {
                 const n = inCart(it.id);
                 return (
@@ -157,18 +157,18 @@ export function BoothPos({ initial, shop, sellerName }: { initial: Initial; shop
         </section>
 
         {/* tablet / desktop: the cart sits beside the menu */}
-        <aside className="no-print sticky top-0 hidden h-dvh border-l border-line bg-slip md:flex" aria-label="ตะกร้า"><div className="flex min-h-0 flex-1 flex-col">{cartBody}</div></aside>
+        <aside className="no-print sticky top-0 hidden h-dvh border-l border-line bg-slip lg:flex" aria-label="ตะกร้า"><div className="flex min-h-0 flex-1 flex-col">{cartBody}</div></aside>
       </div>
 
       {/* phone: a bar above the bottom nav, opens the cart */}
-      <div className="no-print fixed inset-x-0 bottom-[4.5rem] z-30 flex items-center gap-3 border-t border-line bg-slip px-3 py-2 md:hidden">
+      <div className="no-print fixed inset-x-0 bottom-[4.5rem] z-30 flex items-center gap-3 border-t border-line bg-slip px-3 py-2 sm:px-4 lg:hidden short:bottom-0 short:left-16">
         <button className="min-h-12 min-w-0 flex-1 text-left" onClick={() => setPhoneCart(true)} disabled={count === 0} aria-label="ดูตะกร้า">
           <span className="block truncate text-sm text-ink-soft">{count === 0 ? "ยังไม่ได้เลือก" : `ตะกร้า · ${count} ชิ้น`}</span>
           <span className="num display block text-2xl font-bold leading-tight">฿{baht(totals.total)}</span>
         </button>
         <button className="btn btn-brand btn-lg shrink-0" onClick={() => setPaying((n) => (n ?? 0) + 1)} disabled={count === 0}>รับเงิน</button>
       </div>
-      <Sheet open={phoneCart} onClose={() => setPhoneCart(false)} title="ตะกร้า">
+      <Sheet side open={phoneCart} onClose={() => setPhoneCart(false)} title="ตะกร้า">
         <div className="-mx-4 -my-4 flex min-h-[50vh] flex-col">{cartBody}</div>
       </Sheet>
 

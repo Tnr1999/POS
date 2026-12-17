@@ -20,7 +20,10 @@
  * weights 400 body, 500 label, 600 heading; radii --r-ctl 6 (controls, tags), --r-card 8 (surfaces),
  * --r-sheet 12 (sheets), 999 (category pills). See DESIGN.md.
  */
+@custom-variant short (@media (max-height: 499px) and (orientation: landscape));
+
 @theme {
+  --breakpoint-2xl: 90rem;
   --color-paper: #f3eee5;
   --color-paper-deep: #e8e0d3;
   --color-slip: #fffdf8;
@@ -75,21 +78,21 @@
 
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --color-paper: #1d1712;
-  --color-paper-deep: #2b221a;
-  --color-slip: #271f18;
-  --color-ink: #f4ebdd;
-  --color-ink-soft: #d6c9b8;
-  --color-ink-faint: #a89888;
-  --color-line: #3a2f25;
+  --color-paper: #1e1914;
+  --color-paper-deep: #352d24;
+  --color-slip: #2a231c;
+  --color-ink: #f3ebdf;
+  --color-ink-soft: #d0c2b0;
+  --color-ink-faint: #ab9c88;
+  --color-line: #3a3229;
   --color-bd: #85766a;
-  --color-edge: #4a3c30;
-  --color-line-strong: #4a3c30;
+  --color-edge: #504436;
+  --color-line-strong: #504436;
   --color-brand: #e58a5c;
   --color-brand-deep: #efa07a;
   --color-brand-wash: #3a2118;
   --color-onbrand: #2a1208;
-  --color-sun: #e8b654;
+  --color-sun: #e8b84f;
   --color-sun-wash: #3a2e12;
   --color-onsun: #3b2a06;
   --color-accent: #e58a5c;
@@ -98,13 +101,13 @@
   --color-focus: #7db0e0;
   --color-rail: #171109;
   --color-booth: #a9c47f;
-  --color-ok: #a9c47f;
-  --color-chili: #e88b82;
+  --color-ok: #a3c47a;
+  --color-chili: #f5959a;
   --color-chili-deep: #f2a39b;
   --color-chili-wash: #411e1c;
   --color-mustard: #e8b654;
   --color-mustard-wash: #3a2e12;
-  --color-herb: #a9c47f;
+  --color-herb: #a3c47a;
   --color-herb-wash: #2b3419;
   --color-info: #9cc3e8;
   --color-info-wash: #1b2b3b;
@@ -262,6 +265,9 @@ dialog.sheet::backdrop { background: rgb(27 29 42 / .5); }
   dialog.sheet { margin: auto; border-radius: var(--r-sheet); max-height: 88dvh; border: 1px solid var(--color-line); box-shadow: var(--shadow-overlay); }
   dialog.sheet.wide { max-width: 960px; }
   dialog.sheet.full { width: min(1180px, 96vw); max-width: none; height: 90dvh; max-height: 90dvh; }
+}
+@media (max-height: 499px) and (orientation: landscape) {
+  dialog.sheet.side { margin: 0 0 0 auto; width: 360px; max-width: 100vw; height: 100dvh; max-height: 100dvh; border-radius: var(--r-sheet) 0 0 var(--r-sheet); }
 }
 @keyframes sheet-in { from { transform: translateY(16px); opacity: 0; } to { transform: none; opacity: 1; } }
 

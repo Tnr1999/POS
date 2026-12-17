@@ -28,6 +28,22 @@
 
 โหมดมืดคือบล็อก `:root[data-theme="dark"]` (ปรับคู่กับโหมดสว่างเสมอ) รัศมี: `--r-ctl` 6px, `--r-card` 8px, `--r-sheet` 12px ปุ่มรอง = เส้นขอบ 1px พื้นโปร่ง แท็บ = ขีดเส้นใต้ (`.tabs`, `ManageTabs`)
 
+### โหมดมืด (ปรับคู่กับโหมดสว่าง)
+
+`paper #1E1914` · `slip #2A231C` · `paper-deep #352D24` · `ink #F3EBDF` · `ink-soft #D0C2B0` · `ink-faint #AB9C88` · `line #3A3229` · `line-strong #504436` · `sun #E8B84F` · `ok #A3C47A` · `chili #F5959A` — ตัวอักษรทุกตัวบน paper/slip/deep ≥ 5:1 (ink 13–15, ink-faint 5.1–6.5) ส่วน `brand` มืด `#E58A5C` ใช้ได้ทั้งพื้นปุ่ม (ตัวอักษรเข้ม 6.8:1) และตัวอักษร (6.7:1 บน paper) จึงไม่แยกสองค่า
+
+## Breakpoint (ชุดเดียวทั้งแอป)
+
+| ช่วง | กว้าง | พฤติกรรม |
+| --- | --- | --- |
+| S | < 640 (`sm`) | bottom nav, เมนูขาย ~3 คอลัมน์, แก้ไข/ตะกร้า/ชำระ = Sheet ล่าง, แถบออเดอร์เหนือ nav |
+| M | 640–1023 | เหมือน S แต่กริดแน่นขึ้น (iPad แนวตั้ง, มือถือแนวนอน) |
+| `short` | สูง < 500 แนวนอน | ซ่อนหัวชื่อหน้า, nav = rail ไอคอน 64px ซ้าย, ตะกร้า = Sheet ขวา ≤ 360px (`@custom-variant short`) |
+| L | ≥ 1024 (`lg`) | rail ซ้าย 88px, ขาย = เมนู + ใบสั่งขวา 340px ถาวร, บิล = รายการ | รายละเอียด |
+| XL | ≥ 1440 (`2xl`) | rail มีป้ายชื่อ 240px, ใบสั่ง 380px, ครัวตั๋วกว้างคงที่ |
+
+กริดเมนูใช้ `repeat(auto-fill, minmax(…))` (104px → 120px ที่ L → 136px ที่ XL) ไม่ล็อกจำนวนคอลัมน์ ชีตรับเงิน (`Keypad`) ยังใช้จุดเปลี่ยน 768 ของตัวเอง (ผ่านการทดสอบบน iPhone แล้ว จึงไม่เปลี่ยนโครง)
+
 ## ชิ้นส่วน
 
 `PageContainer / PageHeader / Section` (เลย์เอาต์) · `.card .panel .tbl .empty` (พื้นผิว) · `.badge` (สถานะ มีคำเสมอ) · `.btn .btn-brand .btn-danger .btn-quiet` (+ `-sm`/`-lg`) · `.field .label .hint .chip .seg .tabs` · `dialog.sheet` · `Keypad` (แป้นตัวเลขของหน้าจ่ายเงิน) · `MenuCard` + `CategoryTiles` (หน้าขายร้าน/บูธ/ลูกค้า) · `FoodIcon` (ไอคอนอาหารเลือกจากชื่อหมวด)

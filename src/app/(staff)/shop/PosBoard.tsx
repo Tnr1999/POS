@@ -63,8 +63,8 @@ export function PosBoard({ initial, shop }: { initial: Initial; shop: ShopPay })
             hint={data.orders.length === 0 ? "เลือกโต๊ะว่างด้านล่าง หรือรอลูกค้าสแกน QR สั่งอาหาร" : "ลองเลือกหมวดอื่น"}
           />
         ) : (
-          <div className="grid items-start gap-4 md:grid-cols-[minmax(17rem,22rem)_1fr] min-[1200px]:grid-cols-[23.75rem_1fr]">
-            <ul className={`card divide-y divide-line overflow-hidden ${showDetail ? "hidden md:block" : ""}`} aria-label="รายการบิล">
+          <div className="grid items-start gap-4 lg:grid-cols-[minmax(17rem,26.25rem)_1fr]">
+            <ul className={`card divide-y divide-line overflow-hidden ${showDetail ? "hidden lg:block" : ""}`} aria-label="รายการบิล">
               {shown.map((o) => {
                 const waiting = o.items.filter((i) => i.status === "PENDING");
                 const mins = waiting[0] ? ageMinutes(waiting[0].createdAt, now) : 0;
@@ -93,8 +93,8 @@ export function PosBoard({ initial, shop }: { initial: Initial; shop: ShopPay })
                 );
               })}
             </ul>
-            <div className={showDetail ? "" : "hidden md:block"}>
-              <div className="mb-2 md:hidden">
+            <div className={showDetail ? "" : "hidden lg:block"}>
+              <div className="mb-2 lg:hidden">
                 <button type="button" className="btn btn-quiet btn-sm" onClick={() => setSel(null)}>
                   <IconChevronLeft width={18} height={18} aria-hidden="true" /> กลับไปรายการบิล
                 </button>

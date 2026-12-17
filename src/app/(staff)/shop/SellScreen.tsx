@@ -35,6 +35,8 @@ export function SellScreen({ initial, menu, shop, start }: { initial: Initial; m
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const [pickTable, setPickTable] = useState(false);
+  // On the phone bar "send" is one tap, so it must know where it goes: until a table / takeaway is chosen it opens the chooser instead.
+  const [chosen, setChosen] = useState(start.kind !== "takeaway");
   const [phoneCart, setPhoneCart] = useState(false);
   const [pay, setPay] = useState<BoardOrder | null>(null);
   const [payNext, setPayNext] = useState<string | null>(null); // an order just created that should open the checkout
@@ -182,10 +184,10 @@ export function SellScreen({ initial, menu, shop, start }: { initial: Initial; m
   return (
     <>
       <OnlineBanner stale={stale} />
-      <div className="md:grid md:grid-cols-[1fr_21.25rem]">
-        <section className="min-w-0 px-4 pb-40 pt-5 md:px-6 md:pb-8">
+      <div className="lg:grid lg:grid-cols-[1fr_21.25rem] 2xl:grid-cols-[1fr_23.75rem]">
+        <section className="min-w-0 px-4 pb-40 pt-3 lg:px-6 lg:pb-8 short:pb-20 short:pt-3">
           <header className="flex flex-wrap items-center gap-3">
-            <h1 className="mr-auto text-2xl font-semibold md:text-3xl">สั่งอาหาร</h1>
+            <h1 className="mr-auto text-2xl font-semibold max-sm:sr-only lg:text-3xl short:sr-only">สั่งอาหาร</h1>
             <div className="relative w-full sm:w-72">
               <IconSearch width={20} height={20} aria-hidden="true" className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-ink-faint" />
               <input className="field !pl-12" type="search" placeholder="ค้นหาเมนู…" aria-label="ค้นหาเมนู" value={q} onChange={(e) => setQ(e.target.value)} />
@@ -194,13 +196,13 @@ export function SellScreen({ initial, menu, shop, start }: { initial: Initial; m
 
           <div className="mt-3"><CategoryTiles categories={menu.categories} value={cat} onChange={setCat} /></div>
 
-          <h2 className="mt-4 text-base font-semibold">เมนู <span className="font-normal text-ink-faint">· {shown.length} รายการ</span></h2>
+          <h2 className="mt-4 text-base font-semibold max-sm:sr-only">เมนู <span className="font-normal text-ink-faint">· {shown.length} รายการ</span></h2>
           {menu.items.length === 0 ? (
             <p className="card mt-4 border-dashed px-4 py-10 text-center text-ink-faint">ยังไม่มีเมนู ให้เจ้าของร้านเพิ่มที่ จัดการ → เมนู</p>
           ) : shown.length === 0 ? (
             <p className="mt-8 text-center text-ink-faint">ไม่พบเมนูที่ค้นหา</p>
           ) : (
-            <ul className="mt-3 grid grid-cols-2 min-[360px]:grid-cols-3 gap-2 sm:grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))] sm:gap-3">
+            <ul className="mt-3 grid grid-cols-[repeat(auto-fill,minmax(min(100%,6.5rem),1fr))] gap-2 lg:grid-cols-[repeat(auto-fill,minmax(7.5rem,1fr))] lg:gap-3 2xl:grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))]">
               {shown.map((it) => {
                 const n = cart[it.id]?.qty ?? 0;
                 return <li key={it.id}><MenuCard item={it} categories={menu.categories} qty={n} maxed={it.trackStock && n >= it.stock} onAdd={() => setQty(it.id, n + 1)} /></li>;
@@ -210,35 +212,39 @@ export function SellScreen({ initial, menu, shop, start }: { initial: Initial; m
         </section>
 
         {/* tablet / desktop: the order sits beside the menu */}
-        <aside className="no-print sticky top-0 hidden h-dvh border-l border-line bg-slip md:flex" aria-label="ออเดอร์"><div className="flex min-h-0 flex-1 flex-col">{orderPanel}</div></aside>
+        <aside className="no-print sticky top-0 hidden h-dvh border-l border-line bg-slip lg:flex" aria-label="ออเดอร์"><div className="flex min-h-0 flex-1 flex-col">{orderPanel}</div></aside>
       </div>
 
       {/* phone: a bar above the bottom nav opens the order */}
-      <div className="no-print fixed inset-x-0 bottom-[4.5rem] z-30 flex items-center gap-3 border-t border-line bg-slip px-3 py-2 md:hidden">
+      <div className="no-print fixed inset-x-0 bottom-[4.5rem] z-30 flex items-center gap-3 border-t border-line bg-slip px-3 py-2 sm:px-4 lg:hidden short:bottom-0 short:left-16">
         <button className="min-h-12 min-w-0 flex-1 text-left" onClick={() => setPhoneCart(true)} disabled={count === 0 && !existing} aria-label="ดูออเดอร์">
-          <span className="block truncate text-sm text-ink-soft">{destLabel} · {count === 0 ? (existing ? "บิลเดิม" : "ยังไม่ได้เลือก") : `${count} ชิ้น`}</span>
+          <span className="block truncate text-sm text-ink-soft">
+            {chosen || existing ? <strong className="font-semibold text-ink">{destLabel}</strong> : <strong className="font-semibold text-chili-deep">ยังไม่เลือกโต๊ะ</strong>} · {count === 0 ? (existing ? "บิลเดิม" : "ยังไม่ได้เลือก") : `${count} ชิ้น`}
+          </span>
           <span className="num display block text-2xl font-bold leading-tight">฿{baht(count === 0 ? existingTotal : total)}</span>
         </button>
         {count === 0 && existing && existingTotal > 0 ? (
           <button className="btn btn-brand btn-lg shrink-0" onClick={() => setPay(existing)}>คิดเงิน</button>
+        ) : chosen || existing ? (
+          <button className="btn btn-brand btn-lg shrink-0 sm:min-w-[12.5rem]" onClick={() => { send(false); setPhoneCart(false); }} disabled={pending || count === 0}>{pending ? "กำลังส่ง…" : "ส่งเข้าครัว"}</button>
         ) : (
-          <button className="btn btn-brand btn-lg shrink-0" onClick={() => { send(false); setPhoneCart(false); }} disabled={pending || count === 0}>{pending ? "กำลังส่ง…" : "ส่งเข้าครัว"}</button>
+          <button className="btn btn-brand btn-lg shrink-0 sm:min-w-[12.5rem]" onClick={() => setPickTable(true)} disabled={count === 0}>เลือกโต๊ะ</button>
         )}
       </div>
-      <Sheet open={phoneCart} onClose={() => setPhoneCart(false)} title="ออเดอร์">
+      <Sheet side open={phoneCart} onClose={() => setPhoneCart(false)} title="ออเดอร์">
         <div className="-mx-4 -my-4 flex min-h-[50vh] flex-col">{orderPanel}</div>
       </Sheet>
 
       <Sheet open={pickTable} onClose={() => setPickTable(false)} title="ส่งออเดอร์ไปที่" wide>
         <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
           <li>
-            <button className={`card flex w-full flex-col items-start gap-1 p-4 text-left ${dest.kind === "takeaway" ? "!border-brand" : ""}`} onClick={() => { setDest({ kind: "takeaway" }); setPickTable(false); }}>
+            <button className={`card flex w-full flex-col items-start gap-1 p-4 text-left ${dest.kind === "takeaway" ? "!border-brand" : ""}`} onClick={() => { setDest({ kind: "takeaway" }); setChosen(true); setPickTable(false); }}>
               <span className="display text-lg font-semibold">กลับบ้าน</span><span className="text-sm text-ink-faint">บิลใหม่</span>
             </button>
           </li>
           {data.orders.filter((o) => !o.tableId).map((o) => (
             <li key={o.id}>
-              <button className={`card flex w-full flex-col items-start gap-1 p-4 text-left ${dest.kind === "order" && dest.orderId === o.id ? "!border-brand" : ""}`} onClick={() => { setDest({ kind: "order", orderId: o.id }); setPickTable(false); }}>
+              <button className={`card flex w-full flex-col items-start gap-1 p-4 text-left ${dest.kind === "order" && dest.orderId === o.id ? "!border-brand" : ""}`} onClick={() => { setDest({ kind: "order", orderId: o.id }); setChosen(true); setPickTable(false); }}>
                 <span className="display text-lg font-semibold">กลับบ้าน #{o.no}</span>
                 <span className="num text-sm text-chili-deep">บิลค้าง ฿{baht(o.items.reduce((s, i) => s + i.price * i.qty, 0))}</span>
               </button>
@@ -249,7 +255,7 @@ export function SellScreen({ initial, menu, shop, start }: { initial: Initial; m
             const on = dest.kind === "table" && dest.tableId === t.id;
             return (
               <li key={t.id}>
-                <button className={`card flex w-full flex-col items-start gap-1 p-4 text-left ${on ? "!border-brand" : ""}`} onClick={() => { setDest({ kind: "table", tableId: t.id }); setPickTable(false); }}>
+                <button className={`card flex w-full flex-col items-start gap-1 p-4 text-left ${on ? "!border-brand" : ""}`} onClick={() => { setDest({ kind: "table", tableId: t.id }); setChosen(true); setPickTable(false); }}>
                   <span className="display text-lg font-semibold">{t.name}</span>
                   {o ? <span className="num text-sm text-chili-deep">มีบิล ฿{baht(o.items.reduce((s, i) => s + i.price * i.qty, 0))}</span> : <span className="text-sm text-ink-faint">ว่าง</span>}
                 </button>

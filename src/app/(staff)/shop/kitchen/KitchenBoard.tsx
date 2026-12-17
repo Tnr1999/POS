@@ -121,19 +121,19 @@ export function KitchenBoard({ initial }: { initial: Initial }) {
           <EmptyState icon={<IconCheck />} title="ไม่มีออเดอร์ค้างในครัว" hint="ออเดอร์ใหม่จะขึ้นที่นี่เอง ไม่ต้องรีเฟรช" />
         ) : (
           <>
-            <div className="mb-4 min-[1200px]:hidden"><div className="tabs" role="tablist" aria-label="สถานะ">
+            <div className="mb-4 min-[1280px]:hidden"><div className="tabs" role="tablist" aria-label="สถานะ">
               {LANES.map(([k, label, , n]) => (
                 <button key={k} role="tab" aria-selected={lane === k} onClick={() => setLane(k)} className="!px-2">{label} <span className="num">{n}</span></button>
               ))}
             </div></div>
-            <div className="grid items-start gap-6 min-[1200px]:grid-cols-3">
+            <div className="grid items-start gap-6 min-[1280px]:grid-cols-3">
               {LANES.map(([k, label, tone, , list = lanes[k]]) => (
-                <section key={k} aria-label={label} className={lane === k ? "" : "hidden min-[1200px]:block"}>
-                  <h2 className="mb-3 hidden items-center gap-2 text-lg min-[1200px]:flex">{label} <Badge tone={tone} className="num">{list.length} บิล</Badge></h2>
+                <section key={k} aria-label={label} className={lane === k ? "" : "hidden min-[1280px]:block"}>
+                  <h2 className="mb-3 hidden items-center gap-2 text-lg min-[1280px]:flex">{label} <Badge tone={tone} className="num">{list.length} บิล</Badge></h2>
                   {list.length === 0 ? (
                     <p className="empty">ไม่มีรายการ{label}</p>
                   ) : (
-                    <div className="grid items-start gap-4 [grid-template-columns:repeat(auto-fill,minmax(min(100%,18rem),1fr))]">
+                    <div className="grid items-start gap-4 [grid-template-columns:repeat(auto-fill,minmax(min(100%,18.75rem),1fr))] 2xl:[grid-template-columns:repeat(auto-fill,minmax(20rem,22.5rem))]">
                       {list.map((g) => {
                         const oldest = Math.max(...g.items.map((i) => ageMinutes(i.createdAt, now)));
                         const late = oldest >= LATE_AFTER_MIN;
