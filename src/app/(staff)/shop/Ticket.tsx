@@ -58,7 +58,7 @@ export function Ticket({ order, href, onPay, refresh }: { order: BoardOrder; hre
             #{order.no} · เปิด {clock(order.createdAt)}
           </p>
         </div>
-        <div className="flex flex-col items-end gap-1">
+        <div className="flex flex-wrap items-start justify-end gap-1">
           {waiting.length > 0 && (
             <Badge tone={late ? "danger" : "warn"} className="num">{oldestWaiting < 1 ? "เพิ่งสั่ง" : `รอ ${ageText(oldestWaiting)}`}</Badge>
           )}
@@ -93,7 +93,7 @@ export function Ticket({ order, href, onPay, refresh }: { order: BoardOrder; hre
                   {it.status !== "SERVED" && ` · แตะ = ${NEXT_LABEL[it.status]}`}
                 </span>
               </span>
-              <span className="num shrink-0 text-ink-soft">{baht(it.price * it.qty)}</span>
+              <span className="num shrink-0 text-ink-soft">฿{baht(it.price * it.qty)}</span>
             </button>
             {it.status === "SERVED" || it.status === "PREPARING" || it.status === "READY" ? (
               <button type="button" className="btn btn-quiet !min-h-11 !w-11 !p-0 self-center" onClick={() => step(it, "back")} disabled={busy.has(it.id)} aria-label={`ย้อนสถานะ ${it.name}`} title="ย้อนสถานะ">
@@ -128,8 +128,8 @@ export function Ticket({ order, href, onPay, refresh }: { order: BoardOrder; hre
           </div>
           <button className="btn btn-brand btn-lg" onClick={onPay} disabled={subtotal === 0}>คิดเงิน</button>
         </div>
-        <div className="mt-3 flex items-center gap-2">
-        <Link className="btn btn-sm flex-1" href={href}>
+        <div className="mt-3 flex items-center justify-between gap-2">
+        <Link className="btn btn-sm" href={href}>
           <IconPlus width={18} height={18} /> เพิ่มรายการ
         </Link>
         <ConfirmButton

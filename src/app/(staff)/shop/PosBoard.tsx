@@ -1,5 +1,6 @@
 "use client";
 
+import { PageHeader } from "@/components/PageHeader";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { IconBag, IconChevronLeft, IconPlus } from "@/components/icons";
@@ -44,22 +45,17 @@ export function PosBoard({ initial, shop }: { initial: Initial; shop: ShopPay })
     <>
       <OnlineBanner stale={stale} />
       <PageContainer width="xl">
-        <header className="mb-6 flex flex-wrap items-center gap-3">
-          <div className="mr-auto">
-            <h1 className="text-2xl md:text-3xl">บิลและโต๊ะ</h1>
-            <p className="hint mt-1">ติดตามอาหารที่ต้องทำ เก็บเงิน หรือเพิ่มรายการให้โต๊ะที่เปิดอยู่</p>
-          </div>
-          <Link href="/shop" className="btn btn-brand">
-            <IconBag width={20} height={20} /> สั่งอาหาร / กลับบ้าน
-          </Link>
-          <div className="seg w-full overflow-x-auto sm:w-auto" role="tablist" aria-label="กรองบิล">
-            {chips.map(([k, label]) => (
-              <button key={k} role="tab" aria-selected={filter === k} onClick={() => setFilter(k)} className="shrink-0 gap-1.5">
-                {label} <span className="num opacity-70">{counts[k]}</span>
-              </button>
-            ))}
-          </div>
-        </header>
+        <PageHeader
+          title="บิลและโต๊ะ"
+          actions={<Link href="/shop" className="btn btn-brand"><IconBag width={20} height={20} /> สั่งอาหาร</Link>}
+        />
+        <div className="tabs mb-4" role="tablist" aria-label="กรองบิล">
+          {chips.map(([k, label]) => (
+            <button key={k} role="tab" aria-selected={filter === k} onClick={() => setFilter(k)}>
+              {label} <span className="num text-ink-soft">{counts[k]}</span>
+            </button>
+          ))}
+        </div>
 
         {shown.length === 0 ? (
           <EmptyState
@@ -82,7 +78,7 @@ export function PosBoard({ initial, shop }: { initial: Initial; shop: ShopPay })
                       type="button"
                       onClick={() => setSel(o.id)}
                       aria-current={on ? "true" : undefined}
-                      className={`flex min-h-16 w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-paper-deep ${on ? "bg-brand-wash md:shadow-[inset_3px_0_0_var(--color-brand)]" : ""}`}
+                      className={`flex min-h-16 w-full items-center gap-3 border-l-4 py-3 pl-3 pr-4 text-left transition-colors hover:bg-paper-deep ${late ? "border-chili" : done ? "border-herb" : waiting.length > 0 ? "border-mustard" : "border-info"} ${on ? "bg-paper-deep" : ""}`}
                     >
                       <span className="min-w-0 flex-1">
                         <span className="display block truncate text-lg leading-tight">{o.tableName ?? "กลับบ้าน"}</span>

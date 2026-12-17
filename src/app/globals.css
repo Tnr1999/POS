@@ -176,6 +176,7 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 600; line-height: 1.
 /* underline tabs: a row of views, the current one marked by a brick rule (ManageTabs, kitchen lanes) */
 .tabs { display: flex; gap: .25rem; border-bottom: var(--bw) solid var(--color-line); overflow-x: auto; }
 .tabs > * { display: inline-flex; flex: 1 0 auto; align-items: center; justify-content: center; gap: .375rem; min-height: 2.75rem; padding: 0 1rem; margin-bottom: -1px; border-bottom: 2px solid transparent; font-weight: 500; color: var(--color-ink-soft); white-space: nowrap; }
+@media (min-width: 640px) { .tabs > * { flex: 0 0 auto; padding: 0 1.5rem; } }
 .tabs > [aria-selected="true"], .tabs > [aria-current="page"] { border-bottom-color: var(--color-brand); color: var(--color-ink); font-weight: 600; }
 .btn-danger { color: var(--color-chili-deep); border-color: var(--color-chili); background: transparent; }
 .btn-danger-solid { background: var(--color-chili-deep); border-color: var(--color-chili-deep); color: #fff; }
@@ -197,8 +198,9 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 600; line-height: 1.
 .card { background: var(--color-slip); border: var(--bw) solid var(--color-line); border-radius: var(--r-card); }
 /* a card with a soft tinted fill instead of a line: summary tiles, grouped settings */
 .panel { background: var(--color-paper-deep); border-radius: var(--r-card); }
-.ticket { background: var(--color-slip); border: var(--bw) solid var(--color-line); border-radius: var(--r-card); }
-.ticket-urgent { border-color: var(--color-chili); box-shadow: inset 0 0 0 1px var(--color-chili); }
+/* a slip: a heavy rule on top like a printed docket; late = a brick bar down the left edge (plus a text tag) */
+.ticket { background: var(--color-slip); border: var(--bw) solid var(--color-line); border-top: 3px solid var(--color-ink); border-radius: var(--r-card); }
+.ticket-urgent { box-shadow: inset 4px 0 0 var(--color-brand); }
 /* a thin divider; rows inside a card use this instead of boxes */
 .rule { border: 0; border-top: var(--bw) solid var(--color-line); }
 .hint { font-size: .875rem; color: var(--color-ink-soft); }

@@ -102,16 +102,19 @@ export function KitchenBoard({ initial }: { initial: Initial }) {
     <>
       <OnlineBanner stale={stale} />
       <PageContainer width="xl">
-        <PageHeader title="ครัว" hint="แตะรายการเพื่อเปลี่ยนสถานะ ออเดอร์ใหม่ขึ้นเอง ไม่ต้องรีเฟรช" />
-        <div className="mb-4 flex flex-wrap items-center gap-3">
-          <div className="seg" role="group" aria-label="สถานี">
-            {([["ALL", "ทั้งหมด"], ["KITCHEN", STATION_TEXT.KITCHEN], ["BAR", STATION_TEXT.BAR]] as const).map(([k, label]) => (
-              <button key={k} type="button" aria-pressed={station === k} onClick={() => setStation(k)}>{label}</button>
-            ))}
-          </div>
-          <button className={`btn btn-sm ${sound ? "btn-brand" : ""}`} onClick={() => { setSound((s) => !s); if (!sound) chime(); }} aria-pressed={sound}>
-            {sound ? <IconSound width={18} height={18} /> : <IconSoundOff width={18} height={18} />} เสียงเตือน {sound ? "เปิด" : "ปิด"}
-          </button>
+        <PageHeader
+          title="ครัว"
+          actions={
+            <button className={`btn btn-sm ${sound ? "btn-brand" : ""}`} onClick={() => { setSound((s) => !s); if (!sound) chime(); }} aria-pressed={sound} aria-label={`เสียงเตือน ${sound ? "เปิด" : "ปิด"}`}>
+              {sound ? <IconSound width={20} height={20} /> : <IconSoundOff width={20} height={20} />}
+              <span className="max-sm:hidden">เสียงเตือน {sound ? "เปิด" : "ปิด"}</span>
+            </button>
+          }
+        />
+        <div className="seg mb-3 w-full sm:w-auto" role="group" aria-label="สถานี">
+          {([["ALL", "ทั้งหมด"], ["KITCHEN", STATION_TEXT.KITCHEN], ["BAR", STATION_TEXT.BAR]] as const).map(([k, label]) => (
+            <button key={k} type="button" aria-pressed={station === k} onClick={() => setStation(k)} className="flex-1 justify-center sm:flex-none">{label}</button>
+          ))}
         </div>
 
         {data.items.length === 0 ? (
@@ -138,7 +141,7 @@ export function KitchenBoard({ initial }: { initial: Initial }) {
                           <article key={g.orderId} className={`ticket overflow-hidden ${late ? "ticket-urgent" : ""}`} aria-label={`ออเดอร์ ${g.title}`}>
                             <header className="flex items-center justify-between gap-2 px-4 pt-4">
                               <h2 className="display truncate text-2xl leading-none">{g.title}</h2>
-                              <Badge tone={late ? "danger" : "neutral"} className="num">{late ? "ช้าแล้ว · " : ""}{oldest < 1 ? "เพิ่งสั่ง" : ageText(oldest)}</Badge>
+                              <span className="flex shrink-0 items-center gap-1.5">{late && <Badge tone="danger">ช้าแล้ว</Badge>}<span className="num text-sm text-ink-soft">{oldest < 1 ? "เพิ่งสั่ง" : ageText(oldest)}</span></span>
                             </header>
                             <ul className="mt-2 divide-y divide-line px-2 pb-1">
                               {g.items.map((it) => (
@@ -156,7 +159,7 @@ export function KitchenBoard({ initial }: { initial: Initial }) {
                                       {it.note && <span className="block font-bold text-chili-deep">{it.note}</span>}
                                       {station === "ALL" && <span className="text-sm text-ink-soft">{STATION_TEXT[it.station]}</span>}
                                     </span>
-                                    <span className={`btn btn-sm pointer-events-none shrink-0 ${k === "PENDING" ? "" : "btn-brand"}`}>
+                                    <span className={`btn btn-sm pointer-events-none shrink-0`}>
                                       {NEXT[k]}
                                     </span>
                                   </button>
