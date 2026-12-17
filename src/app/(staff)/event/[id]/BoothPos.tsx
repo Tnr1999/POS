@@ -148,12 +148,12 @@ export function BoothPos({ initial, shop, sellerName }: { initial: Initial; shop
           ) : shown.length === 0 ? (
             <p className="mt-8 text-center text-ink-faint">ไม่พบเมนูที่ค้นหา</p>
           ) : (
-            <ul className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
+            <ul className="mt-3 grid grid-cols-2 min-[360px]:grid-cols-3 gap-2 sm:grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))] sm:gap-3">
               {shown.map((it) => {
                 const n = inCart(it.id);
                 return (
                   <li key={it.id}>
-                    <MenuCard item={it} qty={n} hint={it.options.length > 0 ? "เลือกตัวเลือกได้" : undefined} maxed={it.trackStock && n >= it.stock} onAdd={() => add(it.id)} />
+                    <MenuCard item={it} categories={data.categories} qty={n} hint={it.options.length > 0 ? "เลือกตัวเลือกได้" : undefined} maxed={it.trackStock && n >= it.stock} onAdd={() => add(it.id)} />
                   </li>
                 );
               })}

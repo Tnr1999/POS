@@ -7,7 +7,7 @@ import { Sheet } from "@/components/Sheet";
 import { Stepper } from "@/components/Stepper";
 import { useToast } from "@/components/Toast";
 import { IconSearch } from "@/components/icons";
-import { letterOf } from "@/lib/letter";
+import { ItemIcon } from "@/components/FoodIcon";
 import { baht } from "@/lib/money";
 import { useLive } from "@/lib/useLive";
 import type { Menu } from "@/server/catalog";
@@ -126,11 +126,11 @@ export function SellScreen({ initial, menu, shop, start }: { initial: Initial; m
               return (
                 <li key={id} className="py-3">
                   <div className="flex items-center gap-3">
-                    <span className="grid h-12 w-12 shrink-0 place-items-center overflow-hidden rounded-2xl bg-sun-wash text-lg font-semibold text-brand" aria-hidden="true">
+                    <span className="grid h-12 w-12 shrink-0 place-items-center overflow-hidden rounded-2xl bg-sun-wash text-brand" aria-hidden="true">
                       {it.imageUrl ? (
                         // eslint-disable-next-line @next/next/no-img-element
                         <img src={it.imageUrl} alt="" width={48} height={48} className="h-full w-full object-cover" />
-                      ) : letterOf(it.name)}
+                      ) : <ItemIcon item={it} categories={menu.categories} width={28} height={28} />}
                     </span>
                     <span className="min-w-0 flex-1">
                       <span className="block truncate font-medium">{it.name}</span>
@@ -193,16 +193,16 @@ export function SellScreen({ initial, menu, shop, start }: { initial: Initial; m
 
           <div className="mt-3"><CategoryTiles categories={menu.categories} value={cat} onChange={setCat} /></div>
 
-          <h2 className="mt-6 text-lg font-semibold">เมนู <span className="font-normal text-ink-faint">· {shown.length} รายการ</span></h2>
+          <h2 className="mt-4 text-base font-semibold">เมนู <span className="font-normal text-ink-faint">· {shown.length} รายการ</span></h2>
           {menu.items.length === 0 ? (
             <p className="card mt-4 border-dashed px-4 py-10 text-center text-ink-faint">ยังไม่มีเมนู ให้เจ้าของร้านเพิ่มที่ จัดการ → เมนู</p>
           ) : shown.length === 0 ? (
             <p className="mt-8 text-center text-ink-faint">ไม่พบเมนูที่ค้นหา</p>
           ) : (
-            <ul className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
+            <ul className="mt-3 grid grid-cols-2 min-[360px]:grid-cols-3 gap-2 sm:grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))] sm:gap-3">
               {shown.map((it) => {
                 const n = cart[it.id]?.qty ?? 0;
-                return <li key={it.id}><MenuCard item={it} qty={n} maxed={it.trackStock && n >= it.stock} onAdd={() => setQty(it.id, n + 1)} /></li>;
+                return <li key={it.id}><MenuCard item={it} categories={menu.categories} qty={n} maxed={it.trackStock && n >= it.stock} onAdd={() => setQty(it.id, n + 1)} /></li>;
               })}
             </ul>
           )}

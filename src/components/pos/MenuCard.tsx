@@ -1,54 +1,56 @@
 import { baht } from "@/lib/money";
-import { letterOf } from "@/lib/letter";
+import { CategoryIcon, ItemIcon } from "@/components/FoodIcon";
+import { IconAll } from "@/components/icons";
 import { isLow } from "@/lib/stock";
 
-export type CardItem = { id: string; name: string; price: number; imageUrl: string | null; trackStock: boolean; stock: number };
+export type CardItem = { id: string; name: string; price: number; imageUrl: string | null; trackStock: boolean; stock: number; categoryId?: string | null; station?: string | null };
+type Cat = { id: string; name: string; station?: string | null };
 
 /**
- * One dish on the till: a round photo (or its first letter) on a sunny disc, the name and the price.
- * Selecting it ringed in the brand colour with a count badge; a stock tag says when it is running out.
+ * One dish on the till, kept short so a phone shows a dozen: a photo (or a food icon) in a small tile, the name and the price.
+ * Selecting it rings it in the brand colour with a count badge; a stock tag says when it is running out.
  */
-export function MenuCard({ item, qty, hint, maxed, onAdd }: { item: CardItem; qty: number; hint?: string; maxed?: boolean; onAdd: () => void }) {
+export function MenuCard({ item, qty, hint, maxed, onAdd, categories = [] }: { item: CardItem; qty: number; hint?: string; maxed?: boolean; onAdd: () => void; categories?: Cat[] }) {
   const out = item.trackStock && item.stock <= 0;
   return (
     <button
-      className={`group relative flex h-full w-full flex-col items-center gap-2 rounded-3xl bg-slip px-3 pb-4 pt-5 text-center transition-[transform,box-shadow] duration-150 ease-out active:scale-[.97] disabled:cursor-not-allowed ${qty > 0 ? "ring-2 ring-brand" : "ring-1 ring-line hover:ring-edge"}`}
+      className={`relative flex h-full min-h-[7.5rem] w-full flex-col items-center gap-1.5 rounded-2xl bg-slip p-3 text-center transition-[transform] duration-150 ease-out active:scale-[.97] disabled:cursor-not-allowed ${qty > 0 ? "ring-2 ring-brand" : "ring-1 ring-line hover:ring-edge"}`}
       onClick={onAdd}
       disabled={out || maxed}
       aria-label={`เพิ่ม ${item.name} ราคา ${baht(item.price)} บาท${qty > 0 ? ` ในออเดอร์ ${qty}` : ""}${out ? " หมดแล้ว" : ""}`}
     >
-      <span className={`relative grid h-24 w-24 place-items-center overflow-hidden rounded-full bg-sun-wash sm:h-28 sm:w-28 ${out ? "opacity-50 grayscale" : ""}`}>
+      <span className={`grid h-11 w-11 shrink-0 place-items-center overflow-hidden rounded-xl bg-sun-wash text-brand ${out ? "opacity-50 grayscale" : ""}`}>
         {item.imageUrl ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={item.imageUrl} alt="" loading="lazy" width={112} height={112} className="h-full w-full object-cover" />
+          <img src={item.imageUrl} alt="" loading="lazy" width={44} height={44} className="h-full w-full object-cover" />
         ) : (
-          <span className="display text-5xl font-semibold leading-none text-brand" aria-hidden="true">{letterOf(item.name)}</span>
+          <ItemIcon item={item} categories={categories} width={30} height={30} />
         )}
       </span>
-      {qty > 0 && <span className="num absolute right-3 top-3 grid h-8 min-w-8 place-items-center rounded-full bg-brand px-2 text-base font-bold text-onbrand" aria-hidden="true">{qty}</span>}
+      {qty > 0 && <span className="num absolute right-1.5 top-1.5 grid h-6 min-w-6 place-items-center rounded-full bg-brand px-1.5 text-sm font-bold text-onbrand" aria-hidden="true">{qty}</span>}
+      <span className="line-clamp-2 block w-full break-words text-sm font-medium leading-tight">{item.name}</span>
+      {hint && <span className="-mt-1 block text-xs font-medium text-ink-soft">{hint}</span>}
+      <span className="num mt-auto text-base font-semibold leading-none">฿{baht(item.price)}</span>
       {item.trackStock && (
-        <span className={`num absolute left-3 top-3 rounded-full px-2.5 py-0.5 text-xs font-semibold ${out ? "bg-ink text-paper" : isLow(item.stock) ? "bg-chili-wash text-chili-deep" : "bg-paper-deep text-ink-soft"}`}>{out ? "หมดแล้ว" : `เหลือ ${item.stock}`}</span>
+        <span className={`num rounded-full px-2 py-0.5 text-xs font-semibold leading-none ${out ? "bg-ink text-paper" : isLow(item.stock) ? "bg-chili-wash text-chili-deep" : "bg-paper-deep text-ink-soft"}`}>{out ? "หมดแล้ว" : `เหลือ ${item.stock}`}</span>
       )}
-      <span className="line-clamp-2 block min-h-[2.6em] font-medium leading-snug">{item.name}</span>
-      {hint && <span className="-mt-1.5 block text-xs font-medium text-ink-faint">{hint}</span>}
-      <span className="num display text-lg font-bold leading-none text-ink-soft">฿{baht(item.price)}</span>
     </button>
   );
 }
 
-/** The row of category tiles above the menu: a letter tile with the name under it; the chosen one turns yellow. */
-export function CategoryTiles({ categories, value, onChange }: { categories: { id: string; name: string }[]; value: string; onChange: (id: string) => void }) {
-  const all = [{ id: "all", name: "ทั้งหมด" }, ...categories];
+/** The row of category pills above the menu: icon + name on one line, scrolling sideways; the chosen one turns yellow. */
+export function CategoryTiles({ categories, value, onChange }: { categories: Cat[]; value: string; onChange: (id: string) => void }) {
+  const all = [{ id: "all", name: "ทั้งหมด", station: null as string | null }, ...categories];
   return (
-    <div className="flex gap-3 overflow-x-auto px-1 py-1" role="tablist" aria-label="หมวดหมู่">
+    <div className="-mx-4 flex gap-2 overflow-x-auto px-4 py-1 md:-mx-6 md:px-6" role="tablist" aria-label="หมวดหมู่">
       {all.map((c) => {
         const on = value === c.id;
         return (
           <button
             key={c.id} role="tab" aria-selected={on} onClick={() => onChange(c.id)}
-            className={`flex min-w-[4.75rem] shrink-0 flex-col items-center gap-2 rounded-2xl px-2 pb-2 pt-2.5 text-[0.8125rem] font-medium transition-colors ${on ? "text-ink" : "text-ink-soft hover:text-ink"}`}
+            className={`inline-flex h-11 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-4 text-sm font-medium transition-colors ${on ? "bg-sun text-onsun ring-2 ring-ink" : "bg-slip text-ink-soft ring-1 ring-line hover:text-ink"}`}
           >
-            <span className={`display grid h-14 w-14 place-items-center rounded-2xl text-xl font-semibold transition-colors ${on ? "bg-sun text-onsun ring-2 ring-ink" : "bg-slip text-ink-soft ring-1 ring-line"}`} aria-hidden="true">{c.id === "all" ? "∗" : letterOf(c.name)}</span>
+            {c.id === "all" ? <IconAll width={18} height={18} /> : <CategoryIcon name={c.name} station={c.station} width={18} height={18} />}
             {c.name}
           </button>
         );

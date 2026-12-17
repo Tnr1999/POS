@@ -6,7 +6,7 @@ import { OnlineBanner } from "@/components/OnlineBanner";
 import { Sheet } from "@/components/Sheet";
 import { Stepper } from "@/components/Stepper";
 import { Badge, EmptyState } from "@/components/ui";
-import { letterOf } from "@/lib/letter";
+import { ItemIcon } from "@/components/FoodIcon";
 import { baht } from "@/lib/money";
 import { useLive } from "@/lib/useLive";
 import type { Menu } from "@/server/catalog";
@@ -146,7 +146,7 @@ export function CustomerApp({ token, shopName, menu, initial, extras }: { token:
                   return (
                     <li key={it.id} className={`card flex flex-col items-center p-3 text-center ${qty > 0 ? "!border-brand" : ""}`}>
                       <span className={`relative grid h-24 w-24 place-items-center overflow-hidden rounded-full bg-sun-wash sm:h-28 sm:w-28 ${out ? "opacity-50 grayscale" : ""}`}>
-                        <span className="display text-4xl font-semibold text-brand" aria-hidden="true">{letterOf(it.name)}</span>
+                        <ItemIcon item={it} categories={menu.categories} width={56} height={56} className="text-brand" />
                         {it.imageUrl && (
                           // eslint-disable-next-line @next/next/no-img-element
                           <img src={it.imageUrl} alt="" width={112} height={112} loading="lazy" decoding="async" referrerPolicy="no-referrer"
@@ -258,7 +258,7 @@ export function CustomerApp({ token, shopName, menu, initial, extras }: { token:
               return (
                 <li key={id} className="py-3">
                   <div className="flex items-center gap-3">
-                    <span className="display grid h-12 w-12 shrink-0 place-items-center rounded-full bg-sun-wash text-xl text-brand" aria-hidden="true">{letterOf(it.name)}</span>
+                    <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-sun-wash text-brand" aria-hidden="true"><ItemIcon item={it} categories={menu.categories} width={28} height={28} /></span>
                     <div className="min-w-0 flex-1">
                       <p className="display leading-snug">{it.name}</p>
                       <p className="num text-sm text-ink-faint">฿{baht(it.price)} × {l.qty} = ฿{baht(it.price * l.qty)}</p>

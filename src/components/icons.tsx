@@ -57,3 +57,10 @@ export const IconReceipt = (p: P) => <Svg {...p}><path d="M6 3h12v18l-3-2-3 2-3-
 export const IconTent = (p: P) => <Svg {...p}><path d="M2.5 20 12 5l9.5 15M12 5V3M9 20l3-6 3 6M2.5 20h19"/></Svg>;
 export const IconSliders = (p: P) => <Svg {...p}><path d="M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4"/></Svg>;
 export const IconArrowRight = (p: P) => <Svg {...p}><path d="M5 12h14M13 6l6 6-6 6"/></Svg>;
+
+/* ---- food: stand in for a dish / category when there is no photo ---- */
+export const IconRiceBowl = (p: P) => <Svg {...p}><path d="M3.5 12.5h17a8.5 8 0 0 1-17 0Z"/><path d="M7 12.5a5 4.5 0 0 1 10 0M9.5 20.5h5"/></Svg>;
+export const IconNoodle = (p: P) => <Svg {...p}><path d="M3.5 13h17a8.5 7.5 0 0 1-17 0Z"/><path d="M8 13c0-3.2 1.6-3.2 1.6-6.4M12 13c0-3.2 1.6-3.2 1.6-6.4M16 13c0-3.2 1.6-3.2 1.6-6.4M9.5 20.5h5"/></Svg>;
+export const IconCup = (p: P) => <Svg {...p}><path d="M6 8h12l-1.2 11.2a1.6 1.6 0 0 1-1.6 1.3H8.8a1.6 1.6 0 0 1-1.6-1.3L6 8Z"/><path d="M5 8h14M13 8l1.6-4.5H17.5"/></Svg>;
+export const IconDessert = (p: P) => <Svg {...p}><path d="M7.5 11h9L12 21l-4.5-10Z"/><path d="M7.5 11a4.5 4.5 0 1 1 9 0M10 14l2 4"/></Svg>;
+export const IconAll = (p: P) => <Svg {...p}><rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/></Svg>;
