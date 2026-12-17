@@ -2,6 +2,8 @@
 
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
+import { Keypad } from "@/components/Keypad";
+import { Sheet } from "@/components/Sheet";
 import { useToast } from "@/components/Toast";
 import { baht, parseBaht } from "@/lib/money";
 import { dateTime } from "@/lib/time";
@@ -19,11 +21,15 @@ export function DiffText({ diff, className = "" }: { diff: number; className?: s
 /**
  * Closing count of one booth's drawer. Unlike a calculator it saves the result, so the owner can see
  * later who was short and by how much. `cashSales` is today's cash from the database.
+ * The button sits at the top of the page; the count itself is a receipt-style sheet with the on-screen keypad.
  */
 export function BoothClosePanel({ boothId, cashSales, closes, today }: { boothId: string; cashSales: number; closes: CloseRow[]; today: string }) {
+  const [open, setOpen] = useState(false);
   const [floatText, setFloat] = useState("");
   const [countedText, setCounted] = useState("");
   const [note, setNote] = useState("");
+  const [noteOpen, setNoteOpen] = useState(false);
+  const [focused, setFocused] = useState<"counted" | "float">("counted");
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const router = useRouter();
@@ -34,6 +40,7 @@ export function BoothClosePanel({ boothId, cashSales, closes, today }: { boothId
   const expected = (float ?? 0) + cashSales;
   const diff = counted === null ? null : counted - expected;
   const todays = closes.filter((c) => c.day === today);
+  const ring = (f: "counted" | "float") => (focused === f ? " !border-brand ring-2 ring-brand/40" : "");
 
   function save() {
     if (float === null || counted === null) { setError("ใส่จำนวนเงินเป็นตัวเลข"); return; }
@@ -42,57 +49,81 @@ export function BoothClosePanel({ boothId, cashSales, closes, today }: { boothId
       const r = await saveCloseAction({ boothId, float, counted, note: note.trim() || undefined });
       if (!r.ok) { setError(r.error); return; }
       toast(r.diff === 0 ? "บันทึกปิดบูธแล้ว เงินตรงพอดี" : `บันทึกปิดบูธแล้ว ${r.diff > 0 ? "เงินเกิน" : "เงินขาด"} ฿${baht(Math.abs(r.diff))}`);
-      setCounted(""); setNote("");
+      setCounted(""); setNote(""); setNoteOpen(false); setOpen(false);
       router.refresh();
     });
   }
 
   return (
-    <section className="card mt-4 p-4 md:p-5" aria-labelledby="close-h">
-      <h2 id="close-h" className="text-lg font-semibold">ปิดบูธ · นับเงินสด</h2>
-      <p className="mt-1 text-sm text-ink-soft">นับเงินในลิ้นชักแล้วกดบันทึก ระบบเก็บผลไว้ให้เจ้าของดูย้อนหลัง (ยอดขายเงินสดไม่รวมเงินโอน)</p>
-      <div className="mt-3 grid gap-4 md:grid-cols-2">
-        <div className="space-y-3">
-          <div>
-            <label className="label" htmlFor="close-float">เงินทอนตั้งต้นในลิ้นชัก (บาท)</label>
-            <input id="close-float" className="field num" inputMode="decimal" placeholder="0" value={floatText} onChange={(e) => setFloat(e.target.value)} aria-invalid={float === null} />
+    <>
+      <section className="card p-4 md:p-5" aria-labelledby="close-h">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="min-w-0">
+            <h2 id="close-h" className="text-lg font-semibold">ปิดยอดบูธ</h2>
+            <p className="text-sm text-ink-soft">นับเงินสดในลิ้นชักแล้วบันทึก เจ้าของดูย้อนหลังได้</p>
           </div>
-          <dl className="num flex justify-between text-ink-soft"><dt>ยอดเงินสดที่ขายได้วันนี้</dt><dd>฿{baht(cashSales)}</dd></dl>
-          <dl className="num flex justify-between font-bold"><dt>ควรมีเงินในลิ้นชัก</dt><dd>฿{baht(expected)}</dd></dl>
-          <div>
-            <label className="label" htmlFor="close-counted">นับได้จริง (บาท)</label>
-            <input id="close-counted" className="field num !min-h-12 text-xl" inputMode="decimal" value={countedText} onChange={(e) => setCounted(e.target.value)} aria-invalid={counted === null && countedText !== ""} />
-          </div>
-          <p className="text-lg" aria-live="polite">{diff === null ? null : <DiffText diff={diff} />}</p>
-          <div>
-            <label className="label" htmlFor="close-note">หมายเหตุ (ไม่บังคับ)</label>
-            <input id="close-note" className="field" maxLength={200} value={note} onChange={(e) => setNote(e.target.value)} placeholder="เช่น ทอนผิด 1 บิล" />
-          </div>
-          {error && <p role="alert" className="font-semibold text-chili-deep">{error}</p>}
-          <button className="btn btn-brand btn-lg w-full" onClick={save} disabled={pending || counted === null}>{pending ? "กำลังบันทึก…" : "บันทึกปิดบูธ"}</button>
+          <button type="button" className="btn btn-brand btn-lg w-full sm:w-auto" onClick={() => setOpen(true)}>ปิดยอดบูธ</button>
         </div>
+        <h3 className="label mt-4">ที่บันทึกไว้</h3>
+        {closes.length === 0 ? (
+          <p className="text-sm text-ink-faint">ยังไม่เคยบันทึก</p>
+        ) : (
+          <ul className="divide-y divide-line text-sm">
+            {closes.slice(0, 8).map((c) => (
+              <li key={c.id} className="py-2">
+                <div className="num flex items-baseline justify-between gap-2">
+                  <span>{c.day === today ? "วันนี้" : c.day} <span className="text-ink-faint">{dateTime(c.createdAt)}{c.staffName ? ` · ${c.staffName}` : ""}</span></span>
+                  <DiffText diff={c.diff} />
+                </div>
+                <p className="num text-ink-faint">ควรมี ฿{baht(c.expected)} · นับได้ ฿{baht(c.counted)}</p>
+                {c.note && <p className="text-ink-soft">{c.note}</p>}
+              </li>
+            ))}
+          </ul>
+        )}
+        {todays.length > 1 && <p className="mt-2 text-xs text-ink-faint">วันนี้นับไว้ {todays.length} ครั้ง ครั้งล่าสุดเป็นตัวที่ใช้</p>}
+      </section>
 
-        <div>
-          <h3 className="label">ที่บันทึกไว้</h3>
-          {closes.length === 0 ? (
-            <p className="text-sm text-ink-faint">ยังไม่เคยบันทึก</p>
+      <Sheet
+        open={open} onClose={() => !pending && setOpen(false)} title="ปิดยอดบูธ" wide
+        footer={
+          <div className="space-y-2 md:mx-auto md:max-w-[35rem]">
+            {error && <p role="alert" className="font-semibold text-chili-deep">{error}</p>}
+            <p className="text-xs text-ink-soft">บันทึกแล้วแก้ไขไม่ได้ — ถ้านับผิดให้บันทึกใหม่ ระบบใช้ครั้งล่าสุด</p>
+            <div className="flex gap-3">
+              <button type="button" className="btn btn-lg" onClick={() => setOpen(false)} disabled={pending}>ยกเลิก</button>
+              <button type="button" className="btn btn-brand btn-lg min-w-0 flex-1" onClick={save} disabled={pending || counted === null}>{pending ? "กำลังบันทึก…" : "ยืนยันปิดยอด"}</button>
+            </div>
+          </div>
+        }
+      >
+        <div className="mx-auto max-w-[35rem] md:grid md:max-w-none md:grid-cols-[1fr_20rem] md:items-start md:gap-6">
+          <div>
+          <dl className="num divide-y divide-line border-y border-line">
+            <div className="flex items-center justify-between gap-3 py-2 short:py-0.5"><dt className="text-ink-soft">ยอดเงินสดที่ขายได้วันนี้</dt><dd className="display font-semibold">฿{baht(cashSales)}</dd></div>
+            <div className="flex items-center justify-between gap-3 py-2 short:py-0.5">
+              <dt><label htmlFor="close-float" className="text-ink-soft">เงินทอนตั้งต้นในลิ้นชัก</label></dt>
+              <dd><input id="close-float" className={`field num !min-h-11 short:!min-h-10 !w-32 text-right${ring("float")}`} inputMode="none" placeholder="0" value={floatText} onFocus={() => setFocused("float")} onChange={(e) => setFloat(e.target.value)} aria-invalid={float === null} /></dd>
+            </div>
+            <div className="flex items-center justify-between gap-3 py-2 short:py-0.5"><dt className="font-semibold">ควรมีเงินในลิ้นชัก</dt><dd className="display text-xl font-bold">฿{baht(expected)}</dd></div>
+            <div className="flex items-center justify-between gap-3 py-2 short:py-0.5">
+              <dt><label htmlFor="close-counted" className="font-semibold">นับเงินสดจริง</label></dt>
+              <dd><input id="close-counted" className={`field num !min-h-12 short:!min-h-10 !w-36 text-right text-xl font-bold${ring("counted")}`} inputMode="none" placeholder="0" value={countedText} onFocus={() => setFocused("counted")} onChange={(e) => setCounted(e.target.value)} aria-invalid={counted === null && countedText !== ""} /></dd>
+            </div>
+          </dl>
+          <p className="mt-2 min-h-7 text-lg short:mt-0" aria-live="polite">{diff === null ? <span className="text-sm text-ink-faint">ใส่ยอดที่นับได้เพื่อดูผลต่าง</span> : <DiffText diff={diff} />}</p>
+          {noteOpen ? (
+            <div className="mb-2">
+              <label className="label" htmlFor="close-note">หมายเหตุ (ไม่บังคับ)</label>
+              <input id="close-note" className="field" maxLength={200} value={note} onChange={(e) => setNote(e.target.value)} placeholder="เช่น ทอนผิด 1 บิล" />
+            </div>
           ) : (
-            <ul className="divide-y divide-line text-sm">
-              {closes.slice(0, 8).map((c) => (
-                <li key={c.id} className="py-2">
-                  <div className="num flex items-baseline justify-between gap-2">
-                    <span>{c.day === today ? "วันนี้" : c.day} <span className="text-ink-faint">{dateTime(c.createdAt)}{c.staffName ? ` · ${c.staffName}` : ""}</span></span>
-                    <DiffText diff={c.diff} />
-                  </div>
-                  <p className="num text-ink-faint">ควรมี ฿{baht(c.expected)} · นับได้ ฿{baht(c.counted)}</p>
-                  {c.note && <p className="text-ink-soft">{c.note}</p>}
-                </li>
-              ))}
-            </ul>
+            <button type="button" className="btn btn-quiet btn-sm mb-2 -ml-3 short:mb-0" onClick={() => setNoteOpen(true)}>+ หมายเหตุ</button>
           )}
-          {todays.length > 1 && <p className="mt-2 text-xs text-ink-faint">วันนี้นับไว้ {todays.length} ครั้ง ครั้งล่าสุดเป็นตัวที่ใช้</p>}
+          </div>
+          <Keypad value={focused === "float" ? floatText : countedText} onChange={focused === "float" ? setFloat : setCounted} allowDot />
         </div>
-      </div>
-    </section>
+      </Sheet>
+    </>
   );
 }
