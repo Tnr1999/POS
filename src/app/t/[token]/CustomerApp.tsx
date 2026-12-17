@@ -146,7 +146,7 @@ export function CustomerApp({ token, shopName, menu, initial, extras }: { token:
                   return (
                     <li key={it.id} className={`flex items-center gap-3 border-b border-line py-3 ${qty > 0 ? "border-l-4 border-l-brand pl-3" : ""}`}>
                       <span className={`relative grid h-[4.5rem] w-[4.5rem] shrink-0 place-items-center overflow-hidden rounded-lg bg-paper-deep ${out ? "opacity-50 grayscale" : ""}`}>
-                        <ItemIcon item={it} categories={menu.categories} width={32} height={32} className="text-brand" />
+                        <ItemIcon item={it} categories={menu.categories} width={32} height={32} className="text-ink-faint" />
                         {it.imageUrl && (
                           // eslint-disable-next-line @next/next/no-img-element
                           <img src={it.imageUrl} alt="" width={72} height={72} loading="lazy" decoding="async" referrerPolicy="no-referrer"

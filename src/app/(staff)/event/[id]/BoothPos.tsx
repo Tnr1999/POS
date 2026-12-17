@@ -8,7 +8,7 @@ import { Keypad } from "@/components/Keypad";
 import { Sheet } from "@/components/Sheet";
 import { Stepper } from "@/components/Stepper";
 import { OnlineBanner } from "@/components/OnlineBanner";
-import { CategoryTiles, MenuCard } from "@/components/pos/MenuCard";
+import { CategoryTiles, MenuCard, ViewToggle, menuGridClass, useMenuView } from "@/components/pos/MenuCard";
 import { BoothTint } from "@/components/BoothTint";
 import { IconCheck, IconPrint, IconSearch } from "@/components/icons";
 import { baht, parseBaht } from "@/lib/money";
@@ -83,6 +83,7 @@ export function BoothPos({ initial, shop, sellerName }: { initial: Initial; shop
   const needle = q.trim().toLowerCase();
   const lowItems = data.items.filter((i) => i.trackStock && isLow(i.stock)).sort((a, b) => a.stock - b.stock);
   const shown = data.items.filter((i) => (cat === "all" || i.categoryId === cat) && (!needle || i.name.toLowerCase().includes(needle)));
+  const view = useMenuView(data.items);
   const addLine = (itemId: string, picks: Pick[]) => {
     setCleared(null);
     const key = lineKey(itemId, picks);
@@ -131,6 +132,7 @@ export function BoothPos({ initial, shop, sellerName }: { initial: Initial; shop
               <IconSearch width={20} height={20} aria-hidden="true" className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-ink-faint" />
               <input className="field !pl-12" type="search" placeholder="ค้นหาเมนู…" aria-label="ค้นหาเมนู" value={q} onChange={(e) => setQ(e.target.value)} />
             </div>
+            {view.hasImages && <ViewToggle photo={view.photo} setView={view.setView} />}
             <button className="btn shrink-0" onClick={() => setBills(true)}>บิลล่าสุด</button>
           </div>
 
@@ -143,12 +145,12 @@ export function BoothPos({ initial, shop, sellerName }: { initial: Initial; shop
           ) : shown.length === 0 ? (
             <p className="mt-8 text-center text-ink-faint">ไม่พบเมนูที่ค้นหา</p>
           ) : (
-            <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,6.5rem),1fr))] gap-2 lg:grid-cols-[repeat(auto-fill,minmax(7.5rem,1fr))] lg:gap-3 2xl:grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))]">
+            <ul className={menuGridClass(view.photo)}>
               {shown.map((it) => {
                 const n = inCart(it.id);
                 return (
                   <li key={it.id}>
-                    <MenuCard item={it} categories={data.categories} qty={n} hint={it.options.length > 0 ? "เลือกตัวเลือกได้" : undefined} maxed={it.trackStock && n >= it.stock} onAdd={() => add(it.id)} />
+                    <MenuCard photo={view.photo} item={it} categories={data.categories} qty={n} hint={it.options.length > 0 ? "เลือกตัวเลือกได้" : undefined} maxed={it.trackStock && n >= it.stock} onAdd={() => add(it.id)} />
                   </li>
                 );
               })}

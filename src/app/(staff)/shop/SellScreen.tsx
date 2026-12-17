@@ -2,7 +2,7 @@
 
 import { useMemo, useRef, useState, useTransition } from "react";
 import { OnlineBanner } from "@/components/OnlineBanner";
-import { CategoryTiles, MenuCard } from "@/components/pos/MenuCard";
+import { CategoryTiles, MenuCard, ViewToggle, menuGridClass, useMenuView } from "@/components/pos/MenuCard";
 import { Sheet } from "@/components/Sheet";
 import { Stepper } from "@/components/Stepper";
 import { useToast } from "@/components/Toast";
@@ -60,6 +60,7 @@ export function SellScreen({ initial, menu, shop, start }: { initial: Initial; m
     const needle = q.trim().toLowerCase();
     return menu.items.filter((i) => (cat === "all" || i.categoryId === cat || (cat === "none" && !i.categoryId)) && (!needle || i.name.toLowerCase().includes(needle)));
   }, [menu.items, q, cat]);
+  const view = useMenuView(menu.items);
 
   const lines = Object.entries(cart).filter(([id, v]) => v.qty > 0 && byId.has(id));
   const count = lines.reduce((s, [, v]) => s + v.qty, 0);
@@ -188,10 +189,11 @@ export function SellScreen({ initial, menu, shop, start }: { initial: Initial; m
         <section className="min-w-0 px-4 pb-[calc(var(--nav-h)+6rem)] pt-3 lg:px-6 lg:pb-8 short:pb-24 short:pt-3">
           <header className="flex flex-wrap items-center gap-3">
             <h1 className="mr-auto text-2xl font-semibold max-sm:sr-only lg:text-3xl short:sr-only">สั่งอาหาร</h1>
-            <div className="relative w-full sm:w-72">
+            <div className="relative min-w-0 flex-1 sm:w-72 sm:flex-none">
               <IconSearch width={20} height={20} aria-hidden="true" className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-ink-faint" />
               <input className="field !pl-12" type="search" placeholder="ค้นหาเมนู…" aria-label="ค้นหาเมนู" value={q} onChange={(e) => setQ(e.target.value)} />
             </div>
+            {view.hasImages && <ViewToggle photo={view.photo} setView={view.setView} />}
           </header>
 
           <div className="mt-3"><CategoryTiles categories={menu.categories} value={cat} onChange={setCat} /></div>
@@ -202,10 +204,10 @@ export function SellScreen({ initial, menu, shop, start }: { initial: Initial; m
           ) : shown.length === 0 ? (
             <p className="mt-8 text-center text-ink-faint">ไม่พบเมนูที่ค้นหา</p>
           ) : (
-            <ul className="mt-3 grid grid-cols-[repeat(auto-fill,minmax(min(100%,6.5rem),1fr))] gap-2 lg:grid-cols-[repeat(auto-fill,minmax(7.5rem,1fr))] lg:gap-3 2xl:grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))]">
+            <ul className={`mt-3 ${menuGridClass(view.photo)}`}>
               {shown.map((it) => {
                 const n = cart[it.id]?.qty ?? 0;
-                return <li key={it.id}><MenuCard item={it} categories={menu.categories} qty={n} maxed={it.trackStock && n >= it.stock} onAdd={() => setQty(it.id, n + 1)} /></li>;
+                return <li key={it.id}><MenuCard photo={view.photo} item={it} categories={menu.categories} qty={n} maxed={it.trackStock && n >= it.stock} onAdd={() => setQty(it.id, n + 1)} /></li>;
               })}
             </ul>
           )}

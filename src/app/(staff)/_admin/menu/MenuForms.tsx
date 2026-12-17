@@ -77,15 +77,18 @@ export function DeleteItem({ id, name }: { id: string; name: string }) {
   );
 }
 
-/** Photo of a dish: pick or take one (shrunk in the browser, stored by the server), or paste a link. Both end up in the one `imageUrl` field. */
+/** Photo of a dish: pick or take one (shrunk in the browser, stored by the server), or paste a link instead. Both end up in the one `imageUrl` field. */
 function ImageField({ k, itemId, url, setUrl, canUpload, busy, setBusy }: { k: string; itemId?: string; url: string; setUrl: (v: string) => void; canUpload: boolean; busy: boolean; setBusy: (b: boolean) => void }) {
   const [err, setErr] = useState("");
+  const [last, setLast] = useState<File | null>(null);
   const [broken, setBroken] = useState("");
-  async function pick(e: React.ChangeEvent<HTMLInputElement>) {
-    const f = e.target.files?.[0];
-    e.target.value = ""; // picking the same photo again must still fire
-    if (!f) return;
+  const [removed, setRemoved] = useState<string | null>(null); // the photo just taken off, kept so "เลิกทำ" can bring it back
+  const [showUrl, setShowUrl] = useState(false);
+
+  async function send(f: File) {
     setErr("");
+    setRemoved(null);
+    setLast(f);
     setBusy(true);
     try {
       const r = await resizeForUpload(f);
@@ -94,38 +97,77 @@ function ImageField({ k, itemId, url, setUrl, canUpload, busy, setBusy }: { k: s
       fd.set("file", r.blob, "photo");
       if (itemId) fd.set("menuId", itemId);
       const res = await uploadMenuImageAction(fd);
-      if (res.ok) setUrl(res.url);
-      else setErr(res.error);
+      if (res.ok) { setUrl(res.url); setLast(null); } else setErr(res.error);
     } catch {
       setErr("อัปโหลดรูปไม่สำเร็จ ลองใหม่อีกครั้ง");
     } finally {
       setBusy(false);
     }
   }
-  const showImg = url && broken !== url;
+  function pick(e: React.ChangeEvent<HTMLInputElement>) {
+    const f = e.target.files?.[0];
+    e.target.value = ""; // picking the same photo again must still fire
+    if (f) void send(f);
+  }
+  const showImg = !!url && broken !== url;
+  const fileInput = <input type="file" accept="image/*" className="sr-only" onChange={pick} disabled={busy} />;
+  const focusRing = "has-[:focus-visible]:outline has-[:focus-visible]:outline-[3px] has-[:focus-visible]:outline-[var(--color-focus)]";
+  const urlOpen = !canUpload || showUrl;
   return (
     <div className="sm:col-span-2">
-      <p className="label" id={`img-${k}`}>รูปอาหาร (ไม่บังคับ)</p>
+      <p className="label">รูปอาหาร (ไม่บังคับ)</p>
       {canUpload && (
-        <div className="flex items-center gap-3">
-          <div className="flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded-md border border-line-strong bg-paper text-ink-faint" aria-hidden={!showImg}>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            {showImg ? <img src={url} alt="รูปเมนูที่เลือก" width={96} height={96} loading="lazy" className="h-full w-full object-cover" onError={() => setBroken(url)} /> : <IconImage width={32} height={32} aria-hidden="true" />}
+        <div className="max-w-[26.25rem]">
+          <div className="relative aspect-[4/3] w-full overflow-hidden rounded-lg border border-line-strong bg-paper-deep">
+            {busy ? (
+              <div className="absolute inset-0 grid place-content-center gap-3 px-8 text-center" role="status">
+                <p className="font-semibold">กำลังอัปโหลด…</p>
+                <div className="indet h-1.5 w-40 overflow-hidden rounded-full bg-line-strong" aria-hidden="true"><span className="block h-full w-1/3 rounded-full bg-brand" /></div>
+              </div>
+            ) : err ? (
+              <div className="absolute inset-0 grid place-content-center justify-items-center gap-3 px-4 text-center">
+                <p role="alert" className="text-sm font-semibold text-chili-deep">{err}</p>
+                <div className="flex flex-wrap justify-center gap-2">
+                  {last && <button type="button" className="btn btn-sm" onClick={() => void send(last)}>ลองใหม่</button>}
+                  <label className={`btn btn-sm cursor-pointer ${focusRing}`}>{fileInput}เลือกรูปอื่น</label>
+                </div>
+              </div>
+            ) : showImg ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={url} alt="รูปเมนูที่เลือก" width={420} height={315} loading="lazy" className="absolute inset-0 h-full w-full object-cover" onError={() => setBroken(url)} />
+            ) : (
+              <label className={`absolute inset-0 grid cursor-pointer place-content-center justify-items-center gap-2 border-2 border-dashed border-line-strong text-center text-ink-soft ${focusRing}`}>
+                {fileInput}
+                <IconImage width={32} height={32} aria-hidden="true" className="text-ink-faint" />
+                <span className="font-semibold text-ink">{url ? "โหลดรูปไม่ได้ · เลือกรูปใหม่" : "เลือก / ถ่ายรูป"}</span>
+                <span className="text-sm">ย่อให้อัตโนมัติ ไม่เกิน 10 MB</span>
+              </label>
+            )}
           </div>
-          <div className="flex min-w-0 flex-col items-start gap-2">
-            <label className={`btn btn-sm cursor-pointer has-[:focus-visible]:outline has-[:focus-visible]:outline-[3px] has-[:focus-visible]:outline-[var(--color-focus)] ${busy ? "pointer-events-none opacity-60" : ""}`}>
-              <input type="file" accept="image/*" className="sr-only" onChange={pick} disabled={busy} aria-describedby={`imgs-${k}`} />
-              {busy ? "กำลังอัปโหลด…" : url ? "เปลี่ยนรูป" : "เลือก / ถ่ายรูป"}
-            </label>
-            {url && !busy && <button type="button" className="btn btn-quiet btn-sm text-chili-deep" onClick={() => { setUrl(""); setErr(""); }}>ลบรูป</button>}
-          </div>
+          {url && !busy && !err && (
+            <div className="mt-2 flex flex-wrap gap-2">
+              <label className={`btn btn-sm cursor-pointer ${focusRing}`}>{fileInput}เปลี่ยนรูป</label>
+              <button type="button" className="btn btn-quiet btn-sm text-chili-deep" onClick={() => { setRemoved(url); setUrl(""); }}>ลบรูป</button>
+            </div>
+          )}
+          {removed && !url && !busy && (
+            <p className="mt-2 flex flex-wrap items-center gap-2 text-sm text-ink-soft" role="status">
+              ลบรูปแล้ว (มีผลเมื่อกดบันทึก)
+              <button type="button" className="btn btn-sm" onClick={() => { setUrl(removed); setRemoved(null); }}>เลิกทำ</button>
+            </p>
+          )}
+          {!urlOpen && (
+            <button type="button" className="mt-2 inline-flex min-h-11 items-center text-sm font-semibold text-brand-deep underline underline-offset-2" onClick={() => setShowUrl(true)}>ใช้ลิงก์รูปแทน</button>
+          )}
         </div>
       )}
-      <p id={`imgs-${k}`} role="status" aria-live="polite" className={`mt-1 text-sm ${err ? "font-semibold text-chili-deep" : "text-ink-faint"}`}>
-        {err || (broken && broken === url ? "โหลดรูปจากลิงก์นี้ไม่ได้" : canUpload ? "ย่อรูปให้อัตโนมัติ ไม่เกิน 10 MB" : "")}
-      </p>
-      <label className="label mt-2" htmlFor={`i-${k}`}>{canUpload ? "หรือวางลิงก์รูป" : "ลิงก์รูป"}</label>
-      <input id={`i-${k}`} name="imageUrl" type="text" inputMode="url" autoCapitalize="none" autoCorrect="off" spellCheck={false} className="field" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://…" maxLength={500} />
+      {urlOpen && (
+        <div className={canUpload ? "mt-2" : ""}>
+          <label className="label" htmlFor={`i-${k}`}>{canUpload ? "ลิงก์รูป" : "ลิงก์รูป (ไม่บังคับ)"}</label>
+          <input id={`i-${k}`} name="imageUrl" type="text" inputMode="url" autoCapitalize="none" autoCorrect="off" spellCheck={false} className="field" value={url} onChange={(e) => { setUrl(e.target.value); setErr(""); }} placeholder="https://…" maxLength={500} />
+        </div>
+      )}
+      {!urlOpen && <input type="hidden" name="imageUrl" value={url} />}
     </div>
   );
 }

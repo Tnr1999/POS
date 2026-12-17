@@ -54,6 +54,7 @@ export function MenuManager({ area, items, categories, booths, canUpload = false
     return filter === "none" ? !i.categoryId : i.categoryId === filter;
   });
   const closed = items.filter((i) => !i.active).length;
+  const withPhoto = items.filter((i) => !!i.imageUrl).length;
   const current = sel && sel !== "new" ? items.find((i) => i.id === sel) ?? null : null;
   const close = () => setSel(null);
 
@@ -65,7 +66,7 @@ export function MenuManager({ area, items, categories, booths, canUpload = false
     <PageContainer width="xl">
       <PageHeader
         title="เมนู"
-        hint={`${items.length} รายการ${closed > 0 ? ` · ปิดขาย ${closed}` : ""}`}
+        hint={`${items.length} รายการ${withPhoto > 0 ? ` · มีรูป ${withPhoto}` : ""}${closed > 0 ? ` · ปิดขาย ${closed}` : ""}`}
         actions={<button type="button" className="btn btn-brand" onClick={() => setSel("new")} disabled={area === "event" && booths.length === 0}><IconPlus width={20} height={20} aria-hidden="true" /> เพิ่มเมนู</button>}
       />
 
@@ -99,12 +100,12 @@ export function MenuManager({ area, items, categories, booths, canUpload = false
                   return (
                     <li key={it.id}>
                       <button type="button" onClick={() => setSel(it.id)} aria-current={on ? "true" : undefined}
-                        className={`flex min-h-16 w-full items-center gap-3 border-l-4 py-2 pl-3 pr-3 text-left transition-colors hover:bg-paper-deep ${on ? "border-brand bg-paper-deep" : "border-transparent"} ${it.active ? "" : "bg-paper-deep text-ink-soft"}`}>
+                        className={`flex min-h-[4.5rem] w-full items-center gap-3 lg:min-h-16 border-l-4 py-2 pl-3 pr-3 text-left transition-colors hover:bg-paper-deep ${on ? "border-brand bg-paper-deep" : "border-transparent"} ${it.active ? "" : "bg-paper-deep text-ink-soft"}`}>
                         {it.imageUrl ? (
                           // eslint-disable-next-line @next/next/no-img-element
-                          <img src={it.imageUrl} alt="" width={40} height={40} loading="lazy" className="h-10 w-10 shrink-0 rounded-md object-cover" />
+                          <img src={it.imageUrl} alt="" width={52} height={52} loading="lazy" className="h-[3.25rem] w-[3.25rem] shrink-0 rounded-md object-cover lg:h-10 lg:w-10" />
                         ) : (
-                          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-md bg-paper-deep text-ink-soft" aria-hidden="true"><ItemIcon item={it} categories={categories} width={22} height={22} /></span>
+                          <span className="grid h-[3.25rem] w-[3.25rem] shrink-0 place-items-center rounded-md bg-paper-deep text-ink-faint lg:h-10 lg:w-10" aria-hidden="true"><ItemIcon item={it} categories={categories} width={22} height={22} /></span>
                         )}
                         <span className="min-w-0 flex-1">
                           <span className="block truncate text-[0.9375rem] font-medium">{it.name}</span>
