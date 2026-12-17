@@ -387,7 +387,7 @@ function PaySheet({ boothId, lines, subtotal, shop, onClose, onSold, onFail }: {
       </div>
 
       <div className="mt-1.5 text-center md:mt-3">
-        {t.discount > 0 && <p className="num text-sm text-ink-soft">ลด ฿{baht(t.discount)} จาก ฿{baht(subtotal)}</p>}
+        {t.discount > 0 && <p className={`num text-sm text-ink-soft ${discountOpen ? "max-md:hidden" : ""}`}>ลด ฿{baht(t.discount)} จาก ฿{baht(subtotal)}</p>}
         {typedDiscount > subtotal && <p role="alert" className="text-sm font-semibold text-chili-deep">ส่วนลดเกินยอดรายการ ระบบหักให้สูงสุด ฿{baht(subtotal)}</p>}
         {t.total === 0 && <p role="alert" className="text-sm font-semibold text-chili-deep">ยอดสุทธิ ฿0 — เท่ากับไม่คิดเงิน ตรวจให้แน่ใจก่อนกดยืนยัน</p>}
         {discountOpen && (

@@ -142,7 +142,7 @@ export function CheckoutSheet({ order, latest, shop, onClose, onPaid }: { order:
         </div>
       </div>
       {(t.discount > 0 || t.serviceAmount > 0) && (
-        <p className="num mt-1 text-center text-sm text-ink-soft">
+        <p className={`num mt-1 text-center text-sm text-ink-soft ${discountOpen ? "max-md:hidden" : ""}`}>
           รายการ ฿{baht(t.subtotal)}{t.discount > 0 && <> · ลด ฿{baht(t.discount)}</>}{t.serviceAmount > 0 && <> · ค่าบริการ {shop.serviceBp / 100}% ฿{baht(t.serviceAmount)}</>}
         </p>
       )}
