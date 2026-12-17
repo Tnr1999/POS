@@ -125,7 +125,7 @@ function ImageField({ k, itemId, url, setUrl, canUpload, busy, setBusy }: { k: s
         {err || (broken && broken === url ? "โหลดรูปจากลิงก์นี้ไม่ได้" : canUpload ? "ย่อรูปให้อัตโนมัติ ไม่เกิน 10 MB" : "")}
       </p>
       <label className="label mt-2" htmlFor={`i-${k}`}>{canUpload ? "หรือวางลิงก์รูป" : "ลิงก์รูป"}</label>
-      <input id={`i-${k}`} name="imageUrl" type="url" className="field" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://…" maxLength={500} />
+      <input id={`i-${k}`} name="imageUrl" type="text" inputMode="url" autoCapitalize="none" autoCorrect="off" spellCheck={false} className="field" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://…" maxLength={500} />
     </div>
   );
 }

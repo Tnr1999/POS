@@ -16,7 +16,7 @@ const supa = () => {
   return url && key ? { url, key } : null;
 };
 const mockOn = () => process.env.MENU_IMAGE_MOCK === "1";
-export const mockDir = () => process.env.MENU_IMAGE_MOCK_DIR || path.join(process.cwd(), ".mock-storage");
+export const mockDir = () => process.env.MENU_IMAGE_MOCK_DIR || path.join(/*turbopackIgnore: true*/ process.cwd(), ".mock-storage");
 
 export const uploadsEnabled = () => mockOn() || supa() !== null;
 
@@ -24,7 +24,7 @@ export const uploadsEnabled = () => mockOn() || supa() !== null;
 export async function putImage(p: string, bytes: Uint8Array, type: ImageType): Promise<string> {
   if (!isOwnPath(p)) throw new Error("bad path");
   if (mockOn()) {
-    const f = path.join(mockDir(), p);
+    const f = path.join(/*turbopackIgnore: true*/ mockDir(), p);
     await mkdir(path.dirname(f), { recursive: true });
     await writeFile(f, bytes);
     return MOCK_PREFIX + p;
@@ -59,7 +59,7 @@ export async function deleteImageByUrl(url: string | null | undefined): Promise<
   if (!p) return;
   try {
     if (url!.startsWith(MOCK_PREFIX)) {
-      await rm(path.join(mockDir(), p), { force: true });
+      await rm(path.join(/*turbopackIgnore: true*/ mockDir(), p), { force: true });
       return;
     }
     const s = supa();

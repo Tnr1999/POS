@@ -55,7 +55,7 @@ export async function deleteCategoryAction(id: string): Promise<ActionState> {
 const item = z.object({
   name: z.string().min(1, "ใส่ชื่อเมนู").max(60, "ชื่อยาวเกินไป"),
   description: z.string().max(200, "คำอธิบายยาวเกินไป"),
-  imageUrl: z.string().max(500).refine((u) => u === "" || /^https?:\/\/\S+$/i.test(u), "ลิงก์รูปต้องขึ้นต้นด้วย http:// หรือ https://"),
+  imageUrl: z.string().max(500).refine((u) => u === "" || /^https?:\/\/\S+$/i.test(u) || (process.env.MENU_IMAGE_MOCK === "1" && /^\/api\/mock-images\/[\w/.-]+$/.test(u)), "ลิงก์รูปต้องขึ้นต้นด้วย http:// หรือ https://"),
 });
 
 /** Owner only. The browser has already shrunk the photo; the server re-checks type and size before storing it. */
