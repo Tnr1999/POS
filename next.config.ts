@@ -2,6 +2,8 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  // Menu photos (<= 1 MB after the browser resizes them) travel through a server action; the default cap is exactly 1 MB.
+  experimental: { serverActions: { bodySizeLimit: "2mb" } },
   // Old bookmarks and installed home-screen shortcuts keep working.
   async redirects() {
     return [
