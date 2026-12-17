@@ -38,6 +38,7 @@ export function SellScreen({ initial, menu, shop, start }: { initial: Initial; m
   // On the phone bar "send" is one tap, so it must know where it goes: until a table / takeaway is chosen it opens the chooser instead.
   const [chosen, setChosen] = useState(start.kind !== "takeaway");
   const [phoneCart, setPhoneCart] = useState(false);
+  const [sentOpen, setSentOpen] = useState(false);
   const [pay, setPay] = useState<BoardOrder | null>(null);
   const [payNext, setPayNext] = useState<string | null>(null); // an order just created that should open the checkout
   // One id per attempt: if the network drops and staff tap send again, the server recognises the retry.
@@ -102,18 +103,28 @@ export function SellScreen({ initial, menu, shop, start }: { initial: Initial; m
 
   const orderPanel = (
     <div className="flex min-h-0 w-full min-w-0 flex-1 flex-col">
-      <div className="flex items-center justify-between gap-2 px-5 pb-2 pt-4">
-        <h2 className="display text-xl font-semibold">ออเดอร์</h2>
-        <button className="btn btn-sm" onClick={() => setPickTable(true)} aria-label={`ส่งไปที่ ${destLabel} เปลี่ยน`}>
-          {destLabel} · เปลี่ยน
-        </button>
+      <div className="px-5 pb-2 pt-4">
+        <div className="flex items-center gap-2">
+          <button className="display -ml-1.5 flex min-h-11 min-w-0 items-center gap-1.5 rounded-lg px-1.5 text-xl font-bold hover:bg-paper-deep" onClick={() => setPickTable(true)} aria-label={`ส่งไปที่ ${destLabel} เปลี่ยน`}>
+            <span className="truncate">{destLabel}</span>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="shrink-0 text-ink-faint"><path d="m6 9 6 6 6-6" /></svg>
+          </button>
+          {existing && <span className="num ml-auto shrink-0 text-sm text-ink-faint">บิล #{existing.no}</span>}
+        </div>
+        <div className="seg mt-2 !flex w-full" role="group" aria-label="ส่งไปที่">
+          <button type="button" aria-pressed={dest.kind === "table"} className="flex-1 justify-center" onClick={() => setPickTable(true)}>ที่ร้าน</button>
+          <button type="button" aria-pressed={dest.kind !== "table"} className="flex-1 justify-center" onClick={() => { setDest({ kind: "takeaway" }); setChosen(true); }}>กลับบ้าน</button>
+        </div>
       </div>
 
       <div className="min-h-0 min-w-0 flex-1 overflow-y-auto px-5">
         {existing && existing.items.length > 0 && (
-          <section aria-label="บิลเดิม" className="mb-3 rounded-xl bg-paper-deep px-3 py-2.5 text-sm">
-            <p className="mb-1 flex justify-between font-semibold text-ink-soft"><span>บิลเดิม · {existing.items.length} รายการ</span><span className="num">฿{baht(existingTotal)}</span></p>
-            <ul className="space-y-0.5 text-ink-soft">
+          <section aria-label="บิลเดิม" className="mb-3 rounded-xl bg-paper-deep px-3 text-sm">
+            <button type="button" className="flex min-h-11 w-full items-center justify-between gap-2 font-semibold text-ink-soft" aria-expanded={sentOpen} onClick={() => setSentOpen((o) => !o)}>
+              <span>ส่งแล้ว · {existing.items.length} รายการ</span>
+              <span className="flex items-center gap-1.5"><span className="num">฿{baht(existingTotal)}</span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className={`transition-transform ${sentOpen ? "rotate-180" : ""}`}><path d="m6 9 6 6 6-6" /></svg></span>
+            </button>
+            <ul className={`space-y-0.5 pb-2.5 text-ink-soft ${sentOpen ? "" : "hidden"}`}>
               {existing.items.map((i) => (
                 <li key={i.id} className="flex justify-between gap-2"><span className="min-w-0 truncate">{i.qty}× {i.name}</span><span className="num">{baht(i.price * i.qty)}</span></li>
               ))}
