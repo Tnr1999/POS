@@ -35,7 +35,7 @@ function navFor(area: Area, boothHref: string): Item[] {
 
 /* A rail entry: the icon sits in a rounded square that fills with the brand colour when it is the current screen. */
 const rail = "group flex w-full flex-col items-center justify-center gap-0.5 rounded-2xl py-1 text-[0.75rem] font-medium text-ink-soft transition-colors hover:text-ink 2xl:flex-row 2xl:justify-start 2xl:gap-3 2xl:px-2 2xl:text-[0.9375rem]";
-const chip = "grid h-11 w-11 place-items-center rounded-2xl transition-colors group-hover:bg-paper-deep";
+const chip = "grid h-11 w-11 lowh:h-9 place-items-center rounded-2xl transition-colors group-hover:bg-paper-deep";
 
 /** Placeholder names that tell nobody anything: the rail leaves the line out instead of showing them. */
 const isPlaceholderName = (n: string) => ["", "shop name", "ร้านของฉัน"].includes(n.trim().toLowerCase());
@@ -59,17 +59,17 @@ export function AreaShell({ area, role, shopName, userName, switchable = false, 
       <a href="#main" className="skip-link no-print">ข้ามไปเนื้อหา</a>
 
       {/* tablet / desktop rail */}
-      <aside className="no-print sticky top-0 z-30 hidden h-dvh flex-col items-center overflow-y-auto border-r border-line bg-rail px-2 py-4 text-ink lg:flex short:flex short:px-1 short:py-2" aria-label={`${shopName} · ${AREA_NAME[area]}`}>
-        <div className="mb-3 flex w-full flex-col items-center gap-1 text-center short:mb-2 2xl:flex-row 2xl:gap-3 2xl:px-2 2xl:text-left">
-          <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-sun text-onsun" aria-hidden="true">{badge}</span>
+      <aside className="no-print sticky top-0 z-30 hidden h-dvh flex-col items-center overflow-y-auto border-r border-line bg-rail px-2 py-4 text-ink lg:flex lowh:py-2 short:flex short:px-1 short:py-2" aria-label={`${shopName} · ${AREA_NAME[area]}`}>
+        <div className="mb-3 flex w-full flex-col items-center gap-1 text-center lowh:mb-2 short:mb-2 2xl:flex-row 2xl:gap-3 2xl:px-2 2xl:text-left">
+          <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-sun text-onsun lowh:h-10 lowh:w-10" aria-hidden="true">{badge}</span>
           <span className="whitespace-nowrap text-[0.75rem] font-semibold leading-tight short:max-lg:sr-only 2xl:text-base"><span className="block whitespace-nowrap">{AREA_NAME[area]}</span>{showShopName && <span className="hidden truncate text-xs font-normal text-ink-faint 2xl:block">{shopName}</span>}</span>
         </div>
         {otherArea && (
-          <Link href={otherArea.href} className="mb-3 flex min-h-11 short:max-lg:hidden w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-line px-1 text-[0.6875rem] font-medium text-ink-soft hover:border-brand hover:text-ink 2xl:text-sm" aria-label={otherArea.label}>
+          <Link href={otherArea.href} className="mb-3 flex min-h-11 lowh:mb-2 lowh:min-h-10 short:max-lg:hidden w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-line px-1 text-[0.6875rem] font-medium text-ink-soft hover:border-brand hover:text-ink 2xl:text-sm" aria-label={otherArea.label}>
             <IconSwap width={16} height={16} aria-hidden="true" className="max-2xl:hidden" /><span className="2xl:hidden">{AREA_NAME[other]}</span><span className="hidden 2xl:inline">{otherArea.label}</span>
           </Link>
         )}
-        <nav className="flex w-full flex-col items-center gap-1" aria-label="เมนูหลัก">
+        <nav className="flex w-full flex-col items-center gap-1 lowh:gap-0" aria-label="เมนูหลัก">
           {items.map((i) => {
             const on = i.active(path);
             return (
