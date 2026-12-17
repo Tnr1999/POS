@@ -18,16 +18,6 @@ export function Panel({ title, aside, children, className = "" }: { title: strin
   );
 }
 
-function Kpi({ label, value, hint, primary }: { label: string; value: string; hint?: string; primary?: boolean }) {
-  return (
-    <div className={`rounded-2xl p-4 ${primary ? "bg-brand text-onbrand" : "border border-line bg-slip"}`}>
-      <p className={`text-sm font-medium ${primary ? "opacity-80" : "text-ink-faint"}`}>{label}</p>
-      <p className="num display mt-1 text-3xl font-bold leading-tight md:text-4xl">{value}</p>
-      {hint && <p className={`num mt-0.5 text-sm ${primary ? "opacity-80" : "text-ink-faint"}`}>{hint}</p>}
-    </div>
-  );
-}
-
 /**
  * The summary screen shared by the owner's report and each booth's "สรุปยอดวันนี้":
  * four numbers, the hour-by-hour bars, best sellers, latest bills and how people paid.
@@ -37,12 +27,18 @@ export function Dashboard({ r, period }: { r: Report; period: string }) {
   const topMax = Math.max(1, ...r.top.map((t) => t.qty));
   return (
     <div className="space-y-3 md:space-y-4">
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Kpi primary label="ยอดขายรวม" value={`฿${baht(r.total)}`} hint={period} />
-        <Kpi label="จำนวนบิล" value={String(r.bills)} hint="บิลที่ชำระแล้ว" />
-        <Kpi label="เฉลี่ยต่อบิล" value={`฿${baht(r.average)}`} />
-        <Kpi label="จำนวนชิ้นที่ขาย" value={String(r.itemsSold)} />
-      </div>
+      <section className="card p-4 md:p-5" aria-label="ภาพรวม">
+        <p className="text-sm font-medium text-ink-faint">ยอดขายรวม · <span className="num">{period}</span></p>
+        <p className="num display mt-1 text-[2rem] font-bold leading-tight md:text-5xl">฿{baht(r.total)}</p>
+        <dl className="num mt-4 grid grid-cols-3 divide-x divide-line border-t border-line pt-3">
+          {([["จำนวนบิล", String(r.bills)], ["เฉลี่ยต่อบิล", `฿${baht(r.average)}`], ["ชิ้นที่ขาย", String(r.itemsSold)]] as const).map(([k, v], i) => (
+            <div key={k} className={i === 0 ? "pr-3" : "px-3"}>
+              <dt className="text-sm text-ink-faint">{k}</dt>
+              <dd className="display mt-0.5 text-xl font-semibold md:text-2xl">{v}</dd>
+            </div>
+          ))}
+        </dl>
+      </section>
 
       {r.bills === 0 ? (
         <p className="card border-dashed px-4 py-10 text-center text-ink-faint">ไม่มีบิลที่ชำระในช่วงนี้</p>
@@ -57,10 +53,10 @@ export function Dashboard({ r, period }: { r: Report; period: string }) {
               <ol className="divide-y divide-line">
                 {r.top.map((t, i) => (
                   <li key={t.name} className="flex items-center gap-3 py-2">
-                    <span className="num display grid h-7 w-7 shrink-0 place-items-center rounded-full bg-paper-deep text-sm font-semibold text-ink">{i + 1}</span>
+                    <span className="num w-5 shrink-0 text-sm font-semibold text-ink-faint">{i + 1}</span>
                     <span className="min-w-0 flex-1">
                       <span className="block leading-tight">{t.name}</span>
-                      <span className="mt-1.5 block h-2 overflow-hidden rounded-full bg-paper-deep"><span className="block h-full rounded-full bg-brand" style={{ width: `${(t.qty / topMax) * 100}%` }} /></span>
+                      <span className="mt-1.5 block h-1 overflow-hidden rounded-sm bg-paper-deep"><span className="block h-full rounded-sm bg-ink-soft" style={{ width: `${(t.qty / topMax) * 100}%` }} /></span>
                     </span>
                     <span className="num text-sm text-ink-soft">{t.qty} ชิ้น</span>
                     <span className="num display w-20 text-right">฿{baht(t.revenue)}</span>
@@ -82,8 +78,8 @@ export function Dashboard({ r, period }: { r: Report; period: string }) {
                         <span>{METHOD[m.method!]} <span className="text-sm text-ink-faint">· {m.count} บิล</span></span>
                         <span className="display">฿{baht(m.total)} <span className="text-sm text-ink-faint">{pct}%</span></span>
                       </div>
-                      <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-paper-deep" role="img" aria-label={`${METHOD[m.method!]} ${pct}%`}>
-                        <div className="h-full rounded-full bg-brand" style={{ width: `${pct}%` }} />
+                      <div className="mt-1.5 h-1 overflow-hidden rounded-sm bg-paper-deep" role="img" aria-label={`${METHOD[m.method!]} ${pct}%`}>
+                        <div className="h-full rounded-sm bg-ink-soft" style={{ width: `${pct}%` }} />
                       </div>
                     </li>
                   );

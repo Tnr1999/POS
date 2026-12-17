@@ -6,6 +6,7 @@ import { PageHeader } from "@/components/PageHeader";
 import { addDays, salesReport, todayInShop } from "@/server/reports";
 import { Dashboard, Panel } from "@/components/Dashboard";
 import { CashCount } from "./CashCount";
+import { DatePick } from "./DatePick";
 import { DiffText } from "@/app/(staff)/event/[id]/summary/BoothClose";
 import { closesBetween } from "@/server/closing";
 import { auditBetween, salesByPerson } from "@/server/audit";
@@ -67,25 +68,17 @@ export async function ReportView({ area, searchParams }: { area: ReportArea; sea
         hint={<span className="num">{scope} · {period}</span>}
       />
 
-      <nav className="flex flex-wrap gap-2" aria-label="ช่วงเวลา">
+      <nav className="-mx-4 flex gap-2 overflow-x-auto px-4 py-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0" aria-label="ช่วงเวลา">
         {chips.map(([k, label]) => (
-          <Link key={k} href={href({ range: k })} aria-pressed={key === k} className="chip">{label}</Link>
+          <Link key={k} href={href({ range: k })} aria-pressed={key === k} className="chip shrink-0">{label}</Link>
         ))}
-        <details className="group relative">
-          <summary className={`chip cursor-pointer list-none [&::-webkit-details-marker]:hidden`} aria-pressed={key === "custom"}>เลือกวันที่</summary>
-          <form className="absolute left-0 top-full z-10 mt-2 flex flex-wrap items-end gap-2 rounded-2xl border border-line bg-slip p-4 shadow-[var(--shadow-overlay)]" action={base}>
-            {boothId && <input type="hidden" name="booth" value={boothId} />}
-            <div><label className="label" htmlFor="from">ตั้งแต่</label><input id="from" name="from" type="date" className="field" defaultValue={from} max={today} /></div>
-            <div><label className="label" htmlFor="to">ถึง</label><input id="to" name="to" type="date" className="field" defaultValue={to} max={today} /></div>
-            <button className="btn btn-brand">ดู</button>
-          </form>
-        </details>
+        <DatePick action={base} booth={boothId} from={from} to={to} max={today} active={key === "custom"} />
       </nav>
       {booths.length > 0 && (
-        <nav className="mt-3 flex flex-wrap gap-2" aria-label="บูธ">
-          <Link href={href({ booth: null })} aria-pressed={!boothId} className="chip">ทุกบูธ</Link>
+        <nav className="-mx-4 mt-2 flex gap-2 overflow-x-auto px-4 py-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0" aria-label="บูธ">
+          <Link href={href({ booth: null })} aria-pressed={!boothId} className="chip shrink-0">ทุกบูธ</Link>
           {booths.map((b) => (
-            <Link key={b.id} href={href({ booth: b.id })} aria-pressed={boothId === b.id} className="chip">{b.name}</Link>
+            <Link key={b.id} href={href({ booth: b.id })} aria-pressed={boothId === b.id} className="chip shrink-0">{b.name}</Link>
           ))}
         </nav>
       )}

@@ -65,3 +65,4 @@ export const IconCup = (p: P) => <Svg {...p}><path d="M6 8h12l-1.2 11.2a1.6 1.6 
 export const IconDessert = (p: P) => <Svg {...p}><path d="M7.5 11h9L12 21l-4.5-10Z"/><path d="M7.5 11a4.5 4.5 0 1 1 9 0M10 14l2 4"/></Svg>;
 export const IconAll = (p: P) => <Svg {...p}><rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/></Svg>;
 export const IconMore = (p: P) => <Svg {...p}><path d="M5 12h.01M12 12h.01M19 12h.01" strokeWidth="3"/></Svg>;
+export const IconCalendar = (p: P) => <Svg {...p}><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></Svg>;
