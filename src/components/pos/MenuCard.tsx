@@ -12,28 +12,29 @@ type Cat = { id: string; name: string; station?: string | null };
  */
 export function MenuCard({ item, qty, hint, maxed, onAdd, categories = [] }: { item: CardItem; qty: number; hint?: string; maxed?: boolean; onAdd: () => void; categories?: Cat[] }) {
   const out = item.trackStock && item.stock <= 0;
+  const low = !out && item.trackStock && isLow(item.stock);
   return (
     <button
-      className={`relative flex h-full min-h-[7.5rem] w-full flex-col items-center gap-1.5 rounded-2xl bg-slip p-3 text-center transition-[transform] duration-150 ease-out active:scale-[.97] disabled:cursor-not-allowed ${qty > 0 ? "ring-2 ring-brand" : "ring-1 ring-line hover:ring-edge"}`}
+      className={`relative flex h-full min-h-[5.5rem] w-full flex-col items-start gap-1 rounded-lg bg-slip p-2.5 text-left transition-[transform] duration-150 ease-out active:scale-[.98] disabled:cursor-not-allowed ${out ? "border border-dashed border-bd text-ink-soft" : qty > 0 ? "border-2 border-brand p-[9px]" : "border border-line-strong hover:border-bd"}`}
       onClick={onAdd}
       disabled={out || maxed}
       aria-label={`เพิ่ม ${item.name} ราคา ${baht(item.price)} บาท${qty > 0 ? ` ในออเดอร์ ${qty}` : ""}${out ? " หมดแล้ว" : ""}`}
     >
-      <span className={`grid h-11 w-11 shrink-0 place-items-center overflow-hidden rounded-xl bg-sun-wash text-brand ${out ? "opacity-50 grayscale" : ""}`}>
-        {item.imageUrl ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={item.imageUrl} alt="" loading="lazy" width={44} height={44} className="h-full w-full object-cover" />
-        ) : (
-          <ItemIcon item={item} categories={categories} width={30} height={30} />
+      {item.imageUrl ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={item.imageUrl} alt="" loading="lazy" width={28} height={28} className={`h-7 w-7 shrink-0 rounded-md object-cover ${out ? "opacity-50 grayscale" : ""}`} />
+      ) : (
+        <ItemIcon item={item} categories={categories} width={24} height={24} className={`shrink-0 ${out ? "text-ink-soft" : "text-brand"}`} />
+      )}
+      {qty > 0 && <span className="num absolute right-1.5 top-1.5 grid h-6 min-w-6 place-items-center rounded-md bg-brand px-1.5 text-sm font-bold text-onbrand" aria-hidden="true">{qty}</span>}
+      <span className="line-clamp-2 block w-full break-words text-sm font-medium leading-tight">{item.name}</span>
+      {hint && <span className="block text-xs text-ink-soft">{hint}</span>}
+      <span className="mt-auto flex w-full items-baseline justify-between gap-1">
+        <span className="num text-base font-semibold leading-none">฿{baht(item.price)}</span>
+        {item.trackStock && (
+          <span className={`num text-xs font-semibold leading-none ${out ? "rounded bg-ink px-1.5 py-1 text-paper" : low ? "text-chili-deep" : "text-ink-soft"}`}>{out ? "หมดแล้ว" : `เหลือ ${item.stock}`}</span>
         )}
       </span>
-      {qty > 0 && <span className="num absolute right-1.5 top-1.5 grid h-6 min-w-6 place-items-center rounded-full bg-brand px-1.5 text-sm font-bold text-onbrand" aria-hidden="true">{qty}</span>}
-      <span className="line-clamp-2 block w-full break-words text-sm font-medium leading-tight">{item.name}</span>
-      {hint && <span className="-mt-1 block text-xs font-medium text-ink-soft">{hint}</span>}
-      <span className="num mt-auto text-base font-semibold leading-none">฿{baht(item.price)}</span>
-      {item.trackStock && (
-        <span className={`num rounded-full px-2 py-0.5 text-xs font-semibold leading-none ${out ? "bg-ink text-paper" : isLow(item.stock) ? "bg-chili-wash text-chili-deep" : "bg-paper-deep text-ink-soft"}`}>{out ? "หมดแล้ว" : `เหลือ ${item.stock}`}</span>
-      )}
     </button>
   );
 }

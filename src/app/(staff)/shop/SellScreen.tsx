@@ -82,7 +82,8 @@ export function SellScreen({ initial, menu, shop, start }: { initial: Initial; m
         ...target,
         lines: lines.map(([menuItemId, v]) => ({ menuItemId, qty: v.qty, note: v.note.trim() || null })),
       });
-      if (!r.ok) { setError(r.error); return; }
+      // the phone bar has no room for the message: open the order sheet, where it shows
+      if (!r.ok) { setError(r.error); if (window.matchMedia("(max-width: 767px)").matches) setPhoneCart(true); return; }
       submission.current = crypto.randomUUID();
       setCart({});
       setNoteOpen(new Set());
@@ -213,11 +214,16 @@ export function SellScreen({ initial, menu, shop, start }: { initial: Initial; m
       </div>
 
       {/* phone: a bar above the bottom nav opens the order */}
-      <div className="no-print fixed inset-x-0 bottom-[4.5rem] z-30 border-t border-line bg-slip px-3 py-2 md:hidden">
-        <button className="btn btn-brand btn-lg w-full justify-between" onClick={() => setPhoneCart(true)} disabled={count === 0 && !existing}>
-          <span>{count === 0 ? (existing ? `ดูบิล ${destLabel}` : "ยังไม่ได้เลือก") : `ออเดอร์ ${count} ชิ้น · ${destLabel}`}</span>
-          <span className="num">฿{baht(total || existingTotal)}</span>
+      <div className="no-print fixed inset-x-0 bottom-[4.5rem] z-30 flex items-center gap-3 border-t border-line bg-slip px-3 py-2 md:hidden">
+        <button className="min-h-12 min-w-0 flex-1 text-left" onClick={() => setPhoneCart(true)} disabled={count === 0 && !existing} aria-label="ดูออเดอร์">
+          <span className="block truncate text-sm text-ink-soft">{destLabel} · {count === 0 ? (existing ? "บิลเดิม" : "ยังไม่ได้เลือก") : `${count} ชิ้น`}</span>
+          <span className="num display block text-2xl font-bold leading-tight">฿{baht(count === 0 ? existingTotal : total)}</span>
         </button>
+        {count === 0 && existing && existingTotal > 0 ? (
+          <button className="btn btn-brand btn-lg shrink-0" onClick={() => setPay(existing)}>คิดเงิน</button>
+        ) : (
+          <button className="btn btn-brand btn-lg shrink-0" onClick={() => { send(false); setPhoneCart(false); }} disabled={pending || count === 0}>{pending ? "กำลังส่ง…" : "ส่งเข้าครัว"}</button>
+        )}
       </div>
       <Sheet open={phoneCart} onClose={() => setPhoneCart(false)} title="ออเดอร์">
         <div className="-mx-4 -my-4 flex min-h-[50vh] flex-col">{orderPanel}</div>

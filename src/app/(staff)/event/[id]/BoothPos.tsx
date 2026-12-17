@@ -102,24 +102,19 @@ export function BoothPos({ initial, shop, sellerName }: { initial: Initial; shop
       <BoothTint prefix={data.booth.prefix} />
       <div className="md:grid md:grid-cols-[1fr_24rem]" style={boothStyle(data.booth.prefix)}>
         <section className="min-w-0 px-3 pb-40 pt-4 md:px-5 md:pb-8">
-          <header className="flex flex-wrap items-center gap-x-4 gap-y-3">
-            <div className="flex min-w-0 items-center gap-3">
-              <span className="display bg-booth grid h-12 w-12 shrink-0 place-items-center rounded-xl text-2xl font-bold" aria-hidden="true">{data.booth.prefix}</span>
-              <div className="min-w-0">
-                <h1 className="truncate text-xl font-semibold leading-tight md:text-2xl">{data.booth.name}</h1>
-                <p className="num text-sm text-ink-faint" suppressHydrationWarning>{shopClock(now)}</p>
-              </div>
-              <Link href="/event?pick=1" className="btn btn-sm" aria-label={`บูธ ${data.booth.name} เปลี่ยนบูธ`}><span className="bg-booth h-2.5 w-2.5 rounded-full" aria-hidden="true" />เปลี่ยน ▾</Link>
+          <header>
+            <div className="flex items-center gap-2">
+              <h1 className="min-w-0 truncate text-xl font-semibold leading-tight md:text-2xl">{data.booth.name}</h1>
+              <Link href="/event?pick=1" className="btn btn-sm shrink-0 !px-3" aria-label={`บูธ ${data.booth.name} เปลี่ยนบูธ`}><span className="bg-booth num grid h-6 min-w-6 place-items-center rounded px-1 text-sm font-bold" aria-hidden="true">{data.booth.prefix}</span>เปลี่ยน ▾</Link>
+              <p className="ml-auto shrink-0 text-right leading-tight"><span className="block text-xs text-ink-soft">คิวถัดไป</span><span className="num display block text-2xl font-bold">{data.nextQueue}</span></p>
             </div>
-            {sellerName && (
-              <div className="flex items-center gap-2 text-sm text-ink-soft">
-                <span>ผู้ขาย: <strong className="text-ink">{sellerName}</strong></span>
-                <form action={logoutAction}><button className="btn btn-sm">เปลี่ยนคน</button></form>
-              </div>
-            )}
-            <div className="ml-auto text-right">
-              <p className="text-sm text-ink-faint">ยอดขายวันนี้ · <span className="num">{data.today.bills}</span> บิล</p>
-              <p className="num display text-3xl font-bold leading-tight">฿{baht(data.today.total)}</p>
+            <div className="num mt-1 flex flex-wrap items-center gap-x-3 text-sm text-ink-soft" suppressHydrationWarning>
+              <span>{shopClock(now)}</span>
+              <span>ยอดวันนี้ <strong className="text-ink">฿{baht(data.today.total)}</strong> · {data.today.bills} บิล</span>
+              {sellerName && (
+                <span className="inline-flex items-center gap-2">ผู้ขาย: <strong className="text-ink">{sellerName}</strong>
+                  <form action={logoutAction}><button className="btn btn-sm">เปลี่ยนคน</button></form></span>
+              )}
             </div>
           </header>
 
@@ -166,11 +161,12 @@ export function BoothPos({ initial, shop, sellerName }: { initial: Initial; shop
       </div>
 
       {/* phone: a bar above the bottom nav, opens the cart */}
-      <div className="no-print fixed inset-x-0 bottom-[4.5rem] z-30 border-t border-line bg-slip px-3 py-2 md:hidden">
-        <button className="btn btn-brand btn-lg w-full justify-between" onClick={() => setPhoneCart(true)} disabled={count === 0}>
-          <span>{count === 0 ? "ยังไม่ได้เลือก" : `ตะกร้า ${count} ชิ้น`}</span>
-          <span className="num">฿{baht(totals.total)}</span>
+      <div className="no-print fixed inset-x-0 bottom-[4.5rem] z-30 flex items-center gap-3 border-t border-line bg-slip px-3 py-2 md:hidden">
+        <button className="min-h-12 min-w-0 flex-1 text-left" onClick={() => setPhoneCart(true)} disabled={count === 0} aria-label="ดูตะกร้า">
+          <span className="block truncate text-sm text-ink-soft">{count === 0 ? "ยังไม่ได้เลือก" : `ตะกร้า · ${count} ชิ้น`}</span>
+          <span className="num display block text-2xl font-bold leading-tight">฿{baht(totals.total)}</span>
         </button>
+        <button className="btn btn-brand btn-lg shrink-0" onClick={() => setPaying((n) => (n ?? 0) + 1)} disabled={count === 0}>รับเงิน</button>
       </div>
       <Sheet open={phoneCart} onClose={() => setPhoneCart(false)} title="ตะกร้า">
         <div className="-mx-4 -my-4 flex min-h-[50vh] flex-col">{cartBody}</div>
