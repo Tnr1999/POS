@@ -63,7 +63,6 @@ export function PosBoard({ initial, shop }: { initial: Initial; shop: ShopPay })
 
         {shown.length === 0 ? (
           <EmptyState
-            icon={<IconBag />}
             title={data.orders.length === 0 ? "ยังไม่มีบิลที่เปิดอยู่" : "ไม่มีบิลในหมวดนี้"}
             hint={data.orders.length === 0 ? "เลือกโต๊ะว่างด้านล่าง หรือรอลูกค้าสแกน QR สั่งอาหาร" : "ลองเลือกหมวดอื่น"}
           />

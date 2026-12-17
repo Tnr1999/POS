@@ -22,7 +22,6 @@ export default async function BoothPicker({ searchParams }: { searchParams: Prom
     <PageContainer width="lg">
       <PageHeader
         title="เลือกบูธของเครื่องนี้"
-        icon={<IconTent />}
         hint="เลือกครั้งเดียว แล้วกด “เพิ่มลงหน้าจอหลัก” ของเบราว์เซอร์ จะเปิดเข้าบูธนี้ได้ทันทีโดยไม่ต้องเลือกซ้ำ"
         actions={role === "OWNER" ? <Link href="/event/booths" className="btn">จัดการบูธ</Link> : undefined}
       />

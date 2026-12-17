@@ -2,7 +2,7 @@ import { letterOf } from "@/lib/letter";
 import type { Metadata } from "next";
 import { BoothForm, BoothSwitch, DeleteBooth } from "@/app/(staff)/_admin/booths/BoothForms";
 import { PageHeader } from "@/components/PageHeader";
-import { IconPlus, IconTent } from "@/components/icons";
+import { IconPlus } from "@/components/icons";
 import { boothColor } from "@/lib/boothColor";
 import { listBooths } from "@/server/catalog";
 import { requireRole } from "@/server/session";
@@ -18,7 +18,6 @@ export default async function BoothsAdmin() {
     <PageContainer width="md">
       <PageHeader
         title="บูธ"
-        icon={<IconTent />}
         hint="แต่ละบูธมีเมนู เลขคิว และยอดขายแยกกัน สร้างบูธแล้วไปเพิ่มเมนูที่หน้า “เมนูของบูธ” จากนั้นเปิดหน้า “ขาย” บนเครื่องของบูธนั้น"
       />
       <details className="card overflow-hidden">

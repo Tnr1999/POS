@@ -32,7 +32,6 @@ export default async function TablesAdmin({ searchParams }: { searchParams: Prom
       <div className="no-print">
         <PageHeader
           title="โต๊ะและ QR"
-          icon={<IconTable />}
           hint="ลูกค้าสแกน QR ที่โต๊ะเพื่อดูเมนูและสั่งอาหาร ออเดอร์จะเข้าบิลของโต๊ะนั้นอัตโนมัติ"
           actions={
             <div className="seg" role="group" aria-label="มุมมอง">

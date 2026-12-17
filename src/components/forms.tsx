@@ -22,13 +22,15 @@ export function SubmitButton({ children, className = "btn btn-ink", pendingText 
  * inline and a toast on success; the browser keeps what was typed on error.
  */
 export function ActionForm({
-  action, children, className, resetOnSuccess, successText,
+  action, children, className, resetOnSuccess, successText, onSuccess,
 }: {
   action: (prev: ActionState, fd: FormData) => Promise<ActionState>;
   children: React.ReactNode;
   className?: string;
   resetOnSuccess?: boolean;
   successText?: string;
+  /** called once after each successful save (e.g. to close the sheet the form is in) */
+  onSuccess?: () => void;
 }) {
   const [state, formAction] = useActionState(action, idle);
   const toast = useToast();
@@ -38,6 +40,7 @@ export function ActionForm({
     if (state.ok) {
       toast(state.message ?? successText ?? "บันทึกแล้ว");
       if (resetOnSuccess) ref.current?.reset();
+      onSuccess?.();
     }
     // state objects are new on every submit, so this runs once per result
   }, [state]); // eslint-disable-line react-hooks/exhaustive-deps

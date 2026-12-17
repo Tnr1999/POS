@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
-import { IconSound, IconSoundOff, STATION_TEXT, StatusMark } from "@/components/icons";
+import { IconCheck, IconSound, IconSoundOff, STATION_TEXT, StatusMark } from "@/components/icons";
 import { OnlineBanner } from "@/components/OnlineBanner";
 import { Badge, EmptyState, PageContainer } from "@/components/ui";
 import { useToast } from "@/components/Toast";
@@ -117,7 +117,7 @@ export function KitchenBoard({ initial }: { initial: Initial }) {
         </header>
 
         {data.items.length === 0 ? (
-          <EmptyState icon={<IconSound />} title="ไม่มีออเดอร์ค้างในครัว" hint="ออเดอร์ใหม่จะขึ้นที่นี่เอง ไม่ต้องรีเฟรช" />
+          <EmptyState icon={<IconCheck />} title="ไม่มีออเดอร์ค้างในครัว" hint="ออเดอร์ใหม่จะขึ้นที่นี่เอง ไม่ต้องรีเฟรช" />
         ) : (
           <>
             <div className="mb-4 min-[1200px]:hidden"><div className="seg w-full" role="tablist" aria-label="สถานะ">

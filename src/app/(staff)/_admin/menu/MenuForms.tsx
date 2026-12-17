@@ -16,9 +16,9 @@ type Item = { id: string; name: string; description: string | null; price: numbe
 function StationPick({ name, value, onChange, label, withDefault }: { name: string; value: string; onChange: (v: string) => void; label: string; withDefault?: boolean }) {
   const opts: [string, string][] = [...(withDefault ? ([["", "ตามหมวด"]] as [string, string][]) : []), ["KITCHEN", STATION_TEXT.KITCHEN], ["BAR", STATION_TEXT.BAR]];
   return (
-    <div className="seg" role="radiogroup" aria-label={label}>
+    <div className="seg flex w-full" role="radiogroup" aria-label={label}>
       {opts.map(([v, text]) => (
-        <label key={v} className={`cursor-pointer has-[:focus-visible]:outline has-[:focus-visible]:outline-[3px] has-[:focus-visible]:outline-[var(--color-focus)] ${value === v ? "!bg-slip !font-semibold !text-ink" : ""}`}>
+        <label key={v} className={`flex-1 cursor-pointer justify-center text-center has-[:focus-visible]:outline has-[:focus-visible]:outline-[3px] has-[:focus-visible]:outline-[var(--color-focus)] ${value === v ? "!bg-slip !font-semibold !text-ink" : ""}`}>
           <input type="radio" name={name} value={v} checked={value === v} onChange={() => onChange(v)} className="sr-only" />
           {text}
         </label>
@@ -27,17 +27,25 @@ function StationPick({ name, value, onChange, label, withDefault }: { name: stri
   );
 }
 
-export function CategoryForm({ category, withStation }: { category?: Cat; withStation?: boolean }) {
+export function CategoryForm({ category, withStation, extra }: { category?: Cat; withStation?: boolean; /** shown at the left of the button row (e.g. delete) */ extra?: React.ReactNode }) {
   const [station, setStation] = useState<string>(category?.station ?? "KITCHEN");
+  const k = category?.id ?? "new";
   return (
-    <ActionForm action={saveCategoryAction} className="flex flex-wrap items-end gap-2" resetOnSuccess={!category}>
+    <ActionForm action={saveCategoryAction} className="space-y-3" resetOnSuccess={!category}>
       {category && <input type="hidden" name="id" value={category.id} />}
       <div>
-        <label className="sr-only" htmlFor={`cat-${category?.id ?? "new"}`}>{category ? "ชื่อหมวด" : "หมวดใหม่"}</label>
-        <input id={`cat-${category?.id ?? "new"}`} name="name" className="field w-44" defaultValue={category?.name} placeholder={category ? "" : "ชื่อหมวดใหม่"} maxLength={40} required />
+        <label className={category ? "label" : "sr-only"} htmlFor={`cat-${k}`}>{category ? "ชื่อหมวด" : "ชื่อหมวดใหม่"}</label>
+        <input id={`cat-${k}`} name="name" className="field w-full" defaultValue={category?.name} placeholder={category ? "" : "ชื่อหมวดใหม่ เช่น ของหวาน"} maxLength={40} required />
       </div>
       {withStation && <StationPick name="station" value={station} onChange={setStation} label={`สถานีของหมวด ${category?.name ?? "ใหม่"}`} />}
-      <SubmitButton className="btn btn-sm" pendingText="…">{category ? "บันทึก" : "เพิ่มหมวด"}</SubmitButton>
+      {category ? (
+        <div className="flex items-center gap-2">
+          {extra}
+          <SubmitButton className="btn btn-brand btn-sm ml-auto" pendingText="…">บันทึก</SubmitButton>
+        </div>
+      ) : (
+        <SubmitButton className="btn btn-brand w-full" pendingText="…">เพิ่มหมวด</SubmitButton>
+      )}
     </ActionForm>
   );
 }
@@ -68,14 +76,14 @@ export function DeleteItem({ id, name }: { id: string; name: string }) {
   );
 }
 
-export function ItemForm({ area = "shop", categories, booths = [], item, defaultBoothId }: { area?: "shop" | "event"; categories: Cat[]; booths?: Booth[]; item?: Item; defaultBoothId?: string }) {
+export function ItemForm({ area = "shop", categories, booths = [], item, defaultBoothId, onDone }: { area?: "shop" | "event"; categories: Cat[]; booths?: Booth[]; item?: Item; defaultBoothId?: string; onDone?: () => void }) {
   const k = item?.id ?? "new";
   const [catId, setCatId] = useState(item?.categoryId ?? "");
   const [station, setStation] = useState<string>(item?.station ?? "");
   const cat = categories.find((c) => c.id === catId);
   const byCat = cat?.station ?? "KITCHEN";
   return (
-    <ActionForm action={saveItemAction} className="grid gap-3 sm:grid-cols-2" resetOnSuccess={!item}>
+    <ActionForm action={saveItemAction} className="grid gap-4 sm:grid-cols-2" resetOnSuccess={!item} onSuccess={onDone}>
       {item && <input type="hidden" name="id" value={item.id} />}
       <input type="hidden" name="area" value={area} />
       <div className="sm:col-span-2">
@@ -130,20 +138,20 @@ export function ItemForm({ area = "shop", categories, booths = [], item, default
           <p className="mt-1 text-sm text-ink-faint">1 บรรทัด = 1 กลุ่ม แยกตัวเลือกด้วย | ใส่ + หรือ - ท้ายตัวเลือกเพื่อบวก/ลดราคา (บาท) เติม * หลังชื่อกลุ่มถ้าต้องเลือก เติม + ถ้าเลือกได้หลายอย่าง</p>
         </div>
       )}
-      <label className="flex min-h-12 items-center gap-3">
-        <input type="checkbox" name="active" defaultChecked={item?.active ?? true} className="h-6 w-6 accent-[var(--color-brand)]" /> เปิดขาย
-      </label>
-      <div className="flex items-center gap-3">
-        <label className="flex min-h-12 items-center gap-3">
-          <input type="checkbox" name="trackStock" defaultChecked={item?.trackStock ?? false} className="h-6 w-6 accent-[var(--color-brand)]" /> ตัดสต็อก
+      <div className="grid grid-cols-2 gap-3 sm:col-span-2">
+        <label className="flex min-h-12 items-center gap-3 rounded-xl border border-line bg-slip px-3">
+          <input type="checkbox" name="active" defaultChecked={item?.active ?? true} className="h-6 w-6 shrink-0 accent-[var(--color-brand)]" /> เปิดขาย
         </label>
-        <div className="flex-1">
-          <label className="sr-only" htmlFor={`s-${k}`}>จำนวนในสต็อก</label>
-          <input id={`s-${k}`} name="stock" className="field num" inputMode="numeric" defaultValue={item?.trackStock ? item.stock : ""} placeholder="จำนวน" />
-        </div>
+        <label className="flex min-h-12 items-center gap-3 rounded-xl border border-line bg-slip px-3">
+          <input type="checkbox" name="trackStock" defaultChecked={item?.trackStock ?? false} className="h-6 w-6 shrink-0 accent-[var(--color-brand)]" /> ตัดสต็อก
+        </label>
       </div>
       <div className="sm:col-span-2">
-        <SubmitButton className="btn btn-ink">{item ? "บันทึกการแก้ไข" : "เพิ่มเมนู"}</SubmitButton>
+        <label className="label" htmlFor={`s-${k}`}>จำนวนในสต็อก (เมื่อเปิดตัดสต็อก)</label>
+        <input id={`s-${k}`} name="stock" className="field num" inputMode="numeric" defaultValue={item?.trackStock ? item.stock : ""} placeholder="จำนวน" />
+      </div>
+      <div className="sm:col-span-2">
+        <SubmitButton className="btn btn-brand w-full sm:w-auto">{item ? "บันทึกการแก้ไข" : "เพิ่มเมนู"}</SubmitButton>
       </div>
     </ActionForm>
   );

@@ -1,7 +1,6 @@
 import { AddStaffForm, StaffRow } from "@/app/(staff)/_admin/settings/StaffForms";
 import { SettingsForm } from "@/app/(staff)/_admin/settings/SettingsForm";
 import { PageHeader } from "@/components/PageHeader";
-import { IconSliders } from "@/components/icons";
 import { PageContainer } from "@/components/ui";
 import { requireRole } from "@/server/session";
 import { getShop } from "@/server/shop";
@@ -16,7 +15,6 @@ export async function SettingsView() {
     <PageContainer width="md">
       <PageHeader
         title="ตั้งค่า"
-        icon={<IconSliders />}
         hint="ใช้ร่วมกันทั้งร้านอาหารและออกบูธ: ชื่อที่ขึ้นบนใบเสร็จ ค่าบริการ พร้อมเพย์ และพนักงานที่เข้าระบบด้วย PIN"
       />
       <section aria-labelledby="s-shop">
