@@ -398,7 +398,7 @@ function PaySheet({ boothId, lines, subtotal, shop, onClose, onSold, onFail }: {
               ส่วนลด
               <input id="discount" className={`field num !min-h-11 !w-24 text-right${activeRing("discount")}`} inputMode="none" onFocus={() => setFocused("discount")} value={discountText} onChange={(e) => setDiscountText(e.target.value)} placeholder="0" />
             </label>
-            <div className="flex min-w-0 flex-1 gap-2 overflow-x-auto md:flex-none md:flex-wrap md:overflow-visible" role="group" aria-label="ส่วนลดด่วน">
+            <div className="hscroll flex min-w-0 flex-1 gap-2 overflow-x-auto md:flex-none md:flex-wrap md:overflow-visible" role="group" aria-label="ส่วนลดด่วน">
               {[500, 1000, 2000].map((v) => (
                 <button key={v} type="button" className={`btn btn-sm num shrink-0 ${discount === v ? "btn-brand" : ""}`} onClick={() => setDiscountText(String(v / 100))}>−฿{baht(v)}</button>
               ))}

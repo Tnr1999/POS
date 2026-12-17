@@ -296,3 +296,10 @@ dialog.sheet::backdrop { background: rgb(27 29 42 / .5); }
 @keyframes indet { 0% { transform: translateX(-100%); } 100% { transform: translateX(300%); } }
 .indet > span { animation: indet 1.1s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .indet > span { animation: none; width: 100%; opacity: .5; } }
+
+/* Sideways strips (pills, tabs): no scrollbar, a soft fade on the side with more (set by HScrollEnhancer). */
+.hscroll { scrollbar-width: none; }
+.hscroll::-webkit-scrollbar { display: none; }
+.hscroll[data-r="1"] { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); }
+.hscroll[data-l="1"] { -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to left, #000 calc(100% - 28px), transparent); }
+.hscroll[data-l="1"][data-r="1"] { -webkit-mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent); }

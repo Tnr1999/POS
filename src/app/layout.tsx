@@ -1,3 +1,4 @@
+import { HScrollEnhancer } from "@/components/HScrollEnhancer";
 import type { Metadata, Viewport } from "next";
 import "@fontsource/ibm-plex-sans-thai/latin-400.css";
 import "@fontsource/ibm-plex-sans-thai/latin-500.css";
@@ -36,6 +37,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       </head>
       <body>
         {children}
+        <HScrollEnhancer />
         <ServiceWorker />
       </body>
     </html>

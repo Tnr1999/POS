@@ -71,14 +71,14 @@ export async function ReportView({ area, searchParams }: { area: ReportArea; sea
         hint={<span className="num">{scope} · {period}</span>}
       />
 
-      <nav className="-mx-4 flex gap-2 overflow-x-auto px-4 py-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0" aria-label="ช่วงเวลา">
+      <nav className="hscroll -mx-4 flex gap-2 overflow-x-auto px-4 py-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0" aria-label="ช่วงเวลา">
         {chips.map(([k, label]) => (
           <Link key={k} href={href({ range: k })} aria-pressed={key === k} className="chip shrink-0">{label}</Link>
         ))}
         <DatePick action={base} booth={boothId} from={from} to={to} max={today} active={key === "custom"} />
       </nav>
       {booths.length > 0 && (
-        <nav className="-mx-4 mt-2 flex gap-2 overflow-x-auto px-4 py-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0" aria-label="บูธ">
+        <nav className="hscroll -mx-4 mt-2 flex gap-2 overflow-x-auto px-4 py-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0" aria-label="บูธ">
           <Link href={href({ booth: null })} aria-pressed={!boothId} className="chip shrink-0">ทุกบูธ</Link>
           {booths.map((b) => (
             <Link key={b.id} href={href({ booth: b.id })} aria-pressed={boothId === b.id} className="chip shrink-0">{b.name}</Link>

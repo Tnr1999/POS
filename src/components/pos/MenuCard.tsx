@@ -67,7 +67,7 @@ export function CategoryTiles({ categories, value, onChange }: { categories: Cat
   const all = [{ id: "all", name: "ทั้งหมด", station: null as string | null }, ...categories];
   const iconed = distinctIconIds(categories);
   return (
-    <div className="-mx-4 flex gap-2 overflow-x-auto px-4 py-1 lg:-mx-6 lg:px-6" role="tablist" aria-label="หมวดหมู่">
+    <div className="hscroll -mx-4 flex gap-2 overflow-x-auto px-4 py-1 lg:-mx-6 lg:px-6" role="tablist" aria-label="หมวดหมู่">
       {all.map((c) => {
         const on = value === c.id;
         return (

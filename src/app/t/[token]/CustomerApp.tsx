@@ -115,7 +115,7 @@ export function CustomerApp({ token, shopName, menu, initial, extras }: { token:
         </div></div>
         {sections.length > 1 && tab === "menu" && (
           <div className="lg:hidden">
-            <nav className="-mx-4 mt-3 flex gap-2 overflow-x-auto px-4 pb-1 sm:-mx-6 sm:px-6" aria-label="หมวดหมู่">
+            <nav className="hscroll -mx-4 mt-3 flex gap-2 overflow-x-auto px-4 pb-1 sm:-mx-6 sm:px-6" aria-label="หมวดหมู่">
               {sections.map((c) => (
                 <a key={c.id} href={`#cat-${c.id}`} className="chip shrink-0">{c.name}</a>
               ))}
@@ -128,7 +128,7 @@ export function CustomerApp({ token, shopName, menu, initial, extras }: { token:
         <main className={`px-4 sm:max-lg:px-6 lg:px-0 ${tab === "menu" ? "" : "max-lg:hidden"}`}>
           {sections.length > 1 && (
             <div className="sticky top-0 z-30 hidden bg-paper py-3 lg:block">
-              <nav className="flex gap-2 overflow-x-auto" aria-label="หมวดหมู่ (จอกว้าง)">
+              <nav className="hscroll flex gap-2 overflow-x-auto" aria-label="หมวดหมู่ (จอกว้าง)">
                 {sections.map((c) => (
                   <a key={c.id} href={`#cat-${c.id}`} className="chip shrink-0">{c.name}</a>
                 ))}

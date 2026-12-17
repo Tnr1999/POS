@@ -82,7 +82,7 @@ export function MenuManager({ area, items, categories, booths, canUpload = false
               <IconSearch width={20} height={20} aria-hidden="true" className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-ink-faint" />
               <input className="field !pl-12" type="search" placeholder="ค้นหาเมนู…" aria-label="ค้นหาเมนู" value={q} onChange={(e) => setQ(e.target.value)} />
             </div>
-            <div className="-mx-4 mt-3 flex gap-2 overflow-x-auto px-4 py-1 lg:mx-0 lg:px-0" role="tablist" aria-label="กรอง">
+            <div className="hscroll -mx-4 mt-3 flex gap-2 overflow-x-auto px-4 py-1 lg:mx-0 lg:px-0" role="tablist" aria-label="กรอง">
               {pills.map((p) => (
                 <button key={p.id} role="tab" aria-selected={filter === p.id} onClick={() => setFilter(p.id)}
                   className={`inline-flex h-11 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-4 text-sm font-medium transition-colors ${filter === p.id ? "bg-ink text-paper" : "bg-slip text-ink-soft ring-1 ring-line-strong hover:text-ink"}`}>
