@@ -91,7 +91,7 @@ export function PosBoard({ initial, shop }: { initial: Initial; shop: ShopPay })
                       </span>
                       <span className="flex flex-col items-end gap-1">
                         <span className="num display text-lg">฿{baht(total)}</span>
-                        {late ? <Badge tone="danger">ช้าแล้ว</Badge> : done ? <Badge tone="ok">รอเก็บเงิน</Badge> : waiting.length > 0 ? <Badge tone="warn">รอทำ</Badge> : <Badge tone="info">กำลังทำ</Badge>}
+                        {late ? <Badge tone="danger">ช้าแล้ว</Badge> : done ? <Badge tone="ok">รอเก็บเงิน</Badge> : waiting.length > 0 ? <Badge tone="warn">รอทำ</Badge> : o.items.some((i) => i.status === "PREPARING") ? <Badge tone="info">กำลังทำ</Badge> : <Badge tone="info">รอเสิร์ฟ</Badge>}
                       </span>
                     </button>
                   </li>

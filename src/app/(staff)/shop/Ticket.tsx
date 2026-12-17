@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState, useTransition } from "react";
 import { ConfirmButton } from "@/components/forms";
-import { IconClose, IconPlus, IconUndo, StatusMark, STATUS_TEXT } from "@/components/icons";
+import { IconClose, IconPlus, IconUndo, STATION_TEXT, StatusMark, STATUS_TEXT } from "@/components/icons";
 import { useToast } from "@/components/Toast";
 import { baht } from "@/lib/money";
 import { ageMinutes, ageText, clock } from "@/lib/time";
@@ -12,7 +12,7 @@ import { useNow } from "@/lib/useNow";
 import type { BoardItem, BoardOrder } from "@/server/live";
 import { cancelItemAction, cancelOrderAction, stepItemAction } from "./actions";
 
-const NEXT_LABEL = { PENDING: "เริ่มทำ", PREPARING: "เสิร์ฟแล้ว", SERVED: "", CANCELLED: "" } as const;
+const NEXT_LABEL = { PENDING: "เริ่มทำ", PREPARING: "ทำเสร็จ", READY: "เสิร์ฟแล้ว", SERVED: "", CANCELLED: "" } as const;
 const LATE_AFTER_MIN = 15;
 
 export function Ticket({ order, href, onPay, refresh }: { order: BoardOrder; href: string; onPay: () => void; refresh: () => Promise<void> }) {
@@ -24,6 +24,8 @@ export function Ticket({ order, href, onPay, refresh }: { order: BoardOrder; hre
   const waiting = order.items.filter((i) => i.status === "PENDING");
   const oldestWaiting = waiting[0] ? ageMinutes(waiting[0].createdAt, now) : 0;
   const late = oldestWaiting >= LATE_AFTER_MIN;
+  const ready = order.items.filter((i) => i.status === "READY");
+  const mixed = new Set(order.items.map((i) => i.station)).size > 1;
   const fromCustomer = waiting.some((i) => i.source === "CUSTOMER");
   const subtotal = order.items.reduce((s, i) => s + i.price * i.qty, 0);
   const title = order.tableName ?? "กลับบ้าน";
@@ -60,6 +62,7 @@ export function Ticket({ order, href, onPay, refresh }: { order: BoardOrder; hre
           {waiting.length > 0 && (
             <Badge tone={late ? "danger" : "warn"} className="num">{oldestWaiting < 1 ? "เพิ่งสั่ง" : `รอ ${ageText(oldestWaiting)}`}</Badge>
           )}
+          {ready.length > 0 && <Badge tone="info" className="num">รอเสิร์ฟ {ready.length}</Badge>}
           {fromCustomer && <Badge tone="info">ลูกค้าสั่งเอง</Badge>}
           {waiting.length === 0 && order.items.some((i) => i.status !== "SERVED") === false && <Badge tone="ok">รอเก็บเงิน</Badge>}
         </div>
@@ -86,13 +89,13 @@ export function Ticket({ order, href, onPay, refresh }: { order: BoardOrder; hre
                 </span>
                 {it.note && <span className="block text-sm text-chili-deep">{it.note}</span>}
                 <span className="block text-xs text-ink-faint">
-                  {STATUS_TEXT[it.status]}
+                  {mixed && `${STATION_TEXT[it.station]} · `}{STATUS_TEXT[it.status]}
                   {it.status !== "SERVED" && ` · แตะ = ${NEXT_LABEL[it.status]}`}
                 </span>
               </span>
               <span className="num shrink-0 text-ink-soft">{baht(it.price * it.qty)}</span>
             </button>
-            {it.status === "SERVED" || it.status === "PREPARING" ? (
+            {it.status === "SERVED" || it.status === "PREPARING" || it.status === "READY" ? (
               <button type="button" className="btn btn-quiet !min-h-11 !w-11 !p-0 self-center" onClick={() => step(it, "back")} disabled={busy.has(it.id)} aria-label={`ย้อนสถานะ ${it.name}`} title="ย้อนสถานะ">
                 <IconUndo width={18} height={18} />
               </button>

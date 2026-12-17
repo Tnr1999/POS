@@ -194,8 +194,11 @@ export async function placeOrder(input: PlaceInput): Promise<{ orderId: string; 
   }
 }
 
-const FORWARD: Partial<Record<ItemStatus, ItemStatus>> = { PENDING: "PREPARING", PREPARING: "SERVED" };
-const BACKWARD: Partial<Record<ItemStatus, ItemStatus>> = { PREPARING: "PENDING", SERVED: "PREPARING" };
+// PENDING -> PREPARING -> READY (waiting to be carried out) -> SERVED, one step at a time in both directions.
+const FORWARD: Partial<Record<ItemStatus, ItemStatus>> = { PENDING: "PREPARING", PREPARING: "READY", READY: "SERVED" };
+const BACKWARD: Partial<Record<ItemStatus, ItemStatus>> = { PREPARING: "PENDING", READY: "PREPARING", SERVED: "READY" };
+/** Lines that are not yet on the customer's table: still cancellable. */
+const UNSERVED: ItemStatus[] = ["PENDING", "PREPARING", "READY"];
 
 /**
  * Move an item one step. `from` is the status the person saw on screen; if it
@@ -221,7 +224,7 @@ export async function cancelItem(itemId: string): Promise<boolean> {
     });
     if (!item || !(await lockIfOpen(tx, item.orderId))) return false;
     const r = await tx.orderItem.updateMany({
-      where: { id: itemId, status: { in: ["PENDING", "PREPARING"] } },
+      where: { id: itemId, status: { in: UNSERVED } },
       data: { status: "CANCELLED" },
     });
     if (r.count === 0) return false;
@@ -244,11 +247,11 @@ export async function cancelOrder(orderId: string): Promise<boolean> {
   return prisma.$transaction(async (tx) => {
     if (!(await lockIfOpen(tx, orderId))) return false;
     const live = await tx.orderItem.findMany({
-      where: { orderId, status: { in: ["PENDING", "PREPARING"] } },
+      where: { orderId, status: { in: UNSERVED } },
       select: { id: true, menuItemId: true, qty: true },
     });
     for (const it of live) await restore(tx, it.menuItemId, it.qty, orderId);
-    await tx.orderItem.updateMany({ where: { orderId, status: { in: ["PENDING", "PREPARING"] } }, data: { status: "CANCELLED" } });
+    await tx.orderItem.updateMany({ where: { orderId, status: { in: UNSERVED } }, data: { status: "CANCELLED" } });
     await tx.order.update({ where: { id: orderId }, data: { status: "CANCELLED" } });
     return true;
   });

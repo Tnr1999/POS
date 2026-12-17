@@ -90,7 +90,7 @@ export function CustomerApp({ token, shopName, menu, initial, extras }: { token:
     }
   }
 
-  const TONE = { PENDING: "neutral", PREPARING: "warn", SERVED: "ok", CANCELLED: "danger" } as const;
+  const TONE = { PENDING: "neutral", PREPARING: "warn", READY: "info", SERVED: "ok", CANCELLED: "danger" } as const;
 
   return (
     <div className="mx-auto min-h-dvh max-w-3xl pb-28 min-[900px]:max-w-6xl min-[900px]:pb-10">

@@ -34,21 +34,23 @@ export const IconQr = (p: P) => <Svg {...p}><rect x="4" y="4" width="6" height="
 
 /**
  * Item status as a filling plate, so state never depends on colour alone:
- * empty = waiting, half = cooking, full = served.
+ * empty = waiting, half = cooking, tick = ready to carry out, full = served.
  */
-export function StatusMark({ status, size = 20 }: { status: "PENDING" | "PREPARING" | "SERVED" | "CANCELLED"; size?: number }) {
-  const color = status === "SERVED" ? "var(--color-herb)" : status === "PREPARING" ? "var(--color-mustard)" : "var(--color-ink-faint)";
+export function StatusMark({ status, size = 20 }: { status: "PENDING" | "PREPARING" | "READY" | "SERVED" | "CANCELLED"; size?: number }) {
+  const color = status === "SERVED" ? "var(--color-herb)" : status === "READY" ? "var(--color-sun)" : status === "PREPARING" ? "var(--color-mustard)" : "var(--color-ink-faint)";
   return (
     <svg viewBox="0 0 20 20" width={size} height={size} aria-hidden="true" style={{ color }}>
       <circle cx="10" cy="10" r="8" fill="none" stroke="currentColor" strokeWidth="1.8" />
       {status === "PREPARING" && <path d="M10 2a8 8 0 0 1 0 16Z" fill="currentColor" />}
+      {status === "READY" && <path d="M6.5 10.5l2.5 2.5 4.5-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />}
       {status === "SERVED" && <circle cx="10" cy="10" r="5" fill="currentColor" />}
       {status === "CANCELLED" && <path d="M5 5l10 10" stroke="currentColor" strokeWidth="1.8" />}
     </svg>
   );
 }
 
-export const STATUS_TEXT = { PENDING: "รอทำ", PREPARING: "กำลังทำ", SERVED: "เสิร์ฟแล้ว", CANCELLED: "ยกเลิก" } as const;
+export const STATION_TEXT = { KITCHEN: "ครัวอาหาร", BAR: "บาร์น้ำ" } as const;
+export const STATUS_TEXT = { PENDING: "รอทำ", PREPARING: "กำลังทำ", READY: "รอเสิร์ฟ", SERVED: "เสิร์ฟแล้ว", CANCELLED: "ยกเลิก" } as const;
 export const IconSearch = (p: P) => <Svg {...p}><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></Svg>;
 export const IconSwap = (p: P) => <Svg {...p}><path d="M6 8h12l-3.5-3.5M18 16H6l3.5 3.5"/></Svg>;
 export const IconReceipt = (p: P) => <Svg {...p}><path d="M6 3h12v18l-3-2-3 2-3-2-3 2V3Z"/><path d="M9 8h6M9 12h6"/></Svg>;

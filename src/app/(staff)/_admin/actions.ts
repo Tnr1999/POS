@@ -33,11 +33,15 @@ const flag = (fd: FormData, k: string) => fd.get(k) === "on";
 
 /* ---------------- menu ---------------- */
 
+const stationOf = (v: string) => (v === "KITCHEN" || v === "BAR" ? v : null);
+
 export async function saveCategoryAction(_p: ActionState, fd: FormData): Promise<ActionState> {
   await requireRole("OWNER");
   const name = z.string().min(1).max(40).safeParse(text(fd, "name"));
   if (!name.success) return fail("ใส่ชื่อหมวด (ไม่เกิน 40 ตัวอักษร)");
-  return run("/shop/menu", () => catalog.saveCategory(text(fd, "id") || null, { name: name.data }), "บันทึกหมวดแล้ว");
+  // Station is sent only from the shop menu page; the booth page leaves it as it is.
+  const st = stationOf(text(fd, "station"));
+  return run("/shop/menu", () => catalog.saveCategory(text(fd, "id") || null, { name: name.data, ...(st ? { station: st } : {}) }), "บันทึกหมวดแล้ว");
 }
 
 export async function deleteCategoryAction(id: string): Promise<ActionState> {
@@ -77,6 +81,8 @@ export async function saveItemAction(_p: ActionState, fd: FormData): Promise<Act
       imageUrl: parsed.data.imageUrl || null,
       price,
       categoryId: text(fd, "categoryId") || null,
+      // Shop items only: "" = follow the category. Booth items have no kitchen, so the column is left alone.
+      ...(area === "shop" && fd.has("station") ? { station: stationOf(text(fd, "station")) } : {}),
       boothId: boothId || null,
       active: flag(fd, "active"),
       trackStock,

@@ -40,7 +40,7 @@ export async function addItemsAction(input: unknown): Promise<Result<{ orderId: 
   });
 }
 
-const status = z.enum(["PENDING", "PREPARING", "SERVED"]);
+const status = z.enum(["PENDING", "PREPARING", "READY", "SERVED"]);
 
 /** `changed:false` means someone else already moved it - the screen just refreshes. */
 export async function stepItemAction(itemId: string, from: string, dir: "forward" | "back" = "forward"): Promise<Result<{ changed: boolean }>> {

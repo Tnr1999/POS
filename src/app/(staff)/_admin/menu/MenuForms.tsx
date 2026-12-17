@@ -1,23 +1,43 @@
 "use client";
 
+import { useState } from "react";
+import { STATION_TEXT } from "@/components/icons";
 import { ActionForm, ConfirmButton, SubmitButton } from "@/components/forms";
 import { satangToInput } from "@/lib/money";
 import { optionsToText, readOptions } from "@/lib/options";
 import { deleteCategoryAction, deleteItemAction, saveCategoryAction, saveItemAction } from "../actions";
 
-type Cat = { id: string; name: string };
+type Station = "KITCHEN" | "BAR";
+type Cat = { id: string; name: string; station?: Station };
 type Booth = { id: string; name: string };
-type Item = { id: string; name: string; description: string | null; price: number; imageUrl: string | null; active: boolean; trackStock: boolean; stock: number; categoryId: string | null; boothId: string | null; options?: unknown };
+type Item = { id: string; name: string; description: string | null; price: number; imageUrl: string | null; active: boolean; trackStock: boolean; stock: number; categoryId: string | null; station?: Station | null; boothId: string | null; options?: unknown };
 
-export function CategoryForm({ category }: { category?: Cat }) {
+/** Two-way pick of where a dish is made. Plain radios inside a `.seg`, so it works with the keyboard and posts with the form. */
+function StationPick({ name, value, onChange, label, withDefault }: { name: string; value: string; onChange: (v: string) => void; label: string; withDefault?: boolean }) {
+  const opts: [string, string][] = [...(withDefault ? ([["", "ตามหมวด"]] as [string, string][]) : []), ["KITCHEN", STATION_TEXT.KITCHEN], ["BAR", STATION_TEXT.BAR]];
   return (
-    <ActionForm action={saveCategoryAction} className="flex items-end gap-2" resetOnSuccess={!category}>
+    <div className="seg" role="radiogroup" aria-label={label}>
+      {opts.map(([v, text]) => (
+        <label key={v} className={`cursor-pointer has-[:focus-visible]:outline has-[:focus-visible]:outline-[3px] has-[:focus-visible]:outline-[var(--color-focus)] ${value === v ? "!bg-slip !font-semibold !text-ink" : ""}`}>
+          <input type="radio" name={name} value={v} checked={value === v} onChange={() => onChange(v)} className="sr-only" />
+          {text}
+        </label>
+      ))}
+    </div>
+  );
+}
+
+export function CategoryForm({ category, withStation }: { category?: Cat; withStation?: boolean }) {
+  const [station, setStation] = useState<string>(category?.station ?? "KITCHEN");
+  return (
+    <ActionForm action={saveCategoryAction} className="flex flex-wrap items-end gap-2" resetOnSuccess={!category}>
       {category && <input type="hidden" name="id" value={category.id} />}
       <div>
         <label className="sr-only" htmlFor={`cat-${category?.id ?? "new"}`}>{category ? "ชื่อหมวด" : "หมวดใหม่"}</label>
         <input id={`cat-${category?.id ?? "new"}`} name="name" className="field w-44" defaultValue={category?.name} placeholder={category ? "" : "ชื่อหมวดใหม่"} maxLength={40} required />
       </div>
-      <SubmitButton className="btn btn-sm" pendingText="…">{category ? "เปลี่ยนชื่อ" : "เพิ่มหมวด"}</SubmitButton>
+      {withStation && <StationPick name="station" value={station} onChange={setStation} label={`สถานีของหมวด ${category?.name ?? "ใหม่"}`} />}
+      <SubmitButton className="btn btn-sm" pendingText="…">{category ? "บันทึก" : "เพิ่มหมวด"}</SubmitButton>
     </ActionForm>
   );
 }
@@ -50,6 +70,10 @@ export function DeleteItem({ id, name }: { id: string; name: string }) {
 
 export function ItemForm({ area = "shop", categories, booths = [], item, defaultBoothId }: { area?: "shop" | "event"; categories: Cat[]; booths?: Booth[]; item?: Item; defaultBoothId?: string }) {
   const k = item?.id ?? "new";
+  const [catId, setCatId] = useState(item?.categoryId ?? "");
+  const [station, setStation] = useState<string>(item?.station ?? "");
+  const cat = categories.find((c) => c.id === catId);
+  const byCat = cat?.station ?? "KITCHEN";
   return (
     <ActionForm action={saveItemAction} className="grid gap-3 sm:grid-cols-2" resetOnSuccess={!item}>
       {item && <input type="hidden" name="id" value={item.id} />}
@@ -64,11 +88,20 @@ export function ItemForm({ area = "shop", categories, booths = [], item, default
       </div>
       <div>
         <label className="label" htmlFor={`c-${k}`}>หมวด</label>
-        <select id={`c-${k}`} name="categoryId" className="field" defaultValue={item?.categoryId ?? ""}>
+        <select id={`c-${k}`} name="categoryId" className="field" value={catId} onChange={(e) => setCatId(e.target.value)}>
           <option value="">ไม่มีหมวด</option>
           {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
         </select>
       </div>
+      {area === "shop" && (
+        <div className="sm:col-span-2">
+          <p className="label" id={`st-${k}`}>ทำที่สถานีไหน</p>
+          <StationPick name="station" value={station} onChange={setStation} label="ทำที่สถานีไหน" withDefault />
+          <p className="mt-1 text-sm text-ink-soft" aria-live="polite">
+            {station === "" ? <>ตามหมวด{cat ? <> “{cat.name}”</> : " (ยังไม่เลือกหมวด)"} → {STATION_TEXT[byCat]}</> : <>กำหนดเอง → {STATION_TEXT[station as Station]} (ไม่ตามหมวด)</>}
+          </p>
+        </div>
+      )}
       {area === "event" && (
         <div className="sm:col-span-2">
           <label className="label" htmlFor={`b-${k}`}>ขายที่บูธ</label>

@@ -1,5 +1,11 @@
 import "server-only";
+import type { Station } from "@/generated/prisma/client";
 import { prisma } from "./db";
+
+/** The dish's own station, else its category's, else the food kitchen. Read live, so changing the menu re-routes open tickets. */
+const stationSelect = { menuItem: { select: { station: true, category: { select: { station: true } } } } } as const;
+type WithStation = { menuItem: { station: Station | null; category: { station: Station } | null } | null };
+const stationOf = (i: WithStation): Station => i.menuItem?.station ?? i.menuItem?.category?.station ?? "KITCHEN";
 
 /**
  * Cheap "has anything changed?" fingerprint: two index lookups and a count.
@@ -17,7 +23,7 @@ export async function liveVersion(): Promise<string> {
 }
 
 const itemSelect = {
-  id: true, name: true, price: true, qty: true, note: true, status: true, source: true, createdAt: true,
+  id: true, name: true, price: true, qty: true, note: true, status: true, source: true, createdAt: true, ...stationSelect,
 } as const;
 
 export async function boardData() {
@@ -39,7 +45,7 @@ export async function boardData() {
       id: o.id, no: o.no, type: o.type, note: o.note, tableId: o.tableId,
       tableName: o.table?.name ?? null,
       createdAt: o.createdAt.toISOString(),
-      items: o.items.map((it) => ({ ...it, createdAt: it.createdAt.toISOString() })),
+      items: o.items.map(({ menuItem: _m, ...it }) => ({ ...it, station: stationOf({ menuItem: _m }), createdAt: it.createdAt.toISOString() })),
     })),
   };
 }
@@ -50,16 +56,16 @@ export type BoardItem = BoardOrder["items"][number];
 /** Items the kitchen still has to deal with. Includes already-paid orders (pay-first takeaway). */
 export async function kitchenData() {
   const items = await prisma.orderItem.findMany({
-    where: { status: { in: ["PENDING", "PREPARING"] }, order: { status: { in: ["OPEN", "PAID"] } } },
+    where: { status: { in: ["PENDING", "PREPARING", "READY"] }, order: { status: { in: ["OPEN", "PAID"] } } },
     orderBy: { createdAt: "asc" },
     select: {
-      id: true, name: true, qty: true, note: true, status: true, createdAt: true,
+      id: true, name: true, qty: true, note: true, status: true, createdAt: true, ...stationSelect,
       order: { select: { id: true, no: true, type: true, table: { select: { name: true } } } },
     },
   });
   return {
     items: items.map((i) => ({
-      id: i.id, name: i.name, qty: i.qty, note: i.note, status: i.status,
+      id: i.id, name: i.name, qty: i.qty, note: i.note, status: i.status, station: stationOf(i),
       createdAt: i.createdAt.toISOString(),
       orderId: i.order.id, orderNo: i.order.no, type: i.order.type, tableName: i.order.table?.name ?? null,
     })),

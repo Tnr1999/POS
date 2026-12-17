@@ -68,13 +68,13 @@ export async function MenuView({ area }: { area: "shop" | "event" }) {
         </details>
       )}
 
-      <Section title="หมวดหมู่" aside={<CategoryForm />}>
+      <Section title="หมวดหมู่" aside={<CategoryForm withStation={area === "shop"} />}>
         <p className="hint">ใช้ร่วมกันทั้งเมนูร้านและเมนูบูธ{area === "event" ? " (หมวดมีผลเมื่อบูธมีมากกว่า 1 หมวด)" : ""}</p>
         {menu.categories.length > 0 && (
           <ul className="card mt-3 divide-y divide-line">
             {menu.categories.map((c) => (
               <li key={c.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
-                <CategoryForm category={c} /><DeleteCategory id={c.id} name={c.name} />
+                <CategoryForm category={c} withStation={area === "shop"} /><DeleteCategory id={c.id} name={c.name} />
               </li>
             ))}
           </ul>

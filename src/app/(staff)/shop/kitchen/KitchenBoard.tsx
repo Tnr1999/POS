@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
-import { IconSound, IconSoundOff, StatusMark } from "@/components/icons";
+import { IconSound, IconSoundOff, STATION_TEXT, StatusMark } from "@/components/icons";
 import { OnlineBanner } from "@/components/OnlineBanner";
 import { Badge, EmptyState, PageContainer } from "@/components/ui";
 import { useToast } from "@/components/Toast";
@@ -61,23 +61,30 @@ export function KitchenBoard({ initial }: { initial: Initial }) {
     if (fresh.length > 0 && sound) chime();
   }, [data.items, sound]);
 
-  const [lane, setLane] = useState<"PENDING" | "PREPARING">("PENDING");
+  type Lane = "PENDING" | "PREPARING" | "READY";
+  const [lane, setLane] = useState<Lane>("PENDING");
+  const [station, setStation] = useState<"ALL" | "KITCHEN" | "BAR">("ALL");
+  const mine = useMemo(() => data.items.filter((i) => station === "ALL" || i.station === station), [data.items, station]);
   /** Tickets per lane: the same order can appear in both lanes when some of its items are already cooking. */
   const lanes = useMemo(() => {
     const build = (status: string) => {
       const m = new Map<string, { orderId: string; no: number; title: string; items: KitchenItem[] }>();
-      for (const it of data.items.filter((x) => x.status === status)) {
+      for (const it of mine.filter((x) => x.status === status)) {
         const g = m.get(it.orderId) ?? { orderId: it.orderId, no: it.orderNo, title: it.tableName ?? "กลับบ้าน", items: [] };
         g.items.push(it);
         m.set(it.orderId, g);
       }
       return [...m.values()];
     };
-    return { PENDING: build("PENDING"), PREPARING: build("PREPARING") };
-  }, [data.items]);
+    return { PENDING: build("PENDING"), PREPARING: build("PREPARING"), READY: build("READY") };
+  }, [mine]);
 
-  const waiting = data.items.filter((i) => i.status === "PENDING").length;
-  const cooking = data.items.filter((i) => i.status === "PREPARING").length;
+  const waiting = mine.filter((i) => i.status === "PENDING").length;
+  const cooking = mine.filter((i) => i.status === "PREPARING").length;
+  const ready = mine.filter((i) => i.status === "READY").length;
+  const LANES = [["PENDING", "รอทำ", "warn", waiting], ["PREPARING", "กำลังทำ", "info", cooking], ["READY", "รอเสิร์ฟ", "ok", ready]] as const;
+  const NEXT = { PENDING: "เริ่มทำ", PREPARING: "ทำเสร็จ", READY: "เสิร์ฟแล้ว" } as const;
+  const HINT = { PENDING: "รอทำ แตะเพื่อเริ่มทำ", PREPARING: "กำลังทำ แตะเมื่อทำเสร็จ", READY: "รอเสิร์ฟ แตะเมื่อเสิร์ฟแล้ว" } as const;
 
   function advance(it: KitchenItem) {
     if (busy.has(it.id)) return;
@@ -99,8 +106,11 @@ export function KitchenBoard({ initial }: { initial: Initial }) {
             <h1 className="text-2xl md:text-3xl">ครัว</h1>
             <p className="hint mt-1">แตะรายการเพื่อเปลี่ยนสถานะ ออเดอร์ใหม่ขึ้นเอง ไม่ต้องรีเฟรช</p>
           </div>
-          <Badge tone="warn" className="num !min-h-9 !px-3 !text-sm">รอทำ {waiting} รายการ</Badge>
-          <Badge tone="info" className="num !min-h-9 !px-3 !text-sm">กำลังทำ {cooking} รายการ</Badge>
+          <div className="seg" role="group" aria-label="สถานี">
+            {([["ALL", "ทั้งหมด"], ["KITCHEN", STATION_TEXT.KITCHEN], ["BAR", STATION_TEXT.BAR]] as const).map(([k, label]) => (
+              <button key={k} type="button" aria-pressed={station === k} onClick={() => setStation(k)}>{label}</button>
+            ))}
+          </div>
           <button className={`btn btn-sm ${sound ? "btn-brand" : ""}`} onClick={() => { setSound((s) => !s); if (!sound) chime(); }} aria-pressed={sound}>
             {sound ? <IconSound width={18} height={18} /> : <IconSoundOff width={18} height={18} />} เสียงเตือน {sound ? "เปิด" : "ปิด"}
           </button>
@@ -110,15 +120,15 @@ export function KitchenBoard({ initial }: { initial: Initial }) {
           <EmptyState icon={<IconSound />} title="ไม่มีออเดอร์ค้างในครัว" hint="ออเดอร์ใหม่จะขึ้นที่นี่เอง ไม่ต้องรีเฟรช" />
         ) : (
           <>
-            <div className="mb-4 min-[900px]:hidden"><div className="seg w-full" role="tablist" aria-label="สถานะ">
-              {([["PENDING", "รอทำ", waiting], ["PREPARING", "กำลังทำ", cooking]] as const).map(([k, label, n]) => (
-                <button key={k} role="tab" aria-selected={lane === k} onClick={() => setLane(k)} className="flex flex-1 items-center justify-center gap-2">{label} <span className="num">{n} รายการ</span></button>
+            <div className="mb-4 min-[1200px]:hidden"><div className="seg w-full" role="tablist" aria-label="สถานะ">
+              {LANES.map(([k, label, , n]) => (
+                <button key={k} role="tab" aria-selected={lane === k} onClick={() => setLane(k)} className="flex flex-1 items-center justify-center gap-1.5 !px-2">{label} <span className="num">{n}</span></button>
               ))}
             </div></div>
-            <div className="grid items-start gap-6 min-[900px]:grid-cols-2">
-              {([["PENDING", "รอทำ", "warn", lanes.PENDING], ["PREPARING", "กำลังทำ", "info", lanes.PREPARING]] as const).map(([k, label, tone, list]) => (
-                <section key={k} aria-label={label} className={lane === k ? "" : "hidden min-[900px]:block"}>
-                  <h2 className="mb-3 hidden items-center gap-2 text-lg min-[900px]:flex">{label} <Badge tone={tone} className="num">{list.length} บิล</Badge></h2>
+            <div className="grid items-start gap-6 min-[1200px]:grid-cols-3">
+              {LANES.map(([k, label, tone, , list = lanes[k]]) => (
+                <section key={k} aria-label={label} className={lane === k ? "" : "hidden min-[1200px]:block"}>
+                  <h2 className="mb-3 hidden items-center gap-2 text-lg min-[1200px]:flex">{label} <Badge tone={tone} className="num">{list.length} บิล</Badge></h2>
                   {list.length === 0 ? (
                     <p className="empty">ไม่มีรายการ{label}</p>
                   ) : (
@@ -140,15 +150,16 @@ export function KitchenBoard({ initial }: { initial: Initial }) {
                                     onClick={() => advance(it)}
                                     disabled={busy.has(it.id)}
                                     className="flex min-h-[4.5rem] w-full items-center gap-3 rounded-lg px-2 py-2 text-left hover:bg-paper-deep disabled:opacity-60"
-                                    aria-label={`${it.qty} ${it.name} ${it.status === "PENDING" ? "รอทำ แตะเพื่อเริ่มทำ" : "กำลังทำ แตะเมื่อเสร็จ"}`}
+                                    aria-label={`${it.qty} ${it.name} ${HINT[k]}`}
                                   >
                                     <StatusMark status={it.status} size={28} />
                                     <span className="min-w-0 flex-1">
                                       <span className="block text-xl font-semibold leading-snug"><span className="num display">{it.qty}×</span> {it.name}</span>
                                       {it.note && <span className="block font-bold text-chili-deep">{it.note}</span>}
+                                      {station === "ALL" && <span className="text-sm text-ink-soft">{STATION_TEXT[it.station]}</span>}
                                     </span>
-                                    <span className={`btn btn-sm pointer-events-none shrink-0 ${it.status === "PENDING" ? "" : "btn-brand"}`}>
-                                      {it.status === "PENDING" ? "เริ่มทำ" : "เสร็จแล้ว"}
+                                    <span className={`btn btn-sm pointer-events-none shrink-0 ${k === "PENDING" ? "" : "btn-brand"}`}>
+                                      {NEXT[k]}
                                     </span>
                                   </button>
                                 </li>

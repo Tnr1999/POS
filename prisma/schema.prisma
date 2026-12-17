@@ -25,8 +25,15 @@ enum OrderStatus {
 enum ItemStatus {
   PENDING
   PREPARING
+  READY
   SERVED
   CANCELLED
+}
+
+// Where a dish is made: the food kitchen or the drinks bar. Shop only - booths have no kitchen screen.
+enum Station {
+  KITCHEN
+  BAR
 }
 
 enum ItemSource {
@@ -122,10 +129,12 @@ model AuditLog {
 }
 
 model Category {
-  id    String     @id @default(cuid())
-  name  String
-  sort  Int        @default(0)
-  items MenuItem[]
+  id      String     @id @default(cuid())
+  name    String
+  sort    Int        @default(0)
+  // Default station for every item in this category (a MenuItem may override it).
+  station Station    @default(KITCHEN)
+  items   MenuItem[]
 }
 
 model MenuItem {
@@ -141,6 +150,8 @@ model MenuItem {
   // Booth items only: choices shown when the item is tapped (sweetness, toppings...).
   // [{ name, required, multi, choices: [{ name, delta }] }], delta in satang. See src/lib/options.ts.
   options     Json            @default("[]")
+  // null = follow the category's station.
+  station     Station?
   categoryId  String?
   category    Category?       @relation(fields: [categoryId], references: [id], onDelete: SetNull)
   // null = shop-wide (table ordering); set = only sold at that booth.

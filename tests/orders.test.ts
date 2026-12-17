@@ -154,6 +154,81 @@ describe("item status", () => {
   });
 });
 
+describe("ready to serve", () => {
+  async function oneItem() {
+    const { placeOrder } = await svc();
+    const { rice } = await seedMenu();
+    const { orderId } = await placeOrder({ lines: [{ menuItemId: rice.id, qty: 1 }], source: "STAFF" });
+    const prisma = await db();
+    return { prisma, orderId, item: await prisma.orderItem.findFirstOrThrow({ where: { orderId } }) };
+  }
+
+  it("goes PENDING -> PREPARING -> READY -> SERVED one step at a time, and back", async () => {
+    const { stepItem } = await svc();
+    const { prisma, item } = await oneItem();
+    const status = async () => (await prisma.orderItem.findUniqueOrThrow({ where: { id: item.id } })).status;
+    expect(await stepItem(item.id, "PENDING")).toBe(true);
+    expect(await stepItem(item.id, "PREPARING")).toBe(true);
+    expect(await status()).toBe("READY");
+    expect(await stepItem(item.id, "PREPARING")).toBe(false); // stale tap: it already moved on
+    expect(await stepItem(item.id, "READY")).toBe(true);
+    expect(await status()).toBe("SERVED");
+    expect(await stepItem(item.id, "SERVED")).toBe(false);
+    expect(await stepItem(item.id, "SERVED", "back")).toBe(true);
+    expect(await status()).toBe("READY");
+    expect(await stepItem(item.id, "READY", "back")).toBe(true);
+    expect(await status()).toBe("PREPARING");
+  });
+
+  it("a ready (not yet served) line can still be cancelled", async () => {
+    const { stepItem, cancelItem } = await svc();
+    const { item } = await oneItem();
+    await stepItem(item.id, "PENDING");
+    await stepItem(item.id, "PREPARING");
+    expect(await cancelItem(item.id)).toBe(true);
+  });
+
+  it("stays on the kitchen board until served", async () => {
+    const { stepItem } = await svc();
+    const { kitchenData } = await import("@/server/live");
+    const { item } = await oneItem();
+    await stepItem(item.id, "PENDING");
+    await stepItem(item.id, "PREPARING");
+    expect((await kitchenData()).items.map((i) => i.status)).toEqual(["READY"]);
+    await stepItem(item.id, "READY");
+    expect((await kitchenData()).items).toHaveLength(0);
+  });
+});
+
+describe("stations", () => {
+  it("an item's own station wins, else its category's, else the kitchen", async () => {
+    const { placeOrder } = await svc();
+    const { kitchenData, boardData } = await import("@/server/live");
+    const prisma = await db();
+    const food = await prisma.category.create({ data: { name: "อาหาร" } }); // default KITCHEN
+    const drinks = await prisma.category.create({ data: { name: "เครื่องดื่ม", station: "BAR" } });
+    const a = await prisma.menuItem.create({ data: { name: "ผัดไทย", price: 6000, categoryId: food.id } });
+    const b = await prisma.menuItem.create({ data: { name: "ชาเย็น", price: 4000, categoryId: drinks.id } });
+    const c = await prisma.menuItem.create({ data: { name: "ซุปเย็น", price: 5000, categoryId: drinks.id, station: "KITCHEN" } });
+    const d = await prisma.menuItem.create({ data: { name: "ไม่มีหมวด", price: 1000 } });
+    const e = await prisma.menuItem.create({ data: { name: "น้ำปั่นไม่มีหมวด", price: 3000, station: "BAR" } });
+    await placeOrder({ lines: [a, b, c, d, e].map((m) => ({ menuItemId: m.id, qty: 1 })), source: "STAFF" });
+    const byName = Object.fromEntries((await kitchenData()).items.map((i) => [i.name, i.station]));
+    expect(byName).toEqual({ ผัดไทย: "KITCHEN", ชาเย็น: "BAR", ซุปเย็น: "KITCHEN", ไม่มีหมวด: "KITCHEN", น้ำปั่นไม่มีหมวด: "BAR" });
+    expect((await boardData()).orders[0].items.map((i) => i.station).sort()).toEqual(["BAR", "BAR", "KITCHEN", "KITCHEN", "KITCHEN"]);
+  });
+
+  it("a deleted menu item's old lines fall back to the kitchen", async () => {
+    const { placeOrder } = await svc();
+    const { kitchenData } = await import("@/server/live");
+    const prisma = await db();
+    const bar = await prisma.menuItem.create({ data: { name: "ชา", price: 4000, station: "BAR" } });
+    await placeOrder({ lines: [{ menuItemId: bar.id, qty: 1 }], source: "STAFF" });
+    await prisma.menuItem.delete({ where: { id: bar.id } });
+    expect((await kitchenData()).items[0].station).toBe("KITCHEN");
+  });
+});
+
 describe("cancel", () => {
   it("cancelling a line returns its stock once", async () => {
     const { placeOrder, cancelItem } = await svc();
@@ -174,6 +249,7 @@ describe("cancel", () => {
     const item = await prisma.orderItem.findFirstOrThrow({ where: { orderId } });
     await stepItem(item.id, "PENDING");
     await stepItem(item.id, "PREPARING");
+    await stepItem(item.id, "READY");
     expect(await cancelItem(item.id)).toBe(false);
   });
 
@@ -186,6 +262,7 @@ describe("cancel", () => {
     const [served] = await prisma.orderItem.findMany({ where: { orderId }, orderBy: { createdAt: "asc" } });
     await stepItem(served.id, "PENDING");
     await stepItem(served.id, "PREPARING");
+    await stepItem(served.id, "READY");
     expect(await cancelOrder(orderId)).toBe(true);
     expect(await cancelOrder(orderId)).toBe(false);
     expect((await prisma.menuItem.findUniqueOrThrow({ where: { id: cake.id } })).stock).toBe(2); // 3 - 2 + 1
