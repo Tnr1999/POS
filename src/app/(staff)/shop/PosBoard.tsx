@@ -39,6 +39,7 @@ export function PosBoard({ initial, shop }: { initial: Initial; shop: ShopPay })
   const busyTables = new Set(data.orders.map((o) => o.tableId).filter(Boolean));
   const freeTables = data.tables.filter((t) => !busyTables.has(t.id));
 
+  const unpaid = data.orders.reduce((s, o) => s + o.items.reduce((t, i) => t + i.price * i.qty, 0), 0);
   const chips: [Filter, string][] = [["all", "ทั้งหมด"], ["cook", "ต้องทำ"], ["ready", "รอเก็บเงิน"]];
 
   return (
@@ -47,14 +48,18 @@ export function PosBoard({ initial, shop }: { initial: Initial; shop: ShopPay })
       <PageContainer width="tool">
         <PageHeader
           title="บิลและโต๊ะ"
-          actions={<Link href="/shop" className="btn"><IconBag width={20} height={20} /> สั่งอาหาร</Link>}
+          actions={<><span className="text-sm text-ink-soft max-sm:hidden">ยังไม่เก็บเงิน <b className="num text-base text-ink">฿{baht(unpaid)}</b></span><Link href="/shop" className="btn"><IconBag width={20} height={20} /> สั่งอาหาร</Link></>}
         />
-        <div className="tabs mb-4" role="tablist" aria-label="กรองบิล">
-          {chips.map(([k, label]) => (
-            <button key={k} role="tab" aria-selected={filter === k} onClick={() => setFilter(k)}>
-              {label} <span className="num text-ink-soft">{counts[k]}</span>
-            </button>
-          ))}
+        <div className="hscroll -mx-4 mb-4 flex gap-2 overflow-x-auto px-4 py-1 md:-mx-8 md:px-8" role="tablist" aria-label="กรองบิล">
+          {chips.map(([k, label]) => {
+            const on = filter === k;
+            return (
+              <button key={k} role="tab" aria-selected={on} onClick={() => setFilter(k)}
+                className={`inline-flex h-11 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-4 text-sm font-medium transition-colors ${on ? "bg-ink text-paper" : "bg-slip text-ink-soft ring-1 ring-line hover:text-ink"}`}>
+                {label} <span className={`num text-[0.8125rem] font-normal ${on ? "text-paper/70" : "text-ink-faint"}`}>{counts[k]}</span>
+              </button>
+            );
+          })}
         </div>
 
         {shown.length === 0 ? (
