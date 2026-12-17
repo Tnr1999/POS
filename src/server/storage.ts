@@ -1,6 +1,7 @@
 import { mkdir, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { MIME, isOwnPath, type ImageType } from "@/lib/menuImage";
+import { getShop } from "./shop";
 
 /**
  * Where menu photos live. Production: a PUBLIC Supabase Storage bucket, reached with the service-role key
@@ -15,7 +16,8 @@ const supa = () => {
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
   return url && key ? { url, key } : null;
 };
-const mockOn = () => process.env.MENU_IMAGE_MOCK === "1";
+/** Local mock storage. Ignored in a production build unless the test machine also sets MENU_IMAGE_MOCK_ALLOW_PROD=1, so a stray variable on the live site cannot switch it on. */
+export const mockOn = () => process.env.MENU_IMAGE_MOCK === "1" && (process.env.NODE_ENV !== "production" || process.env.MENU_IMAGE_MOCK_ALLOW_PROD === "1");
 export const mockDir = () => process.env.MENU_IMAGE_MOCK_DIR || path.join(/*turbopackIgnore: true*/ process.cwd(), ".mock-storage");
 
 export const uploadsEnabled = () => mockOn() || supa() !== null;
@@ -58,7 +60,9 @@ export async function deleteImageByUrl(url: string | null | undefined): Promise<
   const p = ownPathOf(url);
   if (!p) return;
   try {
-    if (url!.startsWith(MOCK_PREFIX)) {
+    // Only this shop's own folder: never another shop's files.
+    if (!p.startsWith(`${(await getShop()).id}/`)) return;
+    if (url!.startsWith(MOCK_PREFIX) && mockOn()) {
       await rm(path.join(/*turbopackIgnore: true*/ mockDir(), p), { force: true });
       return;
     }

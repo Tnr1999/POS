@@ -68,6 +68,22 @@ describe("storage adapter", () => {
     expect(uploadsEnabled()).toBe(false);
     expect(await uploadMenuImage(new Blob([webp()]), null)).toMatchObject({ ok: false });
   });
+  it("ignores the mock in a production build unless explicitly allowed, and only deletes its own shop's folder", async () => {
+    const { mockOn, deleteImageByUrl } = await import("@/server/storage");
+    const env = process.env as Record<string, string | undefined>;
+    env.NODE_ENV = "production";
+    expect(mockOn()).toBe(false);
+    env.MENU_IMAGE_MOCK_ALLOW_PROD = "1";
+    expect(mockOn()).toBe(true);
+    const { uploadMenuImage } = await import("@/server/menuImages");
+    const r = await uploadMenuImage(new Blob([webp()]), "x");
+    if (!r.ok) throw new Error("upload failed");
+    const other = r.url.replace("/mock-images/1/", "/mock-images/2/");
+    await deleteImageByUrl(other); // another shop's folder: refused (and the file is not there anyway)
+    const file = path.join(dir, r.url.replace("/api/mock-images/", ""));
+    await deleteImageByUrl(r.url);
+    await expect(stat(file)).rejects.toThrow();
+  });
   it("turns on with the Supabase env, without needing the mock", async () => {
     delete process.env.MENU_IMAGE_MOCK;
     process.env.SUPABASE_URL = "https://x.supabase.co/";
