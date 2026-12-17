@@ -137,7 +137,7 @@ export function SellScreen({ initial, menu, shop, start }: { initial: Initial; m
                       ) : <ItemIcon item={it} categories={menu.categories} width={28} height={28} />}
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span className="line-clamp-2 block break-words font-medium [overflow-wrap:anywhere]">{it.name}</span>
+                      <span className="line-clamp-2 break-words font-medium [overflow-wrap:anywhere]">{it.name}</span>
                       <span className="num block text-sm text-ink-faint">฿{baht(it.price)}</span>
                     </span>
                     <Stepper value={v.qty} onChange={(n) => setQty(id, n)} max={it.trackStock ? it.stock : 99} label={it.name} />
