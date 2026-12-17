@@ -87,7 +87,7 @@ export function AreaShell({ area, role, shopName, userName, switchable = false, 
         <AccountMenu name={me} roleLabel={owner ? "เจ้าของ" : "พนักงาน"} otherArea={otherArea} placement="top" />
       </div>
 
-      <div id="main" tabIndex={-1} className="min-w-0 pb-24 outline-none lg:pb-0 short:pb-0">{children}</div>
+      <div id="main" tabIndex={-1} className="min-w-0 pb-[calc(var(--nav-h)+1rem)] outline-none lg:pb-0 short:pb-0">{children}</div>
 
       {/* phone bottom bar: top-level screens only, never more than five */}
       <nav className="no-print safe-b fixed inset-x-0 bottom-0 z-40 flex gap-1 border-t border-line bg-rail px-2 pt-1.5 lg:hidden short:hidden" aria-label="เมนูหลัก">

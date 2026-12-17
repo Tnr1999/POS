@@ -101,7 +101,7 @@ export function BoothPos({ initial, shop, sellerName }: { initial: Initial; shop
       <OnlineBanner stale={stale} />
       <BoothTint prefix={data.booth.prefix} />
       <div className="lg:grid lg:grid-cols-[1fr_21.25rem] 2xl:mx-auto 2xl:max-w-[80rem] 2xl:grid-cols-[1fr_23.75rem]" style={boothStyle(data.booth.prefix)}>
-        <section className="min-w-0 px-4 pb-40 pt-3 lg:px-6 lg:pb-8 short:pb-24 short:pt-2">
+        <section className="min-w-0 px-4 pb-[calc(var(--nav-h)+6rem)] pt-3 lg:px-6 lg:pb-8 short:pb-24 short:pt-2">
           <header>
             <div className="flex items-center gap-2">
               <h1 className="min-w-0 truncate text-xl font-semibold leading-tight lg:text-2xl">{data.booth.name}</h1>
@@ -161,13 +161,15 @@ export function BoothPos({ initial, shop, sellerName }: { initial: Initial; shop
       </div>
 
       {/* phone: a bar above the bottom nav, opens the cart */}
-      <div className="no-print fixed inset-x-0 bottom-[4.5rem] z-30 flex items-center gap-3 border-t border-line bg-slip px-3 py-2 sm:px-4 lg:hidden short:bottom-0 short:left-16">
+      {count > 0 && (
+      <div className="no-print fixed inset-x-0 bottom-[var(--nav-h)] z-30 flex items-center gap-3 border-t border-line bg-slip px-3 py-2 sm:px-4 lg:hidden short:bottom-0 short:left-16">
         <button className="min-h-12 min-w-0 flex-1 text-left" onClick={() => setPhoneCart(true)} disabled={count === 0} aria-label="ดูตะกร้า">
           <span className="block truncate text-sm text-ink-soft">{count === 0 ? "ยังไม่ได้เลือก" : `ตะกร้า · ${count} ชิ้น`}</span>
           <span className="num display block text-2xl font-bold leading-tight">฿{baht(totals.total)}</span>
         </button>
         <button className="btn btn-brand btn-lg shrink-0" onClick={() => setPaying((n) => (n ?? 0) + 1)} disabled={count === 0}>รับเงิน</button>
       </div>
+      )}
       <Sheet side open={phoneCart} onClose={() => setPhoneCart(false)} title="ตะกร้า">
         <div className="-mx-4 -my-4 flex min-h-[50vh] flex-col">{cartBody}</div>
       </Sheet>

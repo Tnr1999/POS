@@ -273,7 +273,9 @@ dialog.sheet::backdrop { background: rgb(27 29 42 / .5); }
 @keyframes sheet-in { from { transform: translateY(16px); opacity: 0; } to { transform: none; opacity: 1; } }
 
 /* safe areas for phones with a home indicator */
-.safe-b { padding-bottom: max(env(safe-area-inset-bottom), .75rem); }
+.safe-b { padding-bottom: max(var(--sab), .75rem); }
+/* the phone bottom nav: its content (3.9375rem) plus the home-indicator inset; the order bar and page padding sit on top of it */
+:root { --sab: env(safe-area-inset-bottom, 0px); --nav-h: calc(3.9375rem + max(var(--sab), .75rem)); }
 
 /* ---------- print: receipts and QR sheets are physical objects ---------- */
 @media print {
