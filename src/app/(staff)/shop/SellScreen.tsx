@@ -99,7 +99,7 @@ export function SellScreen({ initial, menu, shop, start }: { initial: Initial; m
   }
 
   const orderPanel = (
-    <div className="flex min-h-0 flex-1 flex-col">
+    <div className="flex min-h-0 w-full min-w-0 flex-1 flex-col">
       <div className="flex items-center justify-between gap-2 px-5 pb-2 pt-4">
         <h2 className="display text-xl font-semibold">ออเดอร์</h2>
         <button className="btn btn-sm" onClick={() => setPickTable(true)} aria-label={`ส่งไปที่ ${destLabel} เปลี่ยน`}>
@@ -107,7 +107,7 @@ export function SellScreen({ initial, menu, shop, start }: { initial: Initial; m
         </button>
       </div>
 
-      <div className="min-h-0 flex-1 overflow-y-auto px-5">
+      <div className="min-h-0 min-w-0 flex-1 overflow-y-auto px-5">
         {existing && existing.items.length > 0 && (
           <section aria-label="บิลเดิม" className="mb-3 rounded-xl bg-paper-deep px-3 py-2.5 text-sm">
             <p className="mb-1 flex justify-between font-semibold text-ink-soft"><span>บิลเดิม · {existing.items.length} รายการ</span><span className="num">฿{baht(existingTotal)}</span></p>
@@ -136,7 +136,7 @@ export function SellScreen({ initial, menu, shop, start }: { initial: Initial; m
                       ) : <ItemIcon item={it} categories={menu.categories} width={28} height={28} />}
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate font-medium">{it.name}</span>
+                      <span className="line-clamp-2 block break-words font-medium [overflow-wrap:anywhere]">{it.name}</span>
                       <span className="num block text-sm text-ink-faint">฿{baht(it.price)}</span>
                     </span>
                     <Stepper value={v.qty} onChange={(n) => setQty(id, n)} max={it.trackStock ? it.stock : 99} label={it.name} />
@@ -212,7 +212,7 @@ export function SellScreen({ initial, menu, shop, start }: { initial: Initial; m
         </section>
 
         {/* tablet / desktop: the order sits beside the menu */}
-        <aside className="no-print sticky top-0 hidden h-dvh border-l border-line bg-slip lg:flex" aria-label="ออเดอร์"><div className="flex min-h-0 flex-1 flex-col">{orderPanel}</div></aside>
+        <aside className="no-print sticky top-0 hidden h-dvh border-l border-line bg-slip lg:flex" aria-label="ออเดอร์"><div className="flex min-h-0 min-w-0 flex-1 flex-col">{orderPanel}</div></aside>
       </div>
 
       {/* phone: a bar above the bottom nav opens the order */}

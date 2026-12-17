@@ -157,7 +157,7 @@ export function BoothPos({ initial, shop, sellerName }: { initial: Initial; shop
         </section>
 
         {/* tablet / desktop: the cart sits beside the menu */}
-        <aside className="no-print sticky top-0 hidden h-dvh border-l border-line bg-slip lg:flex" aria-label="ตะกร้า"><div className="flex min-h-0 flex-1 flex-col">{cartBody}</div></aside>
+        <aside className="no-print sticky top-0 hidden h-dvh border-l border-line bg-slip lg:flex" aria-label="ตะกร้า"><div className="flex min-h-0 w-full min-w-0 flex-1 flex-col">{cartBody}</div></aside>
       </div>
 
       {/* phone: a bar above the bottom nav, opens the cart */}
@@ -254,7 +254,7 @@ function CartBody({ lines, totals, shop, nextQueue, count, onQty, onClear, onPay
         </div>
         {count > 0 && <button className="btn btn-sm btn-quiet -mr-2 text-ink-soft" onClick={onClear}>ล้างตะกร้า</button>}
       </div>
-      <ul className="min-h-0 flex-1 divide-y divide-line overflow-y-auto border-t border-line px-5" aria-live="polite">
+      <ul className="min-h-0 min-w-0 flex-1 divide-y divide-line overflow-y-auto border-t border-line px-5" aria-live="polite">
         {lines.length === 0 && (
           <li className="py-10 text-center text-ink-faint">
             {undo ? (
@@ -265,8 +265,8 @@ function CartBody({ lines, totals, shop, nextQueue, count, onQty, onClear, onPay
         {lines.map(({ key, item, label, unit, qty }) => (
           <li key={key} className="flex items-center gap-3 py-3">
             <span className="min-w-0 flex-1">
-              <span className="block font-medium leading-tight">{item.name}</span>
-              {label && <span className="block text-sm leading-snug text-ink-soft">{label}</span>}
+              <span className="block break-words font-medium leading-tight [overflow-wrap:anywhere]">{item.name}</span>
+              {label && <span className="block break-words text-sm leading-snug text-ink-soft [overflow-wrap:anywhere]">{label}</span>}
               <span className="num text-sm text-ink-faint">฿{baht(unit)} × {qty} = <span className="font-semibold text-ink">฿{baht(unit * qty)}</span></span>
             </span>
             <Stepper value={qty} onChange={(n) => onQty(key, n)} max={item.trackStock ? item.stock : 99} label={label ? `${item.name} ${label}` : item.name} />

@@ -155,7 +155,7 @@ export function KitchenBoard({ initial }: { initial: Initial }) {
                                   >
                                     <StatusMark status={it.status} size={28} />
                                     <span className="min-w-0 flex-1">
-                                      <span className="block text-xl font-semibold leading-snug"><span className="num display">{it.qty}×</span> {it.name}</span>
+                                      <span className="block text-xl font-semibold leading-snug [overflow-wrap:anywhere]"><span className="num display">{it.qty}×</span> {it.name}</span>
                                       {it.note && <span className="block font-bold text-chili-deep">{it.note}</span>}
                                       {station === "ALL" && <span className="text-sm text-ink-soft">{STATION_TEXT[it.station]}</span>}
                                     </span>
