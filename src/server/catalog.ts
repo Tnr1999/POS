@@ -99,7 +99,7 @@ export async function stockOverview(area: Area) {
       where: { menuItem: areaBooth(area) },
       orderBy: { createdAt: "desc" },
       take: 40,
-      select: { id: true, reason: true, delta: true, balance: true, note: true, createdAt: true, menuItem: { select: { name: true } } },
+      select: { id: true, menuItemId: true, reason: true, delta: true, balance: true, note: true, createdAt: true, menuItem: { select: { name: true } } },
     }),
   ]);
   return { items, movements };
