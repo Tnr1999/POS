@@ -85,7 +85,7 @@ export function Ticket({ order, href, onPay, refresh }: { order: BoardOrder; hre
               <StatusMark status={it.status} size={24} />
               <span className="min-w-0 flex-1">
                 <span className="block leading-snug">
-                  <span className="num display">{it.qty}×</span> {it.name}
+                  <span className="num display">{it.qty}×</span> <span className="[overflow-wrap:anywhere]">{it.name}</span>
                 </span>
                 {it.note && <span className="block text-sm text-chili-deep">{it.note}</span>}
                 <span className="block text-xs text-ink-faint">
