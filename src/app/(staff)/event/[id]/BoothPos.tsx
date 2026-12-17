@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { useNow } from "@/lib/useNow";
 import { QrSvg } from "@/components/QrSvg";
+import { Keypad } from "@/components/Keypad";
 import { Sheet } from "@/components/Sheet";
 import { Stepper } from "@/components/Stepper";
 import { OnlineBanner } from "@/components/OnlineBanner";
@@ -415,7 +416,7 @@ function PaySheet({ boothId, lines, subtotal, shop, onClose, onSold, onFail }: {
         <div className="mt-2 md:mt-5 md:grid md:grid-cols-[1fr_20rem] md:items-start md:gap-6">
           <div>
           <label htmlFor="received" className="label max-md:sr-only">รับเงินมา (บาท)</label>
-          <input id="received" className="field num !min-h-11 text-right text-3xl font-bold placeholder:font-normal placeholder:text-ink-faint/50 md:!min-h-14" inputMode="decimal" placeholder="รับมาเท่าไร" value={receivedText} onChange={(e) => setReceivedText(e.target.value)} />
+          <input id="received" className="field num !min-h-11 text-right text-3xl font-bold placeholder:font-normal placeholder:text-ink-faint/50 md:!min-h-14" inputMode="none" placeholder="รับมาเท่าไร" value={receivedText} onChange={(e) => setReceivedText(e.target.value)} />
           <div className="mt-2 grid grid-cols-4 gap-2">
             {cashShortcuts(t.total).slice(0, 4).map((v) => (
               <button key={v} type="button" className="btn num !min-h-11 font-semibold" onClick={() => setReceivedText(String(v / 100))}>{v === t.total ? "พอดี" : `฿${baht(v)}`}</button>
@@ -492,23 +493,5 @@ function OptionSheet({ name, price, groups, onClose, onAdd }: {
         ))}
       </div>
     </Sheet>
-  );
-}
-
-const KEYS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "00", "0", "⌫"] as const;
-/** On-screen number pad, so cash can be keyed in without the phone keyboard covering the sheet. */
-function Keypad({ value, onChange }: { value: string; onChange: (v: string) => void }) {
-  const press = (k: (typeof KEYS)[number]) => {
-    if (k === "⌫") return onChange(value.slice(0, -1));
-    const next = (value === "0" ? "" : value) + k;
-    if (/^0+$/.test(next) || next.replace(/\D/g, "").length > 7) return;
-    onChange(next);
-  };
-  return (
-    <div className="mt-2 grid grid-cols-3 gap-1.5 md:mt-0 md:gap-2" role="group" aria-label="แป้นตัวเลข">
-      {KEYS.map((k) => (
-        <button key={k} type="button" className="btn num !min-h-[2.8rem] text-2xl font-semibold md:!min-h-14" onClick={() => press(k)} aria-label={k === "⌫" ? "ลบ" : k}>{k}</button>
-      ))}
-    </div>
   );
 }

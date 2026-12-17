@@ -1,5 +1,6 @@
 "use client";
 
+import { letterOf } from "@/lib/letter";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { logoutAction } from "@/app/login/actions";
@@ -23,7 +24,7 @@ export function AccountMenu({ name, roleLabel, otherArea, placement }: { name: s
     return () => { document.removeEventListener("mousedown", onDown); document.removeEventListener("keydown", onKey); };
   }, [open]);
 
-  const initial = (name.trim()[0] ?? "?").toUpperCase();
+  const initial = letterOf(name).toUpperCase();
   const rail = placement === "rail";
   return (
     <div ref={box} className={`relative ${rail ? "w-full" : ""}`}>
