@@ -16,11 +16,13 @@ export function AccountMenu({ name, roleLabel, otherArea, placement }: { name: s
   // Rail menu: the rail is narrow and scrolls, so the menu is placed with `fixed` from the button's position instead of inside it.
   const [pos, setPos] = useState<{ left: number; bottom: number } | null>(null);
   const box = useRef<HTMLDivElement>(null);
+  const btn = useRef<HTMLButtonElement>(null);
+  const close = (refocus: boolean) => { setOpen(false); if (refocus) btn.current?.focus(); };
 
   useEffect(() => {
     if (!open) return;
     const onDown = (e: MouseEvent) => { if (!box.current?.contains(e.target as Node)) setOpen(false); };
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") close(true); };
     document.addEventListener("mousedown", onDown);
     document.addEventListener("keydown", onKey);
     return () => { document.removeEventListener("mousedown", onDown); document.removeEventListener("keydown", onKey); };
@@ -31,6 +33,7 @@ export function AccountMenu({ name, roleLabel, otherArea, placement }: { name: s
   return (
     <div ref={box} className={`relative ${rail ? "w-full" : ""}`}>
       <button
+        ref={btn}
         type="button"
         onClick={() => {
           if (rail && box.current) { const r = box.current.getBoundingClientRect(); setPos({ left: Math.max(8, r.left + 4), bottom: Math.max(8, window.innerHeight - r.top + 8) }); }
@@ -43,7 +46,7 @@ export function AccountMenu({ name, roleLabel, otherArea, placement }: { name: s
           ? "group flex w-full flex-col items-center gap-0.5 rounded-2xl py-1 text-[0.75rem] font-medium text-ink-soft hover:text-ink min-[1200px]:flex-row min-[1200px]:gap-3 min-[1200px]:px-2 min-[1200px]:text-[0.9375rem]"
           : "flex h-11 items-center gap-2 rounded-full border border-line bg-slip pl-1 pr-3 text-sm font-medium"}
       >
-        <span aria-hidden="true" className={`display grid place-items-center rounded-full bg-sun font-semibold text-onsun ${rail ? "h-11 w-11 text-lg" : "h-9 w-9"}`}>{initial}</span>
+        <span aria-hidden="true" className={`display grid place-items-center rounded-full bg-sun font-semibold text-onsun ${rail ? "h-11 w-11 text-lg lowh:h-9 lowh:w-9 lowh:text-base" : "h-9 w-9"}`}>{initial}</span>
         <span className={rail ? "min-w-0 truncate" : ""}>{rail ? <><span className="min-[1200px]:hidden">บัญชี</span><span className="hidden min-[1200px]:inline">{name}</span></> : name}</span>
       </button>
       {open && (
@@ -51,7 +54,7 @@ export function AccountMenu({ name, roleLabel, otherArea, placement }: { name: s
           <p className="px-3 py-2"><span className="block font-semibold">{name}</span>{name !== roleLabel && <span className="text-sm text-ink-faint">{roleLabel}</span>}</p>
           <ThemeButton className="btn btn-quiet w-full !justify-start" />
           {otherArea && !rail && (
-            <Link href={otherArea.href} role="menuitem" className="btn btn-quiet w-full !justify-start" onClick={() => setOpen(false)}>
+            <Link href={otherArea.href} role="menuitem" className="btn btn-quiet w-full !justify-start" onClick={() => close(false)}>
               <IconSwap width={20} height={20} aria-hidden="true" /> {otherArea.label}
             </Link>
           )}
