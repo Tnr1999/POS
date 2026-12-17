@@ -262,7 +262,7 @@ dialog.sheet[open] { display: flex; flex-direction: column; animation: sheet-in 
 dialog.sheet.full { height: 94dvh; max-height: 94dvh; }
 dialog.sheet::backdrop { background: rgb(27 29 42 / .5); }
 @media (min-width: 768px) {
-  dialog.sheet { margin: auto; border-radius: var(--r-sheet); max-height: 88dvh; border: 1px solid var(--color-line); box-shadow: var(--shadow-overlay); }
+  dialog.sheet { margin: auto; border-radius: var(--r-sheet); max-height: 94dvh; border: 1px solid var(--color-line); box-shadow: var(--shadow-overlay); }
   dialog.sheet.wide { max-width: 960px; }
   dialog.sheet.full { width: min(1180px, 96vw); max-width: none; height: 90dvh; max-height: 90dvh; }
 }

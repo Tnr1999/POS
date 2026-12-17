@@ -12,11 +12,11 @@ export function Keypad({ value, onChange, allowDot }: { value: string; onChange:
     onChange(next);
   };
   return (
-    <div className="mt-1.5 grid grid-cols-3 gap-1.5 md:mt-0 md:gap-2 short:mt-1 short:gap-1" role="group" aria-label="แป้นตัวเลข">
+    <div className="mt-1.5 grid grid-cols-3 gap-1.5 md:mt-0 md:gap-2 short:col-start-2 short:row-span-2 short:row-start-1 short:mt-0 short:gap-1" role="group" aria-label="แป้นตัวเลข">
       {KEYS.map((key) => {
         const k: Key = allowDot && key === "00" ? "." : key;
         return (
-          <button key={key} type="button" className="btn num !min-h-[2.8rem] text-2xl font-semibold md:!min-h-14 short:!min-h-9 short:!text-xl" onClick={() => press(k)} aria-label={k === "⌫" ? "ลบ" : k === "." ? "จุดทศนิยม" : k}>{k}</button>
+          <button key={key} type="button" className="btn num !min-h-[2.8rem] text-2xl font-semibold md:!min-h-14 short:!min-h-11 short:!text-xl" onClick={() => press(k)} aria-label={k === "⌫" ? "ลบ" : k === "." ? "จุดทศนิยม" : k}>{k}</button>
         );
       })}
     </div>

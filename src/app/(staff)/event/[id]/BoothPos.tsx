@@ -370,7 +370,7 @@ function PaySheet({ boothId, lines, subtotal, shop, onClose, onSold, onFail }: {
         </div>
       }
     >
-      <div className="short:grid short:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] short:items-start short:gap-4">
+      <div className="short:grid short:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] short:grid-rows-[auto_1fr] short:items-start short:gap-x-4">
       <div>
       <div className="flex items-center justify-between gap-3 md:block md:text-center">
         <div>
@@ -416,17 +416,10 @@ function PaySheet({ boothId, lines, subtotal, shop, onClose, onSold, onFail }: {
           ))}
         </div>
       </fieldset>
-      {method === "CASH" && (
-        <div className="mt-2 hidden grid-cols-4 gap-1 short:grid" role="group" aria-label="ยอดลัด">
-          {cashShortcuts(t.total).slice(0, 4).map((v) => (
-            <button key={v} type="button" className="btn num !min-h-11 !px-1 font-semibold" onClick={() => setReceivedText(String(v / 100))}>{v === t.total ? "พอดี" : `฿${baht(v)}`}</button>
-          ))}
-        </div>
-      )}
       </div>
 
       {method === "CASH" && (
-        <div className="mt-2 md:mt-5 md:grid md:grid-cols-[1fr_20rem] md:items-start md:gap-6 short:!mt-0 short:!block">
+        <div className="mt-2 md:mt-5 md:grid md:grid-cols-[1fr_20rem] md:items-start md:gap-6 short:!contents">
           <div>
           <label htmlFor="received" className="label max-md:sr-only short:sr-only">รับเงินมา (บาท)</label>
           <input id="received" className={`field num !min-h-11 text-right text-3xl font-bold short:!text-2xl placeholder:font-normal placeholder:text-ink-faint/50 md:!min-h-14 short:!min-h-10${activeRing("received")}`} inputMode="none" onFocus={() => setFocused("received")} placeholder="รับมาเท่าไร" value={receivedText} onChange={(e) => setReceivedText(e.target.value)} />
@@ -441,7 +434,7 @@ function PaySheet({ boothId, lines, subtotal, shop, onClose, onSold, onFail }: {
       )}
 
       {method === "PROMPTPAY" && (
-        <div className="mt-5 text-center short:!mt-0">
+        <div className="mt-5 text-center short:!mt-0 short:col-start-2 short:row-span-2 short:row-start-1">
           {payload ? (
             <>
               <div className="mx-auto w-fit rounded-lg border border-line bg-white p-3">

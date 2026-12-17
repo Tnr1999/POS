@@ -106,7 +106,7 @@ export function CheckoutSheet({ order, latest, shop, onClose, onPaid }: { order:
       title={`คิดเงิน · ${title}`}
       wide={method === "CASH"}
       footer={
-        <div className="space-y-2">
+        <div className="space-y-2 md:mx-auto md:max-w-[35rem]">
           {error && <p role="alert" className="font-bold text-chili-deep">{error}</p>}
           <div className="flex items-stretch gap-3">
             {method === "CASH" && <p className="flex min-w-[6.5rem] max-w-[8rem] flex-col justify-center leading-tight" aria-live="polite">
@@ -118,13 +118,15 @@ export function CheckoutSheet({ order, latest, shop, onClose, onPaid }: { order:
                 <span className="font-bold text-chili-deep">ยังขาดอีก ฿{baht(-change)}</span>
               )}
             </p>}
-          <button className="btn btn-brand btn-lg min-w-0 flex-1" onClick={confirm} disabled={pending || short || changed}>
+          <button className="btn btn-brand btn-lg min-w-0 flex-1 short:!min-h-11" onClick={confirm} disabled={pending || short || changed}>
             {pending ? "กำลังบันทึก…" : `ยืนยันรับเงิน ฿${baht(t.total)}`}
           </button>
           </div>
         </div>
       }
     >
+      <div className="short:grid short:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] short:grid-rows-[auto_1fr] short:items-start short:gap-x-4">
+      <div>
       {changed && (
         <p role="alert" className="mb-3 rounded-md border border-chili bg-chili-wash px-3 py-2 font-bold text-chili-deep">
           {latest === null ? "บิลนี้ถูกปิดหรือยกเลิกไปแล้ว (อาจมีเครื่องอื่นจัดการไว้)" : "บิลนี้มีรายการเปลี่ยนไปหลังเปิดหน้านี้ — ปิดแล้วกดคิดเงินใหม่เพื่อให้ยอดถูกต้อง"}
@@ -133,7 +135,7 @@ export function CheckoutSheet({ order, latest, shop, onClose, onPaid }: { order:
       <div className="flex items-center justify-between gap-3 md:block md:text-center">
         <div>
           <p className="text-sm font-semibold text-ink-faint">ยอดที่ต้องจ่าย</p>
-          <p className="num display text-4xl font-bold leading-none md:text-[64px]">฿{baht(t.total)}</p>
+          <p className="num display text-4xl font-bold leading-none md:text-[64px] short:md:!text-4xl">฿{baht(t.total)}</p>
         </div>
         <div className="text-right md:mt-3 md:text-center">
           <button type="button" className="btn btn-sm btn-quiet" aria-expanded={discountOpen} onClick={() => { setDiscountOpen((o) => !o); setFocused(discountOpen ? "received" : "discount"); }}>
@@ -157,24 +159,25 @@ export function CheckoutSheet({ order, latest, shop, onClose, onPaid }: { order:
         </div>
       )}
 
-      <fieldset className="mt-1.5 md:mt-5">
-        <legend className="label max-md:sr-only">วิธีชำระเงิน</legend>
+      <fieldset className="mt-1.5 md:mt-5 short:!mt-2">
+        <legend className="label max-md:sr-only short:sr-only">วิธีชำระเงิน</legend>
         <div className="grid grid-cols-2 gap-2">
           {METHODS.map((m) => (
-            <label key={m.id} className={`btn !min-h-11 cursor-pointer text-center md:!min-h-14 has-[:focus-visible]:outline has-[:focus-visible]:outline-[3px] has-[:focus-visible]:outline-[var(--color-focus)] ${method === m.id ? "btn-brand" : ""}`}>
+            <label key={m.id} className={`btn !min-h-11 cursor-pointer text-center md:!min-h-14 short:!min-h-11 has-[:focus-visible]:outline has-[:focus-visible]:outline-[3px] has-[:focus-visible]:outline-[var(--color-focus)] ${method === m.id ? "btn-brand" : ""}`}>
               <input type="radio" name="method" value={m.id} checked={method === m.id} onChange={() => setMethod(m.id)} className="sr-only" />
               {m.label}
             </label>
           ))}
         </div>
       </fieldset>
+      </div>
 
       {method === "CASH" && (
-        <div className="mt-2 md:mt-5 md:grid md:grid-cols-[1fr_20rem] md:items-start md:gap-6">
+        <div className="mt-2 md:mt-5 md:grid md:grid-cols-[1fr_20rem] md:items-start md:gap-6 short:!contents">
           <div>
-            <label htmlFor="received" className="label max-md:sr-only">รับเงินมา (บาท)</label>
-            <input id="received" className={`field num !min-h-11 text-right text-3xl font-bold placeholder:font-normal placeholder:text-ink-faint/50 md:!min-h-14${activeRing("received")}`} inputMode="none" onFocus={() => setFocused("received")} placeholder="รับมาเท่าไร" value={receivedText} onChange={(e) => setReceivedText(e.target.value)} />
-            <div className={`mt-2 grid grid-cols-4 gap-2 ${discountOpen ? "max-md:hidden" : ""}`}>
+            <label htmlFor="received" className="label max-md:sr-only short:sr-only">รับเงินมา (บาท)</label>
+            <input id="received" className={`field num !min-h-11 text-right text-3xl font-bold placeholder:font-normal placeholder:text-ink-faint/50 md:!min-h-14 short:!min-h-10 short:!text-2xl${activeRing("received")}`} inputMode="none" onFocus={() => setFocused("received")} placeholder="รับมาเท่าไร" value={receivedText} onChange={(e) => setReceivedText(e.target.value)} />
+            <div className={`mt-2 grid grid-cols-4 gap-2 short:hidden ${discountOpen ? "max-md:hidden" : ""}`}>
               {cashShortcuts(t.total).slice(0, 4).map((v) => (
                 <button key={v} type="button" className="btn num !min-h-11 font-semibold" onClick={() => setReceivedText(String(v / 100))}>{v === t.total ? "พอดี" : `฿${baht(v)}`}</button>
               ))}
@@ -185,7 +188,7 @@ export function CheckoutSheet({ order, latest, shop, onClose, onPaid }: { order:
       )}
 
       {method === "PROMPTPAY" && (
-        <div className="mt-5 text-center">
+        <div className="mt-5 text-center short:!mt-0 short:col-start-2 short:row-span-2 short:row-start-1">
           {payload ? (
             <>
               <div className="mx-auto w-fit rounded-lg border border-line bg-white p-3">
@@ -200,6 +203,7 @@ export function CheckoutSheet({ order, latest, shop, onClose, onPaid }: { order:
         </div>
       )}
 
+      </div>
     </Sheet>
   );
 }
