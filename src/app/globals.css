@@ -145,7 +145,9 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 600; line-height: 1.
 .display { font-family: var(--font-display); font-weight: 600; }
 
 /* one visible ring everywhere, blue so it never reads as a state colour */
-:focus-visible { outline: 3px solid var(--color-focus); outline-offset: 2px; }
+:focus-visible { outline: 3px solid var(--color-ink); outline-offset: 2px; }
+/* a mouse click never leaves a ring behind; only keyboard focus draws one */
+:focus:not(:focus-visible) { outline: none; }
 
 .skip-link { position: absolute; left: .75rem; top: -4rem; z-index: 100; padding: .75rem 1rem; border-radius: var(--radius-md); background: var(--color-ink); color: var(--color-paper); font-weight: 600; }
 .skip-link:focus { top: .75rem; }
