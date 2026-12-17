@@ -12,7 +12,7 @@ export default async function BoothsAdmin() {
   await requireRole("OWNER");
   const booths = await listBooths();
   return (
-    <PageContainer width="lg">
+    <PageContainer width="xl">
       <PageHeader
         title="บูธ"
         hint="แต่ละบูธมีเมนู เลขคิว และยอดขายแยกกัน เพิ่มบูธแล้วไปเพิ่มเมนูที่หน้า “เมนู” จากนั้นเปิดหน้า “ขาย” บนเครื่องของบูธนั้น"

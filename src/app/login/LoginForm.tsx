@@ -68,7 +68,7 @@ export function LoginForm({ next }: { next: string }) {
     <div className="mt-5 min-h-[22rem] sm:min-h-[26rem] short:mt-0 short:min-h-[19rem] [@media(max-height:599px)_and_(orientation:portrait)]:mt-3 [@media(max-height:599px)_and_(orientation:portrait)]:min-h-0">
       <div key={shake} className={`flex justify-center gap-3.5 ${shake > 0 && error ? "shake" : ""}`} role="img" aria-label={`กรอก PIN แล้ว ${pin.length} หลัก`}>
         {Array.from({ length: MAX }, (_, i) => (
-          <span key={i} aria-hidden="true" className={`h-3.5 w-3.5 rounded-full border-2 transition-colors ${i < pin.length ? "border-ink bg-ink" : error ? "border-chili" : "border-line-strong"}`} />
+          <span key={i} aria-hidden="true" className={`h-3.5 w-3.5 rounded-full border-2 transition-colors ${i < pin.length ? "border-ink bg-ink" : error ? "border-chili" : "border-ink-faint"}`} />
         ))}
       </div>
       <p role="alert" className="mt-2 min-h-6 text-center text-sm font-semibold text-chili-deep short:mt-1 short:min-h-5">{error}</p>

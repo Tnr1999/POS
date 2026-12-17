@@ -151,7 +151,7 @@ export function SellScreen({ initial, menu, shop, start }: { initial: Initial; m
                       aria-label={`หมายเหตุ ${it.name}`}
                     />
                   ) : (
-                    <button className="mt-1 min-h-9 text-sm font-medium text-brand underline-offset-2 hover:underline" onClick={() => setNoteOpen((s) => new Set(s).add(id))}>+ หมายเหตุ</button>
+                    <button className="mt-1 inline-flex min-h-11 items-center text-sm font-medium text-brand underline-offset-2 hover:underline" onClick={() => setNoteOpen((s) => new Set(s).add(id))}>+ หมายเหตุ</button>
                   )}
                 </li>
               );

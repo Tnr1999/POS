@@ -26,7 +26,7 @@ export default async function TablesAdmin({ searchParams }: { searchParams: Prom
   );
 
   return (
-    <PageContainer width={print ? "lg" : "lg"}>
+    <PageContainer width={print ? "lg" : "xl"}>
       <div className="no-print">
         <PageHeader
           title="โต๊ะและ QR"
