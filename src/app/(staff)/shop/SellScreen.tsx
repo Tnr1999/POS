@@ -182,7 +182,7 @@ export function SellScreen({ initial, menu, shop, start }: { initial: Initial; m
   return (
     <>
       <OnlineBanner stale={stale} />
-      <div className="md:grid md:grid-cols-[1fr_24rem]">
+      <div className="md:grid md:grid-cols-[1fr_21.25rem]">
         <section className="min-w-0 px-4 pb-40 pt-5 md:px-6 md:pb-8">
           <header className="flex flex-wrap items-center gap-3">
             <h1 className="mr-auto text-2xl font-semibold md:text-3xl">สั่งอาหาร</h1>
