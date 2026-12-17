@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 import { IconBag, IconBoard, IconChart, IconGear, IconBox, IconPot, IconReceipt, IconTent } from "@/components/icons";
 import { useLastBooth } from "@/lib/lastBooth";
@@ -8,7 +9,7 @@ import type { Role } from "@/lib/auth";
 import { AccountMenu } from "./AccountMenu";
 
 export type Area = "shop" | "event";
-type Item = { href: string; label: string; icon: React.ReactNode; owner?: boolean; /** wears the red low-stock count */ stock?: boolean; active: (p: string) => boolean };
+type Item = { href: string; label: string; icon: React.ReactNode; owner?: boolean; /** wears the red low-stock count */ stock?: boolean; /** wears the red count of dishes waiting to be carried out */ serve?: boolean; active: (p: string) => boolean };
 
 /** Every management screen of either side keeps "จัดการ" lit. */
 const MANAGE = /^\/(shop|event)\/(manage|menu|tables|booths|settings)(\/|$)/;
@@ -19,7 +20,7 @@ function navFor(area: Area, boothHref: string): Item[] {
   if (area === "shop") {
     return [
       { href: "/shop", label: "ขาย", icon: <IconBag />, active: (p) => p === "/shop" },
-      { href: "/shop/bills", label: "บิล/โต๊ะ", icon: <IconBoard />, active: (p) => p.startsWith("/shop/bills") },
+      { href: "/shop/bills", label: "บิล/โต๊ะ", icon: <IconBoard />, serve: true, active: (p) => p.startsWith("/shop/bills") },
       { href: "/shop/kitchen", label: "ครัว", icon: <IconPot />, active: (p) => p.startsWith("/shop/kitchen") },
       { href: "/shop/reports", label: "รายงาน", icon: <IconChart />, owner: true, active: (p) => p.startsWith("/shop/reports") },
       { href: "/shop/stock", label: "สต็อก", icon: <IconBox />, owner: true, stock: true, active: (p) => p.startsWith("/shop/stock") },
@@ -40,9 +41,31 @@ const rail = "group flex w-full flex-col items-center justify-center gap-0.5 rou
 const chip = "grid h-11 w-11 lowh:h-9 place-items-center rounded-2xl transition-colors group-hover:bg-paper-deep";
 
 /** A red count dot on the corner of an icon, like an app-icon notification badge; nothing is drawn for 0. */
-function CountBadge({ n }: { n: number }) {
+function CountBadge({ n, what = "เมนูใกล้หมดหรือหมด" }: { n: number; what?: string }) {
   if (n <= 0) return null;
-  return <span className="num absolute -right-1.5 -top-1.5 grid h-[1.125rem] min-w-[1.125rem] place-items-center rounded-full bg-[#d32f2f] px-1 text-[0.6875rem] font-bold leading-none text-white ring-2 ring-rail"><span aria-hidden="true">{n > 99 ? "99+" : n}</span><span className="sr-only">เมนูใกล้หมดหรือหมด {n} รายการ</span></span>;
+  return <span className="num absolute -right-1.5 -top-1.5 grid h-[1.125rem] min-w-[1.125rem] place-items-center rounded-full bg-[#d32f2f] px-1 text-[0.6875rem] font-bold leading-none text-white ring-2 ring-rail"><span aria-hidden="true">{n > 99 ? "99+" : n}</span><span className="sr-only">{what} {n} รายการ</span></span>;
+}
+
+/** Dishes waiting to be carried out (shop only), refreshed every few seconds while the tab is visible. */
+function useServeCount(on: boolean) {
+  const [n, setN] = useState(0);
+  useEffect(() => {
+    if (!on) return;
+    let stop = false;
+    const tick = async () => {
+      if (document.visibilityState !== "visible") return;
+      try {
+        const r = await fetch("/api/live/serve", { cache: "no-store" });
+        if (r.ok && !stop) setN(((await r.json()) as { count: number }).count);
+      } catch { /* offline: keep the last number */ }
+    };
+    void tick();
+    const id = setInterval(tick, 6000);
+    const vis = () => void tick();
+    document.addEventListener("visibilitychange", vis);
+    return () => { stop = true; clearInterval(id); document.removeEventListener("visibilitychange", vis); };
+  }, [on]);
+  return n;
 }
 
 /** Placeholder names that tell nobody anything: the rail leaves the line out instead of showing them. */
@@ -50,6 +73,7 @@ const isPlaceholderName = (n: string) => ["", "shop name", "ร้านขอ�
 
 export function AreaShell({ area, role, shopName, userName, switchable = false, lowStock = 0, children }: { area: Area; role: Role; shopName: string; userName?: string | null; switchable?: boolean; lowStock?: number; children: React.ReactNode }) {
   const path = usePathname();
+  const serveCount = useServeCount(area === "shop");
   const showShopName = !isPlaceholderName(shopName);
   const owner = role === "OWNER";
   // "สรุป" opens the booth this device sold at last; with none remembered it goes to the booth picker.
@@ -82,7 +106,7 @@ export function AreaShell({ area, role, shopName, userName, switchable = false, 
             const on = i.active(path);
             return (
               <Link key={i.href} href={i.href} aria-current={on ? "page" : undefined} className={`${rail} ${on ? "!text-ink font-semibold" : ""}`}>
-                <span className="relative"><span aria-hidden="true" className={`${chip} ${on ? "!bg-brand text-onbrand" : ""}`}>{i.icon}</span>{i.stock && <CountBadge n={lowStock} />}</span>
+                <span className="relative"><span aria-hidden="true" className={`${chip} ${on ? "!bg-brand text-onbrand" : ""}`}>{i.icon}</span>{i.stock && <CountBadge n={lowStock} />}{i.serve && <CountBadge n={serveCount} what="จานรอเสิร์ฟ" />}</span>
                 <span className="text-center short:max-lg:sr-only">{i.label}</span>
               </Link>
             );
@@ -108,7 +132,7 @@ export function AreaShell({ area, role, shopName, userName, switchable = false, 
           return (
             <Link key={i.href} href={i.href} aria-current={on ? "page" : undefined}
               className={`flex h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 overflow-hidden rounded-2xl text-xs font-medium ${on ? "bg-brand-wash font-semibold text-brand-deep" : "text-ink-soft"}`}>
-              <span className="relative"><span aria-hidden="true">{i.icon}</span>{i.stock && <CountBadge n={lowStock} />}</span>
+              <span className="relative"><span aria-hidden="true">{i.icon}</span>{i.stock && <CountBadge n={lowStock} />}{i.serve && <CountBadge n={serveCount} what="จานรอเสิร์ฟ" />}</span>
               {i.label}
             </Link>
           );

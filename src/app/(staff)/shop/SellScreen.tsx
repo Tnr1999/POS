@@ -13,6 +13,7 @@ import { useLive } from "@/lib/useLive";
 import type { Menu } from "@/server/catalog";
 import type { BoardData, BoardOrder } from "@/server/live";
 import { CheckoutSheet, type ShopPay } from "./CheckoutSheet";
+import { TableList } from "./TableList";
 import { addItemsAction } from "./actions";
 
 type Initial = BoardData & { v: string };
@@ -252,33 +253,27 @@ export function SellScreen({ initial, menu, shop, start }: { initial: Initial; m
       </Sheet>
 
       <Sheet open={pickTable} onClose={() => setPickTable(false)} title="ส่งออเดอร์ไปที่" wide>
-        <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
-          <li>
-            <button className={`card flex w-full flex-col items-start gap-1 p-4 text-left ${dest.kind === "takeaway" ? "!border-brand" : ""}`} onClick={() => { setDest({ kind: "takeaway" }); setChosen(true); setPickTable(false); }}>
-              <span className="display text-lg font-semibold">กลับบ้าน</span><span className="text-sm text-ink-faint">บิลใหม่</span>
-            </button>
-          </li>
-          {data.orders.filter((o) => !o.tableId).map((o) => (
-            <li key={o.id}>
-              <button className={`card flex w-full flex-col items-start gap-1 p-4 text-left ${dest.kind === "order" && dest.orderId === o.id ? "!border-brand" : ""}`} onClick={() => { setDest({ kind: "order", orderId: o.id }); setChosen(true); setPickTable(false); }}>
-                <span className="display text-lg font-semibold">กลับบ้าน #{o.no}</span>
-                <span className="num text-sm text-chili-deep">บิลค้าง ฿{baht(o.items.reduce((s, i) => s + i.price * i.qty, 0))}</span>
+        <TableList
+          tables={data.tables}
+          orders={data.orders}
+          selectedTableId={dest.kind === "table" ? dest.tableId : null}
+          onPick={(t) => { setDest({ kind: "table", tableId: t.id }); setChosen(true); setPickTable(false); }}
+          lead={<>
+            <li>
+              <button className={`card flex min-h-[4.75rem] w-full flex-col items-start gap-1 p-4 text-left ${dest.kind === "takeaway" ? "!border-brand" : ""}`} onClick={() => { setDest({ kind: "takeaway" }); setChosen(true); setPickTable(false); }}>
+                <span className="display text-lg font-semibold">กลับบ้าน</span><span className="text-sm text-ink-faint">บิลใหม่</span>
               </button>
             </li>
-          ))}
-          {data.tables.map((t) => {
-            const o = data.orders.find((x) => x.tableId === t.id);
-            const on = dest.kind === "table" && dest.tableId === t.id;
-            return (
-              <li key={t.id}>
-                <button className={`card flex w-full flex-col items-start gap-1 p-4 text-left ${on ? "!border-brand" : ""}`} onClick={() => { setDest({ kind: "table", tableId: t.id }); setChosen(true); setPickTable(false); }}>
-                  <span className="display text-lg font-semibold">{t.name}</span>
-                  {o ? <span className="num text-sm text-chili-deep">มีบิล ฿{baht(o.items.reduce((s, i) => s + i.price * i.qty, 0))}</span> : <span className="text-sm text-ink-faint">ว่าง</span>}
+            {data.orders.filter((o) => !o.tableId).map((o) => (
+              <li key={o.id}>
+                <button className={`card flex min-h-[4.75rem] w-full flex-col items-start gap-1 p-4 text-left ${dest.kind === "order" && dest.orderId === o.id ? "!border-brand" : ""}`} onClick={() => { setDest({ kind: "order", orderId: o.id }); setChosen(true); setPickTable(false); }}>
+                  <span className="display text-lg font-semibold">กลับบ้าน #{o.no}</span>
+                  <span className="num text-sm text-chili-deep">บิลค้าง ฿{baht(o.items.reduce((s, i) => s + i.price * i.qty, 0))}</span>
                 </button>
               </li>
-            );
-          })}
-        </ul>
+            ))}
+          </>}
+        />
         {data.tables.length === 0 && <p className="mt-4 text-sm text-ink-faint">ยังไม่มีโต๊ะ เจ้าของร้านเพิ่มได้ที่ จัดการ → โต๊ะและ QR</p>}
       </Sheet>
 

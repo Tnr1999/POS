@@ -2,8 +2,9 @@
 
 import { PageHeader } from "@/components/PageHeader";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
-import { IconBag, IconChevronLeft, IconPlus } from "@/components/icons";
+import { IconBag, IconChevronLeft } from "@/components/icons";
 import { OnlineBanner } from "@/components/OnlineBanner";
 import { Badge, EmptyState, PageContainer } from "@/components/ui";
 import { baht } from "@/lib/money";
@@ -12,6 +13,8 @@ import { useNow } from "@/lib/useNow";
 import type { BoardData, BoardOrder } from "@/server/live";
 import { useLive } from "@/lib/useLive";
 import { CheckoutSheet, type ShopPay } from "./CheckoutSheet";
+import { ServeQueue } from "./ServeQueue";
+import { TableList } from "./TableList";
 import { Ticket } from "./Ticket";
 
 type Filter = "all" | "cook" | "ready";
@@ -22,6 +25,7 @@ export function PosBoard({ initial, shop }: { initial: Initial; shop: ShopPay })
   const [filter, setFilter] = useState<Filter>("all");
   const [sel, setSel] = useState<string | null>(null);
   const now = useNow();
+  const router = useRouter();
   // A snapshot, not a live view: the amount on screen must not change under the cashier's finger.
   const [pay, setPay] = useState<BoardOrder | null>(null);
 
@@ -50,6 +54,7 @@ export function PosBoard({ initial, shop }: { initial: Initial; shop: ShopPay })
           title="บิลและโต๊ะ"
           actions={<><span className="text-sm text-ink-soft max-sm:hidden">ยังไม่เก็บเงิน <b className="num text-base text-ink">฿{baht(unpaid)}</b></span><Link href="/shop" className="btn"><IconBag width={20} height={20} /> สั่งอาหาร</Link></>}
         />
+        <ServeQueue orders={data.orders} refresh={refresh} />
         <div className="hscroll -mx-4 mb-4 flex gap-2 overflow-x-auto px-4 py-1 md:-mx-8 md:px-8" role="tablist" aria-label="กรองบิล">
           {chips.map(([k, label]) => {
             const on = filter === k;
@@ -111,18 +116,22 @@ export function PosBoard({ initial, shop }: { initial: Initial; shop: ShopPay })
           </div>
         )}
 
-        {freeTables.length > 0 && (
-          <section className="mt-10" aria-labelledby="free-tables">
-            <h2 id="free-tables" className="text-lg">โต๊ะว่าง <span className="num text-ink-faint">{freeTables.length}</span></h2>
-            <ul className="mt-3 flex flex-wrap gap-2">
-              {freeTables.map((t) => (
-                <li key={t.id}>
-                  <Link className="btn" href={`/shop?table=${t.id}`}>
-                    {t.name} <IconPlus width={16} height={16} />
-                  </Link>
-                </li>
-              ))}
-            </ul>
+        {data.tables.length > 0 && (
+          <section className="mt-10" aria-labelledby="floor">
+            <h2 id="floor" className="text-lg">ผังโต๊ะ <span className="num text-ink-faint">{data.tables.length - freeTables.length}/{data.tables.length} มีบิล</span></h2>
+            <p className="mt-1 text-sm text-ink-faint">แตะโต๊ะที่มีบิลเพื่อดูบิล แตะโต๊ะว่างเพื่อสั่งอาหารให้โต๊ะนั้น</p>
+            <TableList
+              className="mt-3"
+              tables={data.tables}
+              orders={data.orders}
+              selectedTableId={current?.tableId ?? null}
+              onPick={(t, o) => {
+                if (!o) { router.push(`/shop?table=${t.id}`); return; }
+                setFilter("all");
+                setSel(o.id);
+                requestAnimationFrame(() => window.scrollTo({ top: 0, behavior: "smooth" }));
+              }}
+            />
           </section>
         )}
       </PageContainer>
