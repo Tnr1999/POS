@@ -22,18 +22,18 @@ export function Panel({ title, aside, children, className = "" }: { title: strin
  * The summary screen shared by the owner's report and each booth's "สรุปยอดวันนี้":
  * four numbers, the hour-by-hour bars, best sellers, latest bills and how people paid.
  */
-export function Dashboard({ r, period }: { r: Report; period: string }) {
+export function Dashboard({ r, period, showTable = false }: { r: Report; period: string; /** shop report: the recent-bills list also names the table (or takeaway) */ showTable?: boolean }) {
   const methodTotal = r.byMethod.reduce((s, m) => s + m.total, 0) || 1;
   const topMax = Math.max(1, ...r.top.map((t) => t.qty));
   return (
     <div className="space-y-3 md:space-y-4">
-      <section className="card p-4 md:p-5 2xl:grid 2xl:grid-cols-4 2xl:items-center" aria-label="ภาพรวม">
+      <section className="card p-4 md:p-5 2xl:grid 2xl:grid-cols-3 2xl:items-center" aria-label="ภาพรวม">
         <div className="2xl:pr-6">
           <p className="text-sm font-medium text-ink-faint">ยอดขายรวม · <span className="num">{period}</span></p>
           <p className="num display mt-1 text-[2rem] font-bold leading-tight md:text-5xl">฿{baht(r.total)}</p>
         </div>
-        <dl className="num mt-4 grid grid-cols-3 divide-x divide-line border-t border-line pt-3 2xl:contents">
-          {([["จำนวนบิล", String(r.bills)], ["เฉลี่ยต่อบิล", `฿${baht(Math.round(r.average / 100) * 100)}`], ["ชิ้นที่ขาย", String(r.itemsSold)]] as const).map(([k, v], i) => (
+        <dl className="num mt-4 grid grid-cols-2 divide-x divide-line border-t border-line pt-3 2xl:contents">
+          {([["จำนวนบิล", String(r.bills)], ["ชิ้นที่ขาย", String(r.itemsSold)]] as const).map(([k, v], i) => (
             <div key={k} className={`${i === 0 ? "pr-3" : "px-3"} 2xl:border-l 2xl:border-line 2xl:px-6`}>
               <dt className="whitespace-nowrap text-sm text-ink-faint">{k}</dt>
               <dd className="display mt-0.5 whitespace-nowrap text-xl font-semibold md:text-2xl">{v}</dd>
@@ -91,12 +91,13 @@ export function Dashboard({ r, period }: { r: Report; period: string }) {
           <Panel title="บิลล่าสุด" className="lg:col-span-2 2xl:order-4 2xl:col-span-1">
             <table className="num w-full text-left">
               <thead className="text-sm text-ink-faint">
-                <tr><th className="pb-2 font-bold">บิล</th><th className="pb-2 font-bold">เวลา</th><th className="pb-2 font-bold">ชำระ</th><th className="pb-2 text-right font-bold">ยอด</th></tr>
+                <tr><th className="pb-2 font-bold">บิล</th>{showTable && <th className="pb-2 font-bold">โต๊ะ</th>}<th className="pb-2 font-bold">เวลา</th><th className="pb-2 font-bold">ชำระ</th><th className="pb-2 text-right font-bold">ยอด</th></tr>
               </thead>
               <tbody className="divide-y divide-line">
                 {r.recent.map((b) => (
                   <tr key={b.id}>
                     <td className="display py-2">{b.label}</td>
+                    {showTable && <td className="py-2 text-ink-soft">{b.table ?? "กลับบ้าน"}</td>}
                     <td className="py-2 text-ink-soft">{clock(b.paidAt)}</td>
                     <td className="py-2 text-ink-soft">{b.method ? METHOD[b.method] : ""}</td>
                     <td className="display py-2 text-right">฿{baht(b.total)}</td>

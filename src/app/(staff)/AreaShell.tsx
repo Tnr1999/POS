@@ -2,16 +2,16 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { IconBag, IconBoard, IconChart, IconGear, IconPot, IconReceipt, IconTent } from "@/components/icons";
+import { IconBag, IconBoard, IconChart, IconGear, IconBox, IconPot, IconReceipt, IconTent } from "@/components/icons";
 import { useLastBooth } from "@/lib/lastBooth";
 import type { Role } from "@/lib/auth";
 import { AccountMenu } from "./AccountMenu";
 
 export type Area = "shop" | "event";
-type Item = { href: string; label: string; icon: React.ReactNode; owner?: boolean; active: (p: string) => boolean };
+type Item = { href: string; label: string; icon: React.ReactNode; owner?: boolean; /** wears the red low-stock count */ stock?: boolean; active: (p: string) => boolean };
 
 /** Every management screen of either side keeps "จัดการ" lit. */
-const MANAGE = /^\/(shop|event)\/(manage|menu|stock|tables|booths|settings)(\/|$)/;
+const MANAGE = /^\/(shop|event)\/(manage|menu|tables|booths|settings)(\/|$)/;
 const AREA_NAME = { shop: "ร้านอาหาร", event: "ออกบูธ" } as const;
 
 /** Same order on both sides: sell, (what is going on now), reports, manage. */
@@ -22,6 +22,7 @@ function navFor(area: Area, boothHref: string): Item[] {
       { href: "/shop/bills", label: "บิล/โต๊ะ", icon: <IconBoard />, active: (p) => p.startsWith("/shop/bills") },
       { href: "/shop/kitchen", label: "ครัว", icon: <IconPot />, active: (p) => p.startsWith("/shop/kitchen") },
       { href: "/shop/reports", label: "รายงาน", icon: <IconChart />, owner: true, active: (p) => p.startsWith("/shop/reports") },
+      { href: "/shop/stock", label: "สต็อก", icon: <IconBox />, owner: true, stock: true, active: (p) => p.startsWith("/shop/stock") },
       { href: "/shop/manage", label: "จัดการ", icon: <IconGear />, owner: true, active: (p) => MANAGE.test(p) },
     ];
   }
@@ -29,6 +30,7 @@ function navFor(area: Area, boothHref: string): Item[] {
     { href: "/event", label: "ขาย", icon: <IconBag />, active: (p) => p === "/event" || (/^\/event\/[^/]+$/.test(p) && !/^\/event\/(reports|manage|menu|stock|booths|settings)$/.test(p)) },
     { href: boothHref, label: "สรุป", icon: <IconReceipt />, active: (p) => /^\/event\/[^/]+\/summary/.test(p) },
     { href: "/event/reports", label: "รายงาน", icon: <IconChart />, owner: true, active: (p) => p.startsWith("/event/reports") },
+    { href: "/event/stock", label: "สต็อก", icon: <IconBox />, owner: true, stock: true, active: (p) => p.startsWith("/event/stock") },
     { href: "/event/manage", label: "จัดการ", icon: <IconGear />, owner: true, active: (p) => MANAGE.test(p) },
   ];
 }
@@ -37,10 +39,16 @@ function navFor(area: Area, boothHref: string): Item[] {
 const rail = "group flex w-full flex-col items-center justify-center gap-0.5 rounded-2xl py-1 lowh:min-h-11 lowh:py-0 text-[0.75rem] font-medium text-ink-soft transition-colors hover:text-ink";
 const chip = "grid h-11 w-11 lowh:h-9 place-items-center rounded-2xl transition-colors group-hover:bg-paper-deep";
 
+/** A red count dot on the corner of an icon, like an app-icon notification badge; nothing is drawn for 0. */
+function CountBadge({ n }: { n: number }) {
+  if (n <= 0) return null;
+  return <span className="num absolute -right-1.5 -top-1.5 grid h-[1.125rem] min-w-[1.125rem] place-items-center rounded-full bg-[#d32f2f] px-1 text-[0.6875rem] font-bold leading-none text-white ring-2 ring-rail"><span aria-hidden="true">{n > 99 ? "99+" : n}</span><span className="sr-only">เมนูใกล้หมดหรือหมด {n} รายการ</span></span>;
+}
+
 /** Placeholder names that tell nobody anything: the rail leaves the line out instead of showing them. */
 const isPlaceholderName = (n: string) => ["", "shop name", "ร้านของฉัน"].includes(n.trim().toLowerCase());
 
-export function AreaShell({ area, role, shopName, userName, switchable = false, children }: { area: Area; role: Role; shopName: string; userName?: string | null; switchable?: boolean; children: React.ReactNode }) {
+export function AreaShell({ area, role, shopName, userName, switchable = false, lowStock = 0, children }: { area: Area; role: Role; shopName: string; userName?: string | null; switchable?: boolean; lowStock?: number; children: React.ReactNode }) {
   const path = usePathname();
   const showShopName = !isPlaceholderName(shopName);
   const owner = role === "OWNER";
@@ -74,7 +82,7 @@ export function AreaShell({ area, role, shopName, userName, switchable = false, 
             const on = i.active(path);
             return (
               <Link key={i.href} href={i.href} aria-current={on ? "page" : undefined} className={`${rail} ${on ? "!text-ink font-semibold" : ""}`}>
-                <span aria-hidden="true" className={`${chip} ${on ? "!bg-brand text-onbrand" : ""}`}>{i.icon}</span>
+                <span className="relative"><span aria-hidden="true" className={`${chip} ${on ? "!bg-brand text-onbrand" : ""}`}>{i.icon}</span>{i.stock && <CountBadge n={lowStock} />}</span>
                 <span className="text-center short:max-lg:sr-only">{i.label}</span>
               </Link>
             );
@@ -93,14 +101,14 @@ export function AreaShell({ area, role, shopName, userName, switchable = false, 
 
       <div id="main" tabIndex={-1} className="min-w-0 pb-[calc(var(--nav-h)+1rem)] outline-none lg:pb-0 short:pb-0">{children}</div>
 
-      {/* phone bottom bar: top-level screens only, never more than five */}
+      {/* phone bottom bar: top-level screens only (six for an owner of the shop, with stock) */}
       <nav className="no-print safe-b fixed inset-x-0 bottom-0 z-40 box-border flex h-[var(--nav-h)] gap-1 overflow-hidden border-t border-line bg-rail px-2 pt-1.5 lg:hidden short:hidden" aria-label="เมนูหลัก">
         {items.map((i) => {
           const on = i.active(path);
           return (
             <Link key={i.href} href={i.href} aria-current={on ? "page" : undefined}
               className={`flex h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 overflow-hidden rounded-2xl text-xs font-medium ${on ? "bg-brand-wash font-semibold text-brand-deep" : "text-ink-soft"}`}>
-              <span aria-hidden="true">{i.icon}</span>
+              <span className="relative"><span aria-hidden="true">{i.icon}</span>{i.stock && <CountBadge n={lowStock} />}</span>
               {i.label}
             </Link>
           );

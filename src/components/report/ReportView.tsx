@@ -87,7 +87,7 @@ export async function ReportView({ area, searchParams }: { area: ReportArea; sea
       )}
 
       <div className="mt-5 space-y-3 md:space-y-4">
-        <Dashboard r={r} period={period} />
+        <Dashboard r={r} period={period} showTable={area === "shop"} />
 
         {(r.discount > 0 || r.service > 0) && (
           <Panel title="ส่วนลดและค่าบริการ">
