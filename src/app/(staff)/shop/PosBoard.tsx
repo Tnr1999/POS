@@ -47,7 +47,7 @@ export function PosBoard({ initial, shop }: { initial: Initial; shop: ShopPay })
       <PageContainer width="xl">
         <PageHeader
           title="บิลและโต๊ะ"
-          actions={<Link href="/shop" className="btn btn-brand"><IconBag width={20} height={20} /> สั่งอาหาร</Link>}
+          actions={<Link href="/shop" className="btn"><IconBag width={20} height={20} /> สั่งอาหาร</Link>}
         />
         <div className="tabs mb-4" role="tablist" aria-label="กรองบิล">
           {chips.map(([k, label]) => (

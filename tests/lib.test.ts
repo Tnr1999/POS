@@ -210,6 +210,7 @@ describe("food icons", () => {
   });
   it("clear dish words still pick their picture", () => {
     expect(iconForItem({ name: "ผัดไทยกุ้งสด", categoryId: "c3" }, cats)).toBe("noodle");
+    for (const n of ["ชามเส้นหมี่", "เส้นหมี่", "เส้นใหญ่", "เส้นเล็ก"]) expect(iconForItem({ name: n, categoryId: "c3" }, cats), n).toBe("noodle");
     expect(iconForItem({ name: "บัวลอยไข่หวาน", categoryId: "c3" }, cats)).toBe("dessert");
     expect(iconForItem({ name: "ชาไทยเย็น", categoryId: "c3" }, cats)).toBe("cup");
   });

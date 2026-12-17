@@ -58,7 +58,7 @@ export function AreaShell({ area, role, shopName, userName, switchable = false, 
       <aside className="no-print sticky top-0 hidden h-dvh flex-col items-center overflow-y-auto border-r border-line bg-rail px-2 py-4 text-ink lg:flex short:flex short:px-1 short:py-2" aria-label={`${shopName} · ${AREA_NAME[area]}`}>
         <div className="mb-3 flex w-full flex-col items-center gap-1 text-center short:mb-2 2xl:flex-row 2xl:gap-3 2xl:px-2 2xl:text-left">
           <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-sun text-onsun" aria-hidden="true">{badge}</span>
-          <span className="whitespace-nowrap text-[0.75rem] font-semibold leading-tight short:max-lg:sr-only 2xl:text-base"><span className="block">{AREA_NAME[area]}</span><span className="hidden truncate text-xs font-normal text-ink-faint 2xl:block">{shopName}</span></span>
+          <span className="whitespace-nowrap text-[0.75rem] font-semibold leading-tight short:max-lg:sr-only 2xl:text-base"><span className="block whitespace-nowrap">{AREA_NAME[area]}</span><span className="hidden truncate text-xs font-normal text-ink-faint 2xl:block">{shopName}</span></span>
         </div>
         {otherArea && (
           <Link href={otherArea.href} className="mb-3 flex min-h-11 short:max-lg:hidden w-full items-center justify-center gap-1.5 rounded-xl border border-line px-1 text-[0.6875rem] font-medium text-ink-soft hover:border-brand hover:text-ink 2xl:text-sm" aria-label={otherArea.label}>

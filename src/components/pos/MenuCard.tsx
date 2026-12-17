@@ -29,10 +29,10 @@ export function MenuCard({ item, qty, hint, maxed, onAdd, categories = [] }: { i
       {qty > 0 && <span className="num absolute right-1.5 top-1.5 grid h-6 min-w-6 place-items-center rounded-md bg-brand px-1.5 text-sm font-bold text-onbrand" aria-hidden="true">{qty}</span>}
       <span className="line-clamp-2 block w-full break-words text-sm font-medium leading-tight">{item.name}</span>
       {hint && <span className="block text-xs text-ink-soft">{hint}</span>}
-      <span className="mt-auto flex w-full items-baseline justify-between gap-1">
-        <span className="num text-base font-semibold leading-none">฿{baht(item.price)}</span>
+      <span className="mt-auto flex w-full flex-wrap items-baseline justify-between gap-x-1 gap-y-1">
+        <span className="num whitespace-nowrap text-base font-semibold leading-none">฿{baht(item.price)}</span>
         {item.trackStock && (
-          <span className={`num text-xs font-semibold leading-none ${out ? "rounded bg-ink px-1.5 py-1 text-paper" : low ? "text-chili-deep" : "text-ink-soft"}`}>{out ? "หมดแล้ว" : `เหลือ ${item.stock}`}</span>
+          <span className={`num whitespace-nowrap text-xs font-semibold leading-none ${out ? "rounded bg-ink px-1.5 py-1 text-paper" : low ? "text-chili-deep" : "text-ink-soft"}`}>{out ? "หมดแล้ว" : `เหลือ ${item.stock}`}</span>
         )}
       </span>
     </button>

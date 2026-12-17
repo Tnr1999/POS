@@ -101,7 +101,7 @@ export function BoothPos({ initial, shop, sellerName }: { initial: Initial; shop
       <OnlineBanner stale={stale} />
       <BoothTint prefix={data.booth.prefix} />
       <div className="lg:grid lg:grid-cols-[1fr_21.25rem] 2xl:mx-auto 2xl:max-w-[80rem] 2xl:grid-cols-[1fr_23.75rem]" style={boothStyle(data.booth.prefix)}>
-        <section className="min-w-0 px-4 pb-40 pt-3 lg:px-6 lg:pb-8 short:pb-20 short:pt-2">
+        <section className="min-w-0 px-4 pb-40 pt-3 lg:px-6 lg:pb-8 short:pb-24 short:pt-2">
           <header>
             <div className="flex items-center gap-2">
               <h1 className="min-w-0 truncate text-xl font-semibold leading-tight lg:text-2xl">{data.booth.name}</h1>

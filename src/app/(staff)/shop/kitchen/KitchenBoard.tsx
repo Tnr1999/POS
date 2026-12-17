@@ -113,7 +113,7 @@ export function KitchenBoard({ initial }: { initial: Initial }) {
         />
         <div className="seg mb-3 w-full sm:w-auto" role="group" aria-label="สถานี">
           {([["ALL", "ทั้งหมด"], ["KITCHEN", STATION_TEXT.KITCHEN], ["BAR", STATION_TEXT.BAR]] as const).map(([k, label]) => (
-            <button key={k} type="button" aria-pressed={station === k} onClick={() => setStation(k)} className="flex-1 justify-center sm:flex-none">{label}</button>
+            <button key={k} type="button" aria-pressed={station === k} onClick={() => setStation(k)} className="flex-1 justify-center whitespace-nowrap px-2 sm:flex-none sm:px-4">{label}</button>
           ))}
         </div>
 
