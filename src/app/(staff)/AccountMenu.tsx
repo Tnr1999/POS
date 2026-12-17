@@ -13,6 +13,8 @@ import { ThemeButton } from "@/components/ThemeButton";
  */
 export function AccountMenu({ name, roleLabel, otherArea, placement }: { name: string; roleLabel: string; otherArea: { href: string; label: string } | null; placement: "rail" | "top" }) {
   const [open, setOpen] = useState(false);
+  // Rail menu: the rail is narrow and scrolls, so the menu is placed with `fixed` from the button's position instead of inside it.
+  const [pos, setPos] = useState<{ left: number; bottom: number } | null>(null);
   const box = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -30,7 +32,10 @@ export function AccountMenu({ name, roleLabel, otherArea, placement }: { name: s
     <div ref={box} className={`relative ${rail ? "w-full" : ""}`}>
       <button
         type="button"
-        onClick={() => setOpen((o) => !o)}
+        onClick={() => {
+          if (rail && box.current) { const r = box.current.getBoundingClientRect(); setPos({ left: Math.max(8, r.left + 4), bottom: Math.max(8, window.innerHeight - r.top + 8) }); }
+          setOpen((o) => !o);
+        }}
         aria-haspopup="menu"
         aria-expanded={open}
         aria-label={`บัญชี ${name}`}
@@ -42,7 +47,7 @@ export function AccountMenu({ name, roleLabel, otherArea, placement }: { name: s
         <span className={rail ? "min-w-0 truncate" : ""}>{rail ? <><span className="min-[1200px]:hidden">บัญชี</span><span className="hidden min-[1200px]:inline">{name}</span></> : name}</span>
       </button>
       {open && (
-        <div role="menu" aria-label="บัญชี" className={`absolute z-50 w-64 rounded-2xl border border-line bg-slip p-2 text-ink shadow-[var(--shadow-overlay)] ${rail ? "bottom-full left-0 mb-2" : "right-0 top-full mt-2"}`}>
+        <div role="menu" aria-label="บัญชี" style={rail && pos ? { left: pos.left, bottom: pos.bottom } : undefined} className={`z-[70] w-64 max-w-[calc(100vw-1rem)] rounded-2xl border border-line bg-slip p-2 text-ink shadow-[var(--shadow-overlay)] ${rail ? "fixed" : "absolute right-0 top-full mt-2"}`}>
           <p className="px-3 py-2"><span className="block font-semibold">{name}</span>{name !== roleLabel && <span className="text-sm text-ink-faint">{roleLabel}</span>}</p>
           <ThemeButton className="btn btn-quiet w-full !justify-start" />
           {otherArea && !rail && (

@@ -55,7 +55,7 @@ export function AreaShell({ area, role, shopName, userName, switchable = false, 
       <a href="#main" className="skip-link no-print">ข้ามไปเนื้อหา</a>
 
       {/* tablet / desktop rail */}
-      <aside className="no-print sticky top-0 hidden h-dvh flex-col items-center overflow-y-auto border-r border-line bg-rail px-2 py-4 text-ink lg:flex short:flex short:px-1 short:py-2" aria-label={`${shopName} · ${AREA_NAME[area]}`}>
+      <aside className="no-print sticky top-0 z-30 hidden h-dvh flex-col items-center overflow-y-auto border-r border-line bg-rail px-2 py-4 text-ink lg:flex short:flex short:px-1 short:py-2" aria-label={`${shopName} · ${AREA_NAME[area]}`}>
         <div className="mb-3 flex w-full flex-col items-center gap-1 text-center short:mb-2 2xl:flex-row 2xl:gap-3 2xl:px-2 2xl:text-left">
           <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-sun text-onsun" aria-hidden="true">{badge}</span>
           <span className="whitespace-nowrap text-[0.75rem] font-semibold leading-tight short:max-lg:sr-only 2xl:text-base"><span className="block whitespace-nowrap">{AREA_NAME[area]}</span><span className="hidden truncate text-xs font-normal text-ink-faint 2xl:block">{shopName}</span></span>
