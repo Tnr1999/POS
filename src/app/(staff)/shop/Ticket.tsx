@@ -121,14 +121,14 @@ export function Ticket({ order, href, onPay, refresh }: { order: BoardOrder; hre
       <hr className="rule mx-4" />
 
       <footer className="px-4 py-3">
-        <div className="flex items-end justify-between gap-3">
+        <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
             <p className="text-xs text-ink-faint">รวม</p>
             <p className="num display whitespace-nowrap text-3xl leading-none">฿{baht(subtotal)}</p>
           </div>
           <button className="btn btn-brand btn-lg" onClick={onPay} disabled={subtotal === 0}>คิดเงิน</button>
         </div>
-        <div className="mt-3 flex items-center justify-between gap-2">
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
         <Link className="btn btn-sm" href={href}>
           <IconPlus width={18} height={18} /> เพิ่มรายการ
         </Link>
