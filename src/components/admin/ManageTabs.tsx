@@ -24,7 +24,7 @@ export function ManageTabs({ area, lowStock = 0 }: { area: "shop" | "event"; low
   const path = usePathname();
   return (
     <nav className="no-print border-b border-line bg-paper px-4 pt-4 md:px-8" aria-label="จัดการ">
-      <ul className="hscroll mx-auto flex max-w-7xl gap-1 overflow-x-auto">
+      <ul className="hscroll mx-auto flex max-w-7xl gap-1 2xl:mx-0 2xl:max-w-none overflow-x-auto">
         {TABS[area].map((t) => {
           const on = path === t.href || path.startsWith(t.href + "/");
           return (

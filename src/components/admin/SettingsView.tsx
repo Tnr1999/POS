@@ -12,7 +12,7 @@ export async function SettingsView() {
   const [shop, people] = await Promise.all([getShop(), listStaff()]);
   const on = people.some((p) => p.active);
   return (
-    <PageContainer width="xl"><div className="max-w-3xl">
+    <PageContainer width="form"><div className="max-w-3xl">
       <PageHeader
         title="ตั้งค่า"
         hint="ใช้ร่วมกันทั้งร้านอาหารและออกบูธ: ชื่อที่ขึ้นบนใบเสร็จ ค่าบริการ พร้อมเพย์ และพนักงานที่เข้าระบบด้วย PIN"

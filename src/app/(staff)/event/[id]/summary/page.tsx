@@ -22,7 +22,7 @@ export default async function BoothSummary({ params }: { params: Promise<{ id: s
   const today = todayInShop();
   const [r, cashSales, closes] = await Promise.all([salesReport(today, today, id), boothCashSales(id, today), recentCloses(id)]);
   return (
-    <PageContainer width="lg" style={boothStyle(booth.prefix)}>
+    <PageContainer width="report" style={boothStyle(booth.prefix)}>
       <BoothTint prefix={booth.prefix} />
       <RememberBooth id={booth.id} name={booth.name} />
       <PageHeader

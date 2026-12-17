@@ -27,12 +27,14 @@ export function Dashboard({ r, period }: { r: Report; period: string }) {
   const topMax = Math.max(1, ...r.top.map((t) => t.qty));
   return (
     <div className="space-y-3 md:space-y-4">
-      <section className="card p-4 md:p-5" aria-label="ภาพรวม">
-        <p className="text-sm font-medium text-ink-faint">ยอดขายรวม · <span className="num">{period}</span></p>
-        <p className="num display mt-1 text-[2rem] font-bold leading-tight md:text-5xl">฿{baht(r.total)}</p>
-        <dl className="num mt-4 grid grid-cols-3 divide-x divide-line border-t border-line pt-3">
+      <section className="card p-4 md:p-5 2xl:grid 2xl:grid-cols-4 2xl:items-center" aria-label="ภาพรวม">
+        <div className="2xl:pr-6">
+          <p className="text-sm font-medium text-ink-faint">ยอดขายรวม · <span className="num">{period}</span></p>
+          <p className="num display mt-1 text-[2rem] font-bold leading-tight md:text-5xl">฿{baht(r.total)}</p>
+        </div>
+        <dl className="num mt-4 grid grid-cols-3 divide-x divide-line border-t border-line pt-3 2xl:contents">
           {([["จำนวนบิล", String(r.bills)], ["เฉลี่ยต่อบิล", `฿${baht(Math.round(r.average / 100) * 100)}`], ["ชิ้นที่ขาย", String(r.itemsSold)]] as const).map(([k, v], i) => (
-            <div key={k} className={i === 0 ? "pr-3" : "px-3"}>
+            <div key={k} className={`${i === 0 ? "pr-3" : "px-3"} 2xl:border-l 2xl:border-line 2xl:px-6`}>
               <dt className="whitespace-nowrap text-sm text-ink-faint">{k}</dt>
               <dd className="display mt-0.5 whitespace-nowrap text-xl font-semibold md:text-2xl">{v}</dd>
             </div>
@@ -43,13 +45,12 @@ export function Dashboard({ r, period }: { r: Report; period: string }) {
       {r.bills === 0 ? (
         <p className="card border-dashed px-4 py-10 text-center text-ink-faint">ไม่มีบิลที่ชำระในช่วงนี้</p>
       ) : (
-        <>
-          <Panel title={r.singleDay ? "ยอดขายรายชั่วโมง" : "ยอดขายรายวัน"}>
+        <div className="grid gap-3 md:gap-4 lg:grid-cols-2 2xl:grid-cols-[2fr_1fr]">
+          <Panel title={r.singleDay ? "ยอดขายรายชั่วโมง" : "ยอดขายรายวัน"} className="lg:col-span-2 2xl:order-1 2xl:col-span-1">
             <SalesChart series={r.series} hourly={r.singleDay} from={r.from} to={r.to} />
           </Panel>
 
-          <div className="grid gap-3 md:gap-4 lg:grid-cols-2">
-            <Panel title="เมนูขายดี">
+            <Panel title="เมนูขายดี" className="2xl:order-3">
               <ol className="divide-y divide-line">
                 {r.top.map((t, i) => (
                   <li key={t.name} className="flex items-center gap-3 py-2">
@@ -65,7 +66,7 @@ export function Dashboard({ r, period }: { r: Report; period: string }) {
               </ol>
             </Panel>
 
-            <Panel title="ช่องทางชำระเงิน">
+            <Panel title="ช่องทางชำระเงิน" className="2xl:order-2">
               <ul className="num space-y-3">
                 {(["CASH", "PROMPTPAY", "CARD"] as const).map((k) => {
                   // always show all three so the layout is the same every day; 0 when nobody paid that way
@@ -86,9 +87,8 @@ export function Dashboard({ r, period }: { r: Report; period: string }) {
                 })}
               </ul>
             </Panel>
-          </div>
 
-          <Panel title="บิลล่าสุด">
+          <Panel title="บิลล่าสุด" className="lg:col-span-2 2xl:order-4 2xl:col-span-1">
             <table className="num w-full text-left">
               <thead className="text-sm text-ink-faint">
                 <tr><th className="pb-2 font-bold">บิล</th><th className="pb-2 font-bold">เวลา</th><th className="pb-2 font-bold">ชำระ</th><th className="pb-2 text-right font-bold">ยอด</th></tr>
@@ -105,7 +105,7 @@ export function Dashboard({ r, period }: { r: Report; period: string }) {
               </tbody>
             </table>
           </Panel>
-        </>
+        </div>
       )}
     </div>
   );

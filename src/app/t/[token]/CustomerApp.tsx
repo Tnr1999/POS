@@ -94,7 +94,7 @@ export function CustomerApp({ token, shopName, menu, initial, extras }: { token:
   const TONE = { PENDING: "neutral", PREPARING: "warn", READY: "info", SERVED: "ok", CANCELLED: "danger" } as const;
 
   return (
-    <div className="mx-auto min-h-dvh max-w-3xl pb-[calc(var(--sab)+6.5rem)] lg:max-w-6xl lg:pb-10">
+    <div className="mx-auto min-h-dvh max-w-3xl pb-[calc(var(--sab)+6.5rem)] lg:max-w-[75rem] lg:pb-10">
       <OnlineBanner stale={stale} />
       <header className="flex items-center justify-between gap-3 px-4 pb-4 pt-6 sm:px-6 lg:px-8">
         <div className="min-w-0">

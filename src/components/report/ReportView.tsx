@@ -65,7 +65,7 @@ export async function ReportView({ area, searchParams }: { area: ReportArea; sea
   const scope = area === "shop" ? "ร้านอาหาร" : boothId ? boothName.get(boothId) : "ทุกบูธ";
 
   return (
-    <PageContainer width="lg" style={boothId ? boothStyle(booths.find((b) => b.id === boothId)?.prefix) : undefined}>
+    <PageContainer width="report" style={boothId ? boothStyle(booths.find((b) => b.id === boothId)?.prefix) : undefined}>
       <PageHeader
         title="สรุปยอดขาย"
         hint={<span className="num">{scope} · {period}</span>}
