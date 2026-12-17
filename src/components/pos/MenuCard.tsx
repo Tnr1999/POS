@@ -3,6 +3,7 @@ import { baht } from "@/lib/money";
 import { CategoryIcon, ItemIcon } from "@/components/FoodIcon";
 import { IconAll, IconImage, IconList } from "@/components/icons";
 import { isLow } from "@/lib/stock";
+import { distinctIconIds } from "@/lib/foodIcon";
 
 export type CardItem = { id: string; name: string; price: number; imageUrl: string | null; trackStock: boolean; stock: number; categoryId?: string | null; station?: string | null };
 type Cat = { id: string; name: string; station?: string | null };
@@ -73,6 +74,7 @@ export function MenuCard({ item, qty, hint, maxed, onAdd, categories = [], photo
 /** The row of category pills above the menu: icon + name on one line, scrolling sideways; the chosen one turns yellow. */
 export function CategoryTiles({ categories, value, onChange }: { categories: Cat[]; value: string; onChange: (id: string) => void }) {
   const all = [{ id: "all", name: "ทั้งหมด", station: null as string | null }, ...categories];
+  const iconed = distinctIconIds(categories);
   return (
     <div className="-mx-4 flex gap-2 overflow-x-auto px-4 py-1 lg:-mx-6 lg:px-6" role="tablist" aria-label="หมวดหมู่">
       {all.map((c) => {
@@ -82,7 +84,7 @@ export function CategoryTiles({ categories, value, onChange }: { categories: Cat
             key={c.id} role="tab" aria-selected={on} onClick={() => onChange(c.id)}
             className={`inline-flex h-11 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-4 text-sm font-medium transition-colors ${on ? "bg-sun text-onsun ring-2 ring-ink" : "bg-slip text-ink-soft ring-1 ring-line hover:text-ink"}`}
           >
-            {c.id === "all" ? <IconAll width={18} height={18} /> : <CategoryIcon name={c.name} station={c.station} width={18} height={18} />}
+            {c.id === "all" ? <IconAll width={18} height={18} /> : iconed.has(c.id) ? <CategoryIcon name={c.name} station={c.station} width={18} height={18} /> : null}
             {c.name}
           </button>
         );

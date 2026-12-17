@@ -2,6 +2,7 @@
 
 import { useState, useSyncExternalStore } from "react";
 import { ItemIcon, CategoryIcon } from "@/components/FoodIcon";
+import { distinctIconIds } from "@/lib/foodIcon";
 import { IconAll, IconChevronRight, IconPlus, IconSearch } from "@/components/icons";
 import { PageHeader } from "@/components/PageHeader";
 import { Sheet } from "@/components/Sheet";
@@ -35,10 +36,11 @@ export function MenuManager({ area, items, categories, booths, canUpload = false
   const catOf = (id: string | null) => categories.find((c) => c.id === id);
   const boothOf = (id: string | null) => booths.find((b) => b.id === id);
 
+  const iconed = distinctIconIds(categories);
   const pills: { id: string; label: string; n: number; lead: React.ReactNode }[] = area === "shop"
     ? [
         { id: "all", label: "ทั้งหมด", n: items.length, lead: <IconAll width={18} height={18} /> },
-        ...categories.map((c) => ({ id: c.id, label: c.name, n: items.filter((i) => i.categoryId === c.id).length, lead: <CategoryIcon name={c.name} station={c.station} width={18} height={18} /> })),
+        ...categories.map((c) => ({ id: c.id, label: c.name, n: items.filter((i) => i.categoryId === c.id).length, lead: iconed.has(c.id) ? <CategoryIcon name={c.name} station={c.station} width={18} height={18} /> : null })),
         ...(items.some((i) => !i.categoryId) ? [{ id: "none", label: "ไม่มีหมวด", n: items.filter((i) => !i.categoryId).length, lead: <IconAll width={18} height={18} /> }] : []),
       ]
     : [
