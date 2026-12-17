@@ -7,6 +7,7 @@ import { Sheet } from "@/components/Sheet";
 import { Stepper } from "@/components/Stepper";
 import { Badge, EmptyState } from "@/components/ui";
 import { ItemIcon } from "@/components/FoodIcon";
+import { MenuImg } from "@/components/MenuImg";
 import { baht } from "@/lib/money";
 import { useLive } from "@/lib/useLive";
 import type { Menu } from "@/server/catalog";
@@ -138,7 +139,7 @@ export function CustomerApp({ token, shopName, menu, initial, extras }: { token:
           {sections.map((c) => (
             <section key={c.id} id={`cat-${c.id}`} className="scroll-mt-28 pt-6" aria-labelledby={`h-${c.id}`}>
               <h2 id={`h-${c.id}`} className="mb-3 flex items-baseline gap-2 text-xl">{c.name} <span className="num text-sm font-normal text-ink-faint">{c.items.length}</span></h2>
-              <ul className="grid gap-x-8 md:grid-cols-2 lg:grid-cols-1 min-[1280px]:grid-cols-2 min-[1600px]:grid-cols-3">
+              <ul className="grid gap-x-8 md:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2 3xl:grid-cols-3">
                 {c.items.map((it) => {
                   const qty = qtyOf(it.id);
                   const left = stockOf(it.id);
@@ -146,13 +147,8 @@ export function CustomerApp({ token, shopName, menu, initial, extras }: { token:
                   return (
                     <li key={it.id} className={`flex items-center gap-3 border-b border-line py-3 ${qty > 0 ? "border-l-4 border-l-brand pl-3" : ""}`}>
                       <span className={`relative grid h-[4.5rem] w-[4.5rem] shrink-0 place-items-center overflow-hidden rounded-lg bg-paper-deep ${out ? "opacity-50 grayscale" : ""}`}>
-                        <ItemIcon item={it} categories={menu.categories} width={32} height={32} className="text-ink-faint" />
-                        {it.imageUrl && (
-                          // eslint-disable-next-line @next/next/no-img-element
-                          <img src={it.imageUrl} alt="" width={72} height={72} loading="lazy" decoding="async" referrerPolicy="no-referrer"
-                            className="absolute inset-0 h-full w-full bg-paper-deep object-cover"
-                            onError={(e) => { e.currentTarget.style.display = "none"; }} />
-                        )}
+                        <MenuImg src={it.imageUrl} width={72} height={72} decoding="async" referrerPolicy="no-referrer" className="absolute inset-0 h-full w-full bg-paper-deep object-cover"
+                          fallback={<ItemIcon item={it} categories={menu.categories} width={32} height={32} className="text-ink-faint" />} />
                       </span>
                       <div className="min-w-0 flex-1">
                         <h3 className={`line-clamp-2 font-medium leading-snug ${out ? "text-ink-faint line-through" : ""}`}>{it.name}</h3>

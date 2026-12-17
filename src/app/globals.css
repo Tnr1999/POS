@@ -24,6 +24,7 @@
 
 @theme {
   --breakpoint-2xl: 90rem;
+  --breakpoint-3xl: 100rem;
   --color-paper: #f3eee5;
   --color-paper-deep: #e8e0d3;
   --color-slip: #fffdf8;

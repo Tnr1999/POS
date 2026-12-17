@@ -2,6 +2,7 @@
 
 import { useState, useSyncExternalStore } from "react";
 import { ItemIcon, CategoryIcon } from "@/components/FoodIcon";
+import { MenuImg } from "@/components/MenuImg";
 import { distinctIconIds } from "@/lib/foodIcon";
 import { IconAll, IconChevronRight, IconPlus, IconSearch } from "@/components/icons";
 import { PageHeader } from "@/components/PageHeader";
@@ -103,12 +104,8 @@ export function MenuManager({ area, items, categories, booths, canUpload = false
                     <li key={it.id}>
                       <button type="button" onClick={() => setSel(it.id)} aria-current={on ? "true" : undefined}
                         className={`flex min-h-[4.5rem] w-full items-center gap-3 lg:min-h-16 border-l-4 py-2 pl-3 pr-3 text-left transition-colors hover:bg-paper-deep ${on ? "border-brand bg-paper-deep" : "border-transparent"} ${it.active ? "" : "bg-paper-deep text-ink-soft"}`}>
-                        {it.imageUrl ? (
-                          // eslint-disable-next-line @next/next/no-img-element
-                          <img src={it.imageUrl} alt="" width={52} height={52} loading="lazy" className="h-[3.25rem] w-[3.25rem] shrink-0 rounded-md object-cover lg:h-10 lg:w-10" />
-                        ) : (
-                          <span className="grid h-[3.25rem] w-[3.25rem] shrink-0 place-items-center rounded-md bg-paper-deep text-ink-faint lg:h-10 lg:w-10" aria-hidden="true"><ItemIcon item={it} categories={categories} width={22} height={22} /></span>
-                        )}
+                        <MenuImg src={it.imageUrl} width={52} height={52} className="h-[3.25rem] w-[3.25rem] shrink-0 rounded-md object-cover lg:h-10 lg:w-10"
+                          fallback={<span className="grid h-[3.25rem] w-[3.25rem] shrink-0 place-items-center rounded-md bg-paper-deep text-ink-faint lg:h-10 lg:w-10" aria-hidden="true"><ItemIcon item={it} categories={categories} width={22} height={22} /></span>} />
                         <span className="min-w-0 flex-1">
                           <span className="block truncate text-[0.9375rem] font-medium">{it.name}</span>
                           <span className="flex min-w-0 items-center gap-1.5 text-sm text-ink-soft">
