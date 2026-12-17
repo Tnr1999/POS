@@ -17,8 +17,7 @@ export async function SettingsView() {
         title="ตั้งค่า"
         hint="ใช้ร่วมกันทั้งร้านอาหารและออกบูธ: ชื่อที่ขึ้นบนใบเสร็จ ค่าบริการ พร้อมเพย์ และพนักงานที่เข้าระบบด้วย PIN"
       />
-      <section aria-labelledby="s-shop">
-        <h2 id="s-shop" className="mb-3 text-lg font-semibold">ร้าน</h2>
+      <section aria-label="ร้าน">
         <div className="card p-5">
           <SettingsForm
             shop={{ name: shop.name, service: shop.serviceBp / 100, promptPayId: shop.promptPayId ?? "", footer: shop.receiptFooter ?? "" }}
@@ -29,7 +28,7 @@ export async function SettingsView() {
       <section className="mt-6" aria-labelledby="s-staff">
         <h2 id="s-staff" className="text-lg font-semibold">พนักงานและ PIN</h2>
         <p className="mb-4 mt-1 max-w-2xl text-ink-soft">แต่ละคนมี PIN ของตัวเอง ใช้ PIN เป็นรหัสเข้าระบบได้เลย และกำหนดได้ว่าเข้าได้เฉพาะออกบูธ เฉพาะร้านอาหาร หรือทั้งสองฝั่ง ระบบจะรู้ว่าใครขายหรือยกเลิกบิล ถ้ายังไม่มีใครในรายชื่อ ทุกคนใช้รหัสผ่านร้านเหมือนเดิม</p>
-        <p className={`mb-5 rounded-xl px-4 py-2.5 text-sm font-medium ${on ? "bg-ok-wash text-ok" : "bg-paper-deep text-ink-soft"}`} role="status">
+        <p className={`mb-5 rounded-lg px-4 py-2.5 text-sm font-medium ${on ? "bg-ok-wash text-ok" : "bg-paper-deep text-ink-soft"}`} role="status">
           {on ? "เปิดใช้อยู่ — พนักงานเข้าด้วย PIN ของตัวเอง รหัสผ่านพนักงานกลางของร้านเลิกใช้ได้ (รหัสผ่านเจ้าของยังใช้ได้เสมอ) ปิดทุกคนเพื่อกลับไปแบบเดิม" : "ยังไม่ได้เปิดใช้ — เพิ่มพนักงานคนแรกเพื่อเริ่มใช้"}
         </p>
         <div className="card p-5"><AddStaffForm /></div>
@@ -41,7 +40,7 @@ export async function SettingsView() {
         <p className="mt-4 text-sm text-ink-faint">แต่ละคนต้องใช้ PIN ไม่ซ้ำกัน เพราะระบบดูจาก PIN อย่างเดียวว่าใครขาย ลืม PIN: ให้เจ้าของตั้งใหม่ให้ที่นี่ PIN เก็บแบบเข้ารหัสทางเดียว ดูย้อนหลังไม่ได้</p>
       </section>
 
-      <section className="mt-6 rounded-2xl bg-paper-deep p-5 text-sm text-ink-soft">
+      <section className="mt-6 rounded-lg bg-paper-deep p-5 text-sm text-ink-soft">
         <h2 className="text-base font-semibold text-ink">รหัสผ่านและความปลอดภัย</h2>
         <p className="mt-2">
           รหัสผ่านเจ้าของ/พนักงานและคีย์เซ็นการล็อกอิน ตั้งในตัวแปรสภาพแวดล้อม <code>OWNER_PASSWORD</code>, <code>STAFF_PASSWORD</code>, <code>AUTH_SECRET</code> ของโฮสต์

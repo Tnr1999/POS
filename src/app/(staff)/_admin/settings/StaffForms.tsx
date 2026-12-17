@@ -3,7 +3,6 @@
 import { useState } from "react";
 import { ActionForm, ConfirmButton, SubmitButton } from "@/components/forms";
 import { Sheet } from "@/components/Sheet";
-import { letterOf } from "@/lib/letter";
 import { createStaffAction, deleteStaffAction, resetPinAction, setAccessAction, setStaffActiveAction } from "../actions";
 
 type Person = { id: string; name: string; active: boolean; role: string; area: string };
@@ -36,22 +35,22 @@ function AccessSelect({ id, role, area }: { id: string; role: string; area: stri
 
 export function AddStaffForm() {
   return (
-    <ActionForm action={createStaffAction} resetOnSuccess className="flex flex-wrap items-end gap-3">
-      <div className="min-w-40 flex-1">
+    <ActionForm action={createStaffAction} resetOnSuccess className="grid gap-3 sm:grid-cols-2">
+      <div>
         <label className="mb-1 block text-sm font-medium" htmlFor="st-name">ชื่อที่ขึ้นในรายงาน</label>
         <input id="st-name" name="name" className="field" maxLength={30} required autoComplete="off" />
       </div>
-      <div className="w-36">
+      <div>
         <label className="mb-1 block text-sm font-medium" htmlFor="st-pin">PIN 4–6 หลัก</label>
         <input id="st-pin" name="pin" className="field num" inputMode="numeric" pattern="\d{4,6}" maxLength={6} required autoComplete="off" />
       </div>
-      <div className="min-w-60 flex-1">
+      <div className="sm:col-span-2">
         <label className="mb-1 block text-sm font-medium" htmlFor="st-access">เข้าได้ที่ไหน</label>
         <input type="hidden" name="role" defaultValue="STAFF" />
         <input type="hidden" name="area" defaultValue="EVENT" />
         <AccessSelect id="st-access" role="STAFF" area="EVENT" />
       </div>
-      <SubmitButton className="btn btn-brand">เพิ่มพนักงาน</SubmitButton>
+      <div className="sm:col-span-2"><SubmitButton className="btn btn-brand w-full sm:w-auto">เพิ่มพนักงาน</SubmitButton></div>
     </ActionForm>
   );
 }
@@ -63,12 +62,11 @@ export function StaffRow({ p }: { p: Person }) {
   const [open, setOpen] = useState(false);
   return (
     <li className="flex items-center gap-3 px-4 py-3">
-      <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-brand-wash font-semibold text-brand" aria-hidden="true">{letterOf(p.name)}</span>
       <span className="min-w-0 flex-1">
         <span className={`block truncate font-medium ${p.active ? "" : "text-ink-faint line-through"}`}>{p.name}</span>
         <span className="mt-0.5 flex gap-1.5 text-xs font-semibold">
-          <span className="rounded-full bg-paper-deep px-2 py-0.5 text-ink-soft">{SHORT(p.role, p.area)}</span>
-          {!p.active && <span className="rounded-full bg-chili-wash px-2 py-0.5 text-chili-deep">ปิดอยู่</span>}
+          <span className="rounded-md bg-paper-deep px-2 py-0.5 text-ink-soft">{SHORT(p.role, p.area)}</span>
+          {!p.active && <span className="rounded-md bg-chili-wash px-2 py-0.5 text-chili-deep">ปิดอยู่</span>}
         </span>
       </span>
       <button className="btn btn-sm" onClick={() => setOpen(true)}>จัดการ</button>
