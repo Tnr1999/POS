@@ -66,7 +66,7 @@ export function DeleteCategory({ id, name }: { id: string; name: string }) {
 export function DeleteItem({ id, name }: { id: string; name: string }) {
   return (
     <ConfirmButton
-      className="btn btn-quiet btn-sm"
+      className="btn btn-quiet btn-sm text-chili-deep"
       label="ลบเมนูนี้"
       title={`ลบ “${name}”?`}
       message="บิลเก่ายังเก็บชื่อและราคาเดิมไว้ครบ ไม่กระทบรายงาน ถ้าแค่ไม่อยากขายชั่วคราว ให้เอาติ๊ก “เปิดขาย” ออกแทน"
@@ -139,10 +139,10 @@ export function ItemForm({ area = "shop", categories, booths = [], item, default
         </div>
       )}
       <div className="grid grid-cols-2 gap-3 sm:col-span-2">
-        <label className="flex min-h-12 items-center gap-3 rounded-xl border border-line bg-slip px-3">
+        <label className="flex min-h-12 items-center gap-3 rounded-md border border-line-strong bg-slip px-3">
           <input type="checkbox" name="active" defaultChecked={item?.active ?? true} className="h-6 w-6 shrink-0 accent-[var(--color-brand)]" /> เปิดขาย
         </label>
-        <label className="flex min-h-12 items-center gap-3 rounded-xl border border-line bg-slip px-3">
+        <label className="flex min-h-12 items-center gap-3 rounded-md border border-line-strong bg-slip px-3">
           <input type="checkbox" name="trackStock" defaultChecked={item?.trackStock ?? false} className="h-6 w-6 shrink-0 accent-[var(--color-brand)]" /> ตัดสต็อก
         </label>
       </div>
@@ -150,8 +150,8 @@ export function ItemForm({ area = "shop", categories, booths = [], item, default
         <label className="label" htmlFor={`s-${k}`}>จำนวนในสต็อก (เมื่อเปิดตัดสต็อก)</label>
         <input id={`s-${k}`} name="stock" className="field num" inputMode="numeric" defaultValue={item?.trackStock ? item.stock : ""} placeholder="จำนวน" />
       </div>
-      <div className="sm:col-span-2">
-        <SubmitButton className="btn btn-brand w-full sm:w-auto">{item ? "บันทึกการแก้ไข" : "เพิ่มเมนู"}</SubmitButton>
+      <div className="sticky bottom-0 -mx-4 border-t border-line bg-slip px-4 py-3 sm:col-span-2">
+        <SubmitButton className="btn btn-brand w-full">{item ? "บันทึกการแก้ไข" : "เพิ่มเมนู"}</SubmitButton>
       </div>
     </ActionForm>
   );
