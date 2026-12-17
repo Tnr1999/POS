@@ -191,8 +191,8 @@ export function CheckoutSheet({ order, latest, shop, onClose, onPaid }: { order:
         <div className="mt-5 text-center short:!mt-0 short:col-start-2 short:row-span-2 short:row-start-1">
           {payload ? (
             <>
-              <div className="mx-auto w-fit rounded-lg border border-line bg-white p-3">
-                <QrSvg text={payload} label={`QR พร้อมเพย์ ยอด ${baht(t.total)} บาท`} className="h-56 w-56 [&>svg]:h-full [&>svg]:w-full" />
+              <div className="mx-auto w-fit rounded-lg border border-line bg-white p-3 short:p-2">
+                <QrSvg text={payload} label={`QR พร้อมเพย์ ยอด ${baht(t.total)} บาท`} className="h-56 w-56 short:h-40 short:w-40 [&>svg]:h-full [&>svg]:w-full" />
               </div>
               <p className="mt-2 num display text-xl">฿{baht(t.total)}</p>
               <p className="text-sm text-ink-faint">ให้ลูกค้าสแกนจ่าย เมื่อเงินเข้าแล้วกดยืนยัน</p>

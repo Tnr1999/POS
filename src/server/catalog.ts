@@ -183,6 +183,6 @@ export async function saveBooth(id: string | null, data: { name: string; prefix:
 /** A booth that has sold anything is only closed, never deleted - its bills stay on the books. */
 export async function deleteBooth(id: string) {
   const used = await prisma.order.count({ where: { boothId: id } });
-  if (used > 0) throw new DomainError("INVALID", "บูธนี้มีบิลแล้ว ลบไม่ได้ ให้ปิดบูธแทน (เอาติ๊กเปิดใช้ออก)");
+  if (used > 0) throw new DomainError("INVALID", "บูธนี้มีบิลแล้ว ลบไม่ได้ ให้ปิดสวิตช์เปิดใช้แทน");
   await prisma.booth.delete({ where: { id } });
 }

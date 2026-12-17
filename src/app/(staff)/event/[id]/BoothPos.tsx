@@ -437,8 +437,8 @@ function PaySheet({ boothId, lines, subtotal, shop, onClose, onSold, onFail }: {
         <div className="mt-5 text-center short:!mt-0 short:col-start-2 short:row-span-2 short:row-start-1">
           {payload ? (
             <>
-              <div className="mx-auto w-fit rounded-lg border border-line bg-white p-3">
-                <QrSvg text={payload} label={`QR พร้อมเพย์ ยอด ${baht(t.total)} บาท`} className="h-64 w-64 [&>svg]:h-full [&>svg]:w-full" />
+              <div className="mx-auto w-fit rounded-lg border border-line bg-white p-3 short:p-2">
+                <QrSvg text={payload} label={`QR พร้อมเพย์ ยอด ${baht(t.total)} บาท`} className="h-64 w-64 short:h-40 short:w-40 [&>svg]:h-full [&>svg]:w-full" />
               </div>
               <p className="mt-2 text-sm text-ink-faint">ให้ลูกค้าสแกน ดูว่าเงินเข้าแล้วค่อยกดยืนยัน</p>
             </>
