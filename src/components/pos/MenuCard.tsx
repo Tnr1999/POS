@@ -63,8 +63,10 @@ export function MenuCard({ item, qty, hint, maxed, onAdd, categories = [], photo
 }
 
 /** The row of category pills above the menu: icon + name on one line, scrolling sideways; the chosen one turns yellow. */
-export function CategoryTiles({ categories, value, onChange, counts }: { categories: Cat[]; value: string; onChange: (id: string) => void; /** shop-only look: dark chosen pill with a dish count after the name (id → count, "all" included) */ counts?: Record<string, number> }) {
-  const all = [{ id: "all", name: "ทั้งหมด", station: null as string | null }, ...categories];
+export function CategoryTiles({ categories, value, onChange, counts, emptyCheck }: { categories: Cat[]; value: string; onChange: (id: string) => void; /** dish count per category id: categories with 0 dishes are not shown (unless currently chosen) */ emptyCheck?: Record<string, number>; /** shop-only look: dark chosen pill with a dish count after the name (id → count, "all" included) */ counts?: Record<string, number> }) {
+  const tally = counts ?? emptyCheck;
+  const shown = tally ? categories.filter((c) => (tally[c.id] ?? 0) > 0 || c.id === value) : categories;
+  const all = [{ id: "all", name: "ทั้งหมด", station: null as string | null }, ...shown];
   const iconed = distinctIconIds(categories);
   return (
     <div className="hscroll -mx-4 flex gap-2 overflow-x-auto px-4 py-1 lg:-mx-6 lg:px-6" role="tablist" aria-label="หมวดหมู่">
