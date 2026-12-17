@@ -43,11 +43,11 @@ export function AccountMenu({ name, roleLabel, otherArea, placement }: { name: s
         aria-expanded={open}
         aria-label={`บัญชี ${name}`}
         className={rail
-          ? "group flex w-full flex-col items-center gap-0.5 rounded-2xl py-1 text-[0.75rem] font-medium text-ink-soft hover:text-ink min-[1200px]:flex-row min-[1200px]:gap-3 min-[1200px]:px-2 min-[1200px]:text-[0.9375rem]"
+          ? "group flex w-full flex-col items-center gap-0.5 rounded-2xl py-1 text-[0.75rem] font-medium text-ink-soft hover:text-ink"
           : "flex h-11 items-center gap-2 rounded-full border border-line bg-slip pl-1 pr-3 text-sm font-medium"}
       >
         <span aria-hidden="true" className={`display grid place-items-center rounded-full bg-sun font-semibold text-onsun ${rail ? "h-11 w-11 text-lg lowh:h-9 lowh:w-9 lowh:text-base" : "h-9 w-9"}`}>{initial}</span>
-        <span className={rail ? "min-w-0 truncate" : ""}>{rail ? <><span className="min-[1200px]:hidden">บัญชี</span><span className="hidden min-[1200px]:inline">{name}</span></> : name}</span>
+        <span className={rail ? "min-w-0 truncate" : ""}>{rail ? "บัญชี" : name}</span>
       </button>
       {open && (
         <div role="menu" aria-label="บัญชี" style={rail && pos ? { left: pos.left, bottom: pos.bottom } : undefined} className={`z-[70] w-64 max-w-[calc(100vw-1rem)] rounded-2xl border border-line bg-slip p-2 text-ink shadow-[var(--shadow-overlay)] ${rail ? "fixed" : "absolute right-0 top-full mt-2"}`}>
