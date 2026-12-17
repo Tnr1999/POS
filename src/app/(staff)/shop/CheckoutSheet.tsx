@@ -47,7 +47,8 @@ export function CheckoutSheet({ order, latest, shop, onClose, onPaid }: { order:
   const target = discountOpen ? focused : "received";
   const activeRing = (f: "received" | "discount") => (discountOpen && target === f ? " !border-brand ring-2 ring-brand/40" : "");
 
-  const discount = parseBaht(discountText || "0") ?? 0;
+  const typedDiscount = parseBaht(discountText || "0") ?? 0;
+  const discount = typedDiscount;
   const t = useMemo(
     () => calcTotals({ lines: order.items, discount, serviceBp: shop.serviceBp }),
     [order, discount, shop],
@@ -145,16 +146,18 @@ export function CheckoutSheet({ order, latest, shop, onClose, onPaid }: { order:
           รายการ ฿{baht(t.subtotal)}{t.discount > 0 && <> · ลด ฿{baht(t.discount)}</>}{t.serviceAmount > 0 && <> · ค่าบริการ {shop.serviceBp / 100}% ฿{baht(t.serviceAmount)}</>}
         </p>
       )}
+      {typedDiscount > t.subtotal && <p role="alert" className="mt-1 text-center text-sm font-semibold text-chili-deep">ส่วนลดเกินยอดรายการ ระบบหักให้สูงสุด ฿{baht(t.subtotal)}</p>}
+      {t.total === 0 && <p role="alert" className="mt-1 text-center text-sm font-semibold text-chili-deep">ยอดสุทธิ ฿0 — เท่ากับไม่คิดเงิน ตรวจให้แน่ใจก่อนกดยืนยัน</p>}
       {discountOpen && (
-        <div className="mt-2 rounded-xl bg-paper-deep p-3">
-          <label className="flex items-center justify-center gap-2 text-sm" htmlFor="discount">
+        <div className="mt-1 flex items-center justify-center rounded-xl bg-paper-deep p-1.5">
+          <label className="flex items-center gap-2 text-sm" htmlFor="discount">
             ส่วนลด (บาท)
             <input id="discount" className={`field num !min-h-11 !w-28 text-right${activeRing("discount")}`} inputMode="none" onFocus={() => setFocused("discount")} placeholder="0" value={discountText} onChange={(e) => setDiscountText(e.target.value)} aria-invalid={parseBaht(discountText || "0") === null} />
           </label>
         </div>
       )}
 
-      <fieldset className="mt-2 md:mt-5">
+      <fieldset className="mt-1.5 md:mt-5">
         <legend className="label max-md:sr-only">วิธีชำระเงิน</legend>
         <div className="grid grid-cols-2 gap-2">
           {METHODS.map((m) => (
@@ -171,7 +174,7 @@ export function CheckoutSheet({ order, latest, shop, onClose, onPaid }: { order:
           <div>
             <label htmlFor="received" className="label max-md:sr-only">รับเงินมา (บาท)</label>
             <input id="received" className={`field num !min-h-11 text-right text-3xl font-bold placeholder:font-normal placeholder:text-ink-faint/50 md:!min-h-14${activeRing("received")}`} inputMode="none" onFocus={() => setFocused("received")} placeholder="รับมาเท่าไร" value={receivedText} onChange={(e) => setReceivedText(e.target.value)} />
-            <div className="mt-2 grid grid-cols-4 gap-2">
+            <div className={`mt-2 grid grid-cols-4 gap-2 ${discountOpen ? "max-md:hidden" : ""}`}>
               {cashShortcuts(t.total).slice(0, 4).map((v) => (
                 <button key={v} type="button" className="btn num !min-h-11 font-semibold" onClick={() => setReceivedText(String(v / 100))}>{v === t.total ? "พอดี" : `฿${baht(v)}`}</button>
               ))}

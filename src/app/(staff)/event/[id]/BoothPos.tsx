@@ -53,7 +53,7 @@ export function BoothPos({ initial, shop, sellerName }: { initial: Initial; shop
   const [cart, setCart] = useState<Cart>({});
   const [cat, setCat] = useState("all");
   const [q, setQ] = useState("");
-  const now = useNow(15000);
+  const now = useNow();
   const [paying, setPaying] = useState<number | null>(null); // a counter: each open is a fresh sheet and a fresh submission id
   const [phoneCart, setPhoneCart] = useState(false);
   const [bills, setBills] = useState(false);
@@ -328,7 +328,8 @@ function PaySheet({ boothId, lines, subtotal, shop, onClose, onSold, onFail }: {
   // One id per opening of this sheet: if the response is lost and the button is pressed again, the server returns the same sale.
   const [submissionId] = useState(() => crypto.randomUUID());
 
-  const discount = Math.min(parseBaht(discountText || "0") ?? 0, subtotal);
+  const typedDiscount = parseBaht(discountText || "0") ?? 0;
+  const discount = Math.min(typedDiscount, subtotal);
   const t = useMemo(
     () => calcTotals({ lines: [{ price: subtotal, qty: 1 }], discount, serviceBp: shop.serviceBp }),
     [subtotal, discount, shop],
@@ -385,26 +386,28 @@ function PaySheet({ boothId, lines, subtotal, shop, onClose, onSold, onFail }: {
         </div>
       </div>
 
-      <div className="mt-2 text-center md:mt-3">
+      <div className="mt-1.5 text-center md:mt-3">
         {t.discount > 0 && <p className="num text-sm text-ink-soft">ลด ฿{baht(t.discount)} จาก ฿{baht(subtotal)}</p>}
+        {typedDiscount > subtotal && <p role="alert" className="text-sm font-semibold text-chili-deep">ส่วนลดเกินยอดรายการ ระบบหักให้สูงสุด ฿{baht(subtotal)}</p>}
+        {t.total === 0 && <p role="alert" className="text-sm font-semibold text-chili-deep">ยอดสุทธิ ฿0 — เท่ากับไม่คิดเงิน ตรวจให้แน่ใจก่อนกดยืนยัน</p>}
         {discountOpen && (
-          <div className="mt-2 rounded-xl bg-paper-deep p-3">
-            <div className="flex flex-wrap justify-center gap-2" role="group" aria-label="ส่วนลดด่วน">
-              {[500, 1000, 2000].map((v) => (
-                <button key={v} type="button" className={`btn btn-sm num ${discount === v ? "btn-ink" : ""}`} onClick={() => setDiscountText(String(v / 100))}>−฿{baht(v)}</button>
-              ))}
-              <button type="button" className={`btn btn-sm num ${discount === Math.round(subtotal / 10) && discount > 0 ? "btn-ink" : ""}`} onClick={() => setDiscountText(String(Math.round(subtotal / 10) / 100))}>−10%</button>
-              <button type="button" className="btn btn-sm btn-quiet" onClick={() => setDiscountText("")}>ล้าง</button>
-            </div>
-            <label className="mt-2 flex items-center justify-center gap-2 text-sm" htmlFor="discount">
-              ส่วนลด (บาท)
-              <input id="discount" className={`field num !min-h-11 !w-28 text-right${activeRing("discount")}`} inputMode="none" onFocus={() => setFocused("discount")} value={discountText} onChange={(e) => setDiscountText(e.target.value)} placeholder="0" />
+          <div className="mt-1 flex items-center gap-2 rounded-xl bg-paper-deep p-1.5 md:flex-wrap md:justify-center">
+            <label className="flex shrink-0 items-center gap-2 text-sm" htmlFor="discount">
+              ส่วนลด
+              <input id="discount" className={`field num !min-h-11 !w-24 text-right${activeRing("discount")}`} inputMode="none" onFocus={() => setFocused("discount")} value={discountText} onChange={(e) => setDiscountText(e.target.value)} placeholder="0" />
             </label>
+            <div className="flex min-w-0 flex-1 gap-2 overflow-x-auto md:flex-none md:flex-wrap md:overflow-visible" role="group" aria-label="ส่วนลดด่วน">
+              {[500, 1000, 2000].map((v) => (
+                <button key={v} type="button" className={`btn btn-sm num shrink-0 ${discount === v ? "btn-ink" : ""}`} onClick={() => setDiscountText(String(v / 100))}>−฿{baht(v)}</button>
+              ))}
+              <button type="button" className={`btn btn-sm num shrink-0 ${discount === Math.round(subtotal / 10) && discount > 0 ? "btn-ink" : ""}`} onClick={() => setDiscountText(String(Math.round(subtotal / 10) / 100))}>−10%</button>
+              <button type="button" className="btn btn-sm btn-quiet shrink-0" onClick={() => setDiscountText("")}>ล้าง</button>
+            </div>
           </div>
         )}
       </div>
 
-      <fieldset className="mt-2 md:mt-5">
+      <fieldset className="mt-1.5 md:mt-5">
         <legend className="label max-md:sr-only">วิธีชำระเงิน</legend>
         <div className="grid grid-cols-2 gap-2">
           {METHODS.map((m) => (
@@ -421,7 +424,7 @@ function PaySheet({ boothId, lines, subtotal, shop, onClose, onSold, onFail }: {
           <div>
           <label htmlFor="received" className="label max-md:sr-only">รับเงินมา (บาท)</label>
           <input id="received" className={`field num !min-h-11 text-right text-3xl font-bold placeholder:font-normal placeholder:text-ink-faint/50 md:!min-h-14${activeRing("received")}`} inputMode="none" onFocus={() => setFocused("received")} placeholder="รับมาเท่าไร" value={receivedText} onChange={(e) => setReceivedText(e.target.value)} />
-          <div className="mt-2 grid grid-cols-4 gap-2">
+          <div className={`mt-2 grid grid-cols-4 gap-2 ${discountOpen ? "max-md:hidden" : ""}`}>
             {cashShortcuts(t.total).slice(0, 4).map((v) => (
               <button key={v} type="button" className="btn num !min-h-11 font-semibold" onClick={() => setReceivedText(String(v / 100))}>{v === t.total ? "พอดี" : `฿${baht(v)}`}</button>
             ))}

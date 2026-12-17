@@ -12,7 +12,7 @@ export function Keypad({ value, onChange, allowDot }: { value: string; onChange:
     onChange(next);
   };
   return (
-    <div className="mt-2 grid grid-cols-3 gap-1.5 md:mt-0 md:gap-2" role="group" aria-label="แป้นตัวเลข">
+    <div className="mt-1.5 grid grid-cols-3 gap-1.5 md:mt-0 md:gap-2" role="group" aria-label="แป้นตัวเลข">
       {KEYS.map((key) => {
         const k: Key = allowDot && key === "00" ? "." : key;
         return (
