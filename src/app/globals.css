@@ -21,9 +21,16 @@
  * --r-sheet 12 (sheets), 999 (category pills). See DESIGN.md.
  */
 @custom-variant short (@media (max-height: 499px) and (orientation: landscape));
+@custom-variant lowh (@media (max-height: 699px));
+/* checkout and other dense work surfaces: any phone/tablet-portrait width, or any short window */
+@custom-variant tight {
+  @media (max-width: 1023.98px) { @slot; }
+  @media (max-height: 699px) { @slot; }
+}
 
 @theme {
   --breakpoint-2xl: 90rem;
+  --breakpoint-3xl: 100rem;
   --color-paper: #f3eee5;
   --color-paper-deep: #e8e0d3;
   --color-slip: #fffdf8;
@@ -144,7 +151,9 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 600; line-height: 1.
 .display { font-family: var(--font-display); font-weight: 600; }
 
 /* one visible ring everywhere, blue so it never reads as a state colour */
-:focus-visible { outline: 3px solid var(--color-focus); outline-offset: 2px; }
+:focus-visible { outline: 3px solid var(--color-ink); outline-offset: 2px; }
+/* a mouse click never leaves a ring behind; only keyboard focus draws one */
+:focus:not(:focus-visible) { outline: none; }
 
 .skip-link { position: absolute; left: .75rem; top: -4rem; z-index: 100; padding: .75rem 1rem; border-radius: var(--radius-md); background: var(--color-ink); color: var(--color-paper); font-weight: 600; }
 .skip-link:focus { top: .75rem; }
@@ -260,6 +269,7 @@ dialog.sheet {
 }
 dialog.sheet[open] { display: flex; flex-direction: column; animation: sheet-in .22s cubic-bezier(.2,.8,.2,1); }
 dialog.sheet.full { height: 94dvh; max-height: 94dvh; }
+dialog.sheet.page, dialog.sheet.page.wide { margin: 0; width: 100vw; max-width: none; height: 100dvh; max-height: 100dvh; border: none; border-radius: 0; box-shadow: none; }
 dialog.sheet::backdrop { background: rgb(27 29 42 / .5); }
 @media (min-width: 768px) {
   dialog.sheet { margin: auto; border-radius: var(--r-sheet); max-height: 94dvh; border: 1px solid var(--color-line); box-shadow: var(--shadow-overlay); }
@@ -270,6 +280,7 @@ dialog.sheet::backdrop { background: rgb(27 29 42 / .5); }
   dialog.sheet { max-height: 96dvh; }
   dialog.sheet.side { margin: 0 0 0 auto; width: 360px; max-width: 100vw; height: 100dvh; max-height: 100dvh; border-radius: var(--r-sheet) 0 0 var(--r-sheet); }
 }
+@media (min-width: 768px) { dialog.sheet.page, dialog.sheet.page.wide { margin: 0; width: 100vw; max-width: none; height: 100dvh; max-height: 100dvh; border: none; border-radius: 0; box-shadow: none; } }
 @keyframes sheet-in { from { transform: translateY(16px); opacity: 0; } to { transform: none; opacity: 1; } }
 
 /* safe areas for phones with a home indicator */
@@ -283,3 +294,20 @@ dialog.sheet::backdrop { background: rgb(27 29 42 / .5); }
   .no-print { display: none !important; }
   body { background: #fff !important; }
 }
+
+/* wrong PIN: the dots shake once (and stay still when motion is reduced) */
+@keyframes shake { 0%,100% { transform: none; } 20% { transform: translateX(-8px); } 40% { transform: translateX(8px); } 60% { transform: translateX(-5px); } 80% { transform: translateX(5px); } }
+.shake { animation: shake .35s ease-out; }
+@media (prefers-reduced-motion: reduce) { .shake { animation: none; } }
+
+/* Indeterminate progress (a server action has no percentage): a short bar sliding across. */
+@keyframes indet { 0% { transform: translateX(-100%); } 100% { transform: translateX(300%); } }
+.indet > span { animation: indet 1.1s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .indet > span { animation: none; width: 100%; opacity: .5; } }
+
+/* Sideways strips (pills, tabs): no scrollbar, a soft fade on the side with more (set by HScrollEnhancer). */
+.hscroll { scrollbar-width: none; }
+.hscroll::-webkit-scrollbar { display: none; }
+.hscroll[data-r="1"] { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); }
+.hscroll[data-l="1"] { -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to left, #000 calc(100% - 28px), transparent); }
+.hscroll[data-l="1"][data-r="1"] { -webkit-mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent); }

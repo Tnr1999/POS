@@ -61,7 +61,7 @@ export function BoothRow({ booth, menuCount }: { booth: Booth; menuCount: number
   const [open, setOpen] = useState(false);
   const c = boothColor(booth.prefix);
   return (
-    <li className="flex min-h-16 items-stretch gap-3 pr-2">
+    <li className="card flex min-h-16 items-stretch gap-3 overflow-hidden pr-2">
       <span className="w-1 shrink-0" style={{ background: c }} aria-hidden="true" />
       <span className="num grid w-9 shrink-0 place-items-center self-center rounded-md border border-line-strong text-lg font-bold" aria-hidden="true">{booth.prefix || letterOf(booth.name)}</span>
       <span className="min-w-0 flex-1 self-center py-2">

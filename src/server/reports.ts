@@ -61,7 +61,7 @@ export async function salesReport(from: string, to: string, boothId?: string, ar
       WHERE o.status = 'PAID' AND o."paidAt" >= ${gte} AND o."paidAt" < ${lt} AND (${booth}::text IS NULL OR o."boothId" = ${booth}) AND (${ar}::text IS NULL OR (${ar}::text = 'shop' AND o."boothId" IS NULL) OR (${ar}::text = 'event' AND o."boothId" IS NOT NULL)) AND oi.status <> 'CANCELLED'`,
     prisma.order.findMany({
       where, orderBy: { paidAt: "desc" }, take: 8,
-      select: { id: true, no: true, queueNo: true, total: true, payMethod: true, paidAt: true, booth: { select: { prefix: true } } },
+      select: { id: true, no: true, queueNo: true, total: true, payMethod: true, paidAt: true, booth: { select: { prefix: true } }, table: { select: { name: true } } },
     }),
   ]);
 
@@ -74,6 +74,7 @@ export async function salesReport(from: string, to: string, boothId?: string, ar
     itemsSold: Number(sold[0]?.qty ?? 0),
     recent: recent.map((o) => ({
       id: o.id,
+      table: o.table?.name ?? null,
       label: o.queueNo != null ? `${o.booth?.prefix ?? ""}${o.queueNo}` : `#${o.no}`,
       paidAt: (o.paidAt ?? new Date()).toISOString(),
       method: o.payMethod,

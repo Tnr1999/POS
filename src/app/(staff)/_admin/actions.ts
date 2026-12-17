@@ -8,6 +8,9 @@ import { parseOptionsText } from "@/lib/options";
 import { parseBaht } from "@/lib/money";
 import * as catalog from "@/server/catalog";
 import * as staff from "@/server/staff";
+import { uploadMenuImage, type UploadResult } from "@/server/menuImages";
+import { deleteImageByUrl, mockOn } from "@/server/storage";
+import { prisma } from "@/server/db";
 import { explain, isDomainError } from "@/server/errors";
 import { requireRole } from "@/server/session";
 
@@ -52,8 +55,14 @@ export async function deleteCategoryAction(id: string): Promise<ActionState> {
 const item = z.object({
   name: z.string().min(1, "ใส่ชื่อเมนู").max(60, "ชื่อยาวเกินไป"),
   description: z.string().max(200, "คำอธิบายยาวเกินไป"),
-  imageUrl: z.string().max(500).refine((u) => u === "" || /^https?:\/\/\S+$/i.test(u), "ลิงก์รูปต้องขึ้นต้นด้วย http:// หรือ https://"),
+  imageUrl: z.string().max(500).refine((u) => u === "" || /^https?:\/\/\S+$/i.test(u) || (mockOn() && /^\/api\/mock-images\/[\w/.-]+$/.test(u)), "ลิงก์รูปต้องขึ้นต้นด้วย http:// หรือ https://"),
 });
+
+/** Owner only. The browser has already shrunk the photo; the server re-checks type and size before storing it. */
+export async function uploadMenuImageAction(fd: FormData): Promise<UploadResult> {
+  await requireRole("OWNER");
+  return uploadMenuImage(fd.get("file"), text(fd, "menuId") || null);
+}
 
 export async function saveItemAction(_p: ActionState, fd: FormData): Promise<ActionState> {
   await requireRole("OWNER");
@@ -74,6 +83,7 @@ export async function saveItemAction(_p: ActionState, fd: FormData): Promise<Act
   // Options exist for booth items only.
   const opts = area === "event" ? parseOptionsText(text(fd, "options")) : { ok: true as const, groups: [] };
   if (!opts.ok) return fail(opts.error);
+  const before = id ? (await prisma.menuItem.findUnique({ where: { id }, select: { imageUrl: true } }))?.imageUrl ?? null : null;
   return run("/shop/stock", async () => {
     const savedId = await catalog.saveItem(id, {
       name: parsed.data.name,
@@ -89,12 +99,18 @@ export async function saveItemAction(_p: ActionState, fd: FormData): Promise<Act
       options: opts.groups,
     });
     if (trackStock && stock !== null) await catalog.changeStock(savedId, "ADJUST", stock, "ตั้งจากหน้าเมนู");
+    // Replaced or removed photo: drop the old file (only ever one of ours; best effort).
+    if (before && before !== (parsed.data.imageUrl || null)) await deleteImageByUrl(before);
   }, "บันทึกเมนูแล้ว");
 }
 
 export async function deleteItemAction(id: string): Promise<ActionState> {
   await requireRole("OWNER");
-  return run("/shop/stock", () => catalog.deleteItem(String(id)), "ลบเมนูแล้ว");
+  return run("/shop/stock", async () => {
+    const before = (await prisma.menuItem.findUnique({ where: { id: String(id) }, select: { imageUrl: true } }))?.imageUrl ?? null;
+    await catalog.deleteItem(String(id));
+    await deleteImageByUrl(before);
+  }, "ลบเมนูแล้ว");
 }
 
 /* ---------------- booths ---------------- */

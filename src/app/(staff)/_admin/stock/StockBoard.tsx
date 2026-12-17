@@ -39,16 +39,16 @@ export function StockBoard({ items, moves, isBooth }: { items: Item[]; moves: Mo
 
   return (
     <>
-      <div className="grid min-w-0 grid-cols-1 gap-6 min-[1200px]:grid-cols-[minmax(0,1fr)_25rem] min-[1200px]:items-start">
+      <div className="grid min-w-0 grid-cols-1 gap-6 min-[1200px]:grid-cols-[minmax(0,1fr)_25rem] min-[1200px]:items-start 2xl:grid-cols-[minmax(0,1fr)_clamp(380px,24vw,420px)]">
         <div className="min-w-0">
           {isBooth && booths.length > 1 && (
-            <div className="mb-3 flex gap-2 overflow-x-auto" role="group" aria-label="บูธ">
+            <div className="hscroll mb-3 flex gap-2 overflow-x-auto" role="group" aria-label="บูธ">
               {["all", ...booths].map((b) => (
                 <button key={b} type="button" className="chip shrink-0" aria-pressed={booth === b} onClick={() => setBooth(b)}>{b === "all" ? "ทุกบูธ" : b}</button>
               ))}
             </div>
           )}
-          <div className="mb-4 flex gap-2 overflow-x-auto" role="group" aria-label="กรอง">
+          <div className="hscroll mb-4 flex gap-2 overflow-x-auto" role="group" aria-label="กรอง">
             {([["all", "ทั้งหมด"], ["low", `ใกล้หมด (≤ ${LOW_STOCK})`], ["out", "หมดแล้ว"]] as const).map(([k, label]) => (
               <button key={k} type="button" className="chip shrink-0 whitespace-nowrap" aria-pressed={filter === k} onClick={() => setFilter(k)}>{label} <span className="num">{count(k)}</span></button>
             ))}

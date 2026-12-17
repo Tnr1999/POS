@@ -6,12 +6,13 @@ import { PageHeader } from "@/components/PageHeader";
 import { addDays, salesReport, todayInShop } from "@/server/reports";
 import { Dashboard, Panel } from "@/components/Dashboard";
 import { CashCount } from "./CashCount";
+import { DatePick } from "./DatePick";
 import { DiffText } from "@/app/(staff)/event/[id]/summary/BoothClose";
 import { closesBetween } from "@/server/closing";
 import { auditBetween, salesByPerson } from "@/server/audit";
 import { dateTime } from "@/lib/time";
 import type { ReportArea } from "@/server/reports";
-import { PageContainer } from "@/components/ui";
+import { Badge, PageContainer } from "@/components/ui";
 
 const ymd = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -46,6 +47,9 @@ export async function ReportView({ area, searchParams }: { area: ReportArea; sea
     area === "event" ? salesByPerson(from, to, boothId) : Promise.resolve([]),
     area === "event" ? auditBetween(from, to, boothId) : Promise.resolve([]),
   ]);
+  // per booth and day, the most recent count is the one that counts; older ones are shown faded
+  const latestClose = new Map<string, string>();
+  for (const c of [...closes].sort((a, b) => +new Date(a.createdAt) - +new Date(b.createdAt))) latestClose.set(`${c.boothId}|${c.day}`, c.id);
   const boothName = new Map(booths.map((b) => [b.id as string | null, b.name]));
   const base = `/${area}/reports`;
   // Keeps the chosen period when switching booth, and the booth when switching period.
@@ -61,37 +65,29 @@ export async function ReportView({ area, searchParams }: { area: ReportArea; sea
   const scope = area === "shop" ? "ร้านอาหาร" : boothId ? boothName.get(boothId) : "ทุกบูธ";
 
   return (
-    <PageContainer width="lg" style={boothId ? boothStyle(booths.find((b) => b.id === boothId)?.prefix) : undefined}>
+    <PageContainer width="report" style={boothId ? boothStyle(booths.find((b) => b.id === boothId)?.prefix) : undefined}>
       <PageHeader
         title="สรุปยอดขาย"
         hint={<span className="num">{scope} · {period}</span>}
       />
 
-      <nav className="flex flex-wrap gap-2" aria-label="ช่วงเวลา">
+      <nav className="hscroll -mx-4 flex gap-2 overflow-x-auto px-4 py-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0" aria-label="ช่วงเวลา">
         {chips.map(([k, label]) => (
-          <Link key={k} href={href({ range: k })} aria-pressed={key === k} className="chip">{label}</Link>
+          <Link key={k} href={href({ range: k })} aria-pressed={key === k} className="chip shrink-0">{label}</Link>
         ))}
-        <details className="group relative">
-          <summary className={`chip cursor-pointer list-none [&::-webkit-details-marker]:hidden`} aria-pressed={key === "custom"}>เลือกวันที่</summary>
-          <form className="absolute left-0 top-full z-10 mt-2 flex flex-wrap items-end gap-2 rounded-2xl border border-line bg-slip p-4 shadow-[var(--shadow-overlay)]" action={base}>
-            {boothId && <input type="hidden" name="booth" value={boothId} />}
-            <div><label className="label" htmlFor="from">ตั้งแต่</label><input id="from" name="from" type="date" className="field" defaultValue={from} max={today} /></div>
-            <div><label className="label" htmlFor="to">ถึง</label><input id="to" name="to" type="date" className="field" defaultValue={to} max={today} /></div>
-            <button className="btn btn-brand">ดู</button>
-          </form>
-        </details>
+        <DatePick action={base} booth={boothId} from={from} to={to} max={today} active={key === "custom"} />
       </nav>
       {booths.length > 0 && (
-        <nav className="mt-3 flex flex-wrap gap-2" aria-label="บูธ">
-          <Link href={href({ booth: null })} aria-pressed={!boothId} className="chip">ทุกบูธ</Link>
+        <nav className="hscroll -mx-4 mt-2 flex gap-2 overflow-x-auto px-4 py-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0" aria-label="บูธ">
+          <Link href={href({ booth: null })} aria-pressed={!boothId} className="chip shrink-0">ทุกบูธ</Link>
           {booths.map((b) => (
-            <Link key={b.id} href={href({ booth: b.id })} aria-pressed={boothId === b.id} className="chip">{b.name}</Link>
+            <Link key={b.id} href={href({ booth: b.id })} aria-pressed={boothId === b.id} className="chip shrink-0">{b.name}</Link>
           ))}
         </nav>
       )}
 
       <div className="mt-5 space-y-3 md:space-y-4">
-        <Dashboard r={r} period={period} />
+        <Dashboard r={r} period={period} showTable={area === "shop"} />
 
         {(r.discount > 0 || r.service > 0) && (
           <Panel title="ส่วนลดและค่าบริการ">
@@ -156,8 +152,8 @@ export async function ReportView({ area, searchParams }: { area: ReportArea; sea
             ) : (
               <ul className="num divide-y divide-line">
                 {closes.map((c) => (
-                  <li key={c.id} className="flex flex-wrap items-baseline gap-x-4 gap-y-0.5 py-2">
-                    <span className="min-w-0 flex-1">{boothName.get(c.boothId) ?? "บูธที่ลบแล้ว"} <span className="text-ink-faint">· {c.day} · {dateTime(c.createdAt)}{c.staffName ? ` · ${c.staffName}` : ""}</span>{c.note && <span className="block text-sm text-ink-soft">{c.note}</span>}</span>
+                  <li key={c.id} className={`flex flex-wrap items-baseline gap-x-4 gap-y-0.5 py-2 ${latestClose.get(`${c.boothId}|${c.day}`) === c.id ? "" : "opacity-60"}`}>
+                    <span className="min-w-0 flex-1">{boothName.get(c.boothId) ?? "บูธที่ลบแล้ว"}{latestClose.get(`${c.boothId}|${c.day}`) === c.id && <Badge tone="ok" className="ml-2">ล่าสุด</Badge>} <span className="text-ink-faint">· {c.day} · {dateTime(c.createdAt)}{c.staffName ? ` · ${c.staffName}` : ""}</span>{c.note && <span className="block text-sm text-ink-soft">{c.note}</span>}</span>
                     <span className="text-sm text-ink-faint">ควรมี ฿{baht(c.expected)} · นับได้ ฿{baht(c.counted)}</span>
                     <DiffText diff={c.diff} className="w-28 text-right" />
                   </li>

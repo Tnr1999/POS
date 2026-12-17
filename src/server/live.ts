@@ -23,7 +23,7 @@ export async function liveVersion(): Promise<string> {
 }
 
 const itemSelect = {
-  id: true, name: true, price: true, qty: true, note: true, status: true, source: true, createdAt: true, ...stationSelect,
+  id: true, name: true, price: true, qty: true, note: true, status: true, source: true, createdAt: true, updatedAt: true, ...stationSelect,
 } as const;
 
 export async function boardData() {
@@ -45,7 +45,7 @@ export async function boardData() {
       id: o.id, no: o.no, type: o.type, note: o.note, tableId: o.tableId,
       tableName: o.table?.name ?? null,
       createdAt: o.createdAt.toISOString(),
-      items: o.items.map(({ menuItem: _m, ...it }) => ({ ...it, station: stationOf({ menuItem: _m }), createdAt: it.createdAt.toISOString() })),
+      items: o.items.map(({ menuItem: _m, ...it }) => ({ ...it, station: stationOf({ menuItem: _m }), createdAt: it.createdAt.toISOString(), updatedAt: it.updatedAt.toISOString() })),
     })),
   };
 }
@@ -83,15 +83,20 @@ export async function customerData(token: string) {
       where: { tableId: table.id, status: "OPEN" },
       select: {
         id: true,
-        items: { where: { status: { not: "CANCELLED" } }, orderBy: { createdAt: "asc" }, select: { id: true, name: true, price: true, qty: true, status: true } },
+        items: { where: { status: { not: "CANCELLED" } }, orderBy: { createdAt: "asc" }, select: { id: true, name: true, price: true, qty: true, status: true, note: true, createdAt: true } },
       },
     }),
     prisma.menuItem.findMany({ where: { active: true, trackStock: true }, select: { id: true, stock: true } }),
   ]);
   return {
     table,
-    order,
+    order: order && { id: order.id, items: order.items.map((i) => ({ ...i, createdAt: i.createdAt.toISOString() })) },
     stock: Object.fromEntries(tracked.map((t) => [t.id, t.stock])) as Record<string, number>,
   };
 }
 export type CustomerData = NonNullable<Awaited<ReturnType<typeof customerData>>>;
+
+/** Dishes the kitchen has finished that nobody has carried out yet (shop only: booths hand over at once). Drives the red count on the rail. */
+export async function readyCount(): Promise<number> {
+  return prisma.orderItem.count({ where: { status: "READY", order: { status: "OPEN" } } });
+}

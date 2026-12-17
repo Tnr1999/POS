@@ -8,7 +8,7 @@ import { Keypad } from "@/components/Keypad";
 import { Sheet } from "@/components/Sheet";
 import { Stepper } from "@/components/Stepper";
 import { OnlineBanner } from "@/components/OnlineBanner";
-import { CategoryTiles, MenuCard } from "@/components/pos/MenuCard";
+import { CategoryTiles, MenuCard, ViewToggle, menuGridClass, useMenuView } from "@/components/pos/MenuCard";
 import { BoothTint } from "@/components/BoothTint";
 import { IconCheck, IconPrint, IconSearch } from "@/components/icons";
 import { baht, parseBaht } from "@/lib/money";
@@ -83,6 +83,7 @@ export function BoothPos({ initial, shop, sellerName }: { initial: Initial; shop
   const needle = q.trim().toLowerCase();
   const lowItems = data.items.filter((i) => i.trackStock && isLow(i.stock)).sort((a, b) => a.stock - b.stock);
   const shown = data.items.filter((i) => (cat === "all" || i.categoryId === cat) && (!needle || i.name.toLowerCase().includes(needle)));
+  const view = useMenuView(data.items);
   const addLine = (itemId: string, picks: Pick[]) => {
     setCleared(null);
     const key = lineKey(itemId, picks);
@@ -100,13 +101,13 @@ export function BoothPos({ initial, shop, sellerName }: { initial: Initial; shop
     <>
       <OnlineBanner stale={stale} />
       <BoothTint prefix={data.booth.prefix} />
-      <div className="lg:grid lg:grid-cols-[1fr_21.25rem] 2xl:mx-auto 2xl:max-w-[80rem] 2xl:grid-cols-[1fr_23.75rem]" style={boothStyle(data.booth.prefix)}>
+      <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_min(21.25rem,40vw)] 2xl:grid-cols-[minmax(0,1fr)_clamp(340px,22vw,420px)]" style={boothStyle(data.booth.prefix)}>
         <section className="min-w-0 px-4 pb-[calc(var(--nav-h)+6rem)] pt-3 lg:px-6 lg:pb-8 short:pb-24 short:pt-2">
           <header>
             <div className="flex items-center gap-2">
               <h1 className="min-w-0 truncate text-xl font-semibold leading-tight lg:text-2xl">{data.booth.name}</h1>
               <Link href="/event?pick=1" className="btn btn-sm shrink-0 !px-3" aria-label={`บูธ ${data.booth.name} เปลี่ยนบูธ`}><span className="bg-booth num grid h-6 min-w-6 place-items-center rounded px-1 text-sm font-bold" aria-hidden="true">{data.booth.prefix}</span>เปลี่ยน ▾</Link>
-              <p className="ml-auto shrink-0 text-right leading-tight"><span className="block text-xs text-ink-soft">คิวถัดไป</span><span className="num display block text-2xl font-bold">{data.nextQueue}</span></p>
+              <p className="ml-auto shrink-0 text-right leading-tight lg:hidden"><span className="block text-xs text-ink-soft">คิวถัดไป</span><span className="num display block text-2xl font-bold">{data.nextQueue}</span></p>
             </div>
             <div className="num flex flex-wrap items-center gap-x-3 text-[0.8125rem] leading-5 text-ink-soft" suppressHydrationWarning>
               <span className="max-sm:hidden">{shopClock(now)}</span>
@@ -126,11 +127,12 @@ export function BoothPos({ initial, shop, sellerName }: { initial: Initial; shop
             </p>
           )}
 
-          <div className="mt-3 flex items-center gap-2">
-            <div className="relative min-w-0 flex-1">
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <div className="relative min-w-0 flex-1 basis-36">
               <IconSearch width={20} height={20} aria-hidden="true" className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-ink-faint" />
               <input className="field !pl-12" type="search" placeholder="ค้นหาเมนู…" aria-label="ค้นหาเมนู" value={q} onChange={(e) => setQ(e.target.value)} />
             </div>
+            {view.hasImages && <ViewToggle photo={view.photo} setView={view.setView} />}
             <button className="btn shrink-0" onClick={() => setBills(true)}>บิลล่าสุด</button>
           </div>
 
@@ -143,12 +145,12 @@ export function BoothPos({ initial, shop, sellerName }: { initial: Initial; shop
           ) : shown.length === 0 ? (
             <p className="mt-8 text-center text-ink-faint">ไม่พบเมนูที่ค้นหา</p>
           ) : (
-            <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,6.5rem),1fr))] gap-2 lg:grid-cols-[repeat(auto-fill,minmax(7.5rem,1fr))] lg:gap-3 2xl:grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))]">
+            <ul className={menuGridClass(view.photo)}>
               {shown.map((it) => {
                 const n = inCart(it.id);
                 return (
                   <li key={it.id}>
-                    <MenuCard item={it} categories={data.categories} qty={n} hint={it.options.length > 0 ? "เลือกตัวเลือกได้" : undefined} maxed={it.trackStock && n >= it.stock} onAdd={() => add(it.id)} />
+                    <MenuCard photo={view.photo} item={it} categories={data.categories} qty={n} hint={it.options.length > 0 ? "เลือกตัวเลือกได้" : undefined} maxed={it.trackStock && n >= it.stock} onAdd={() => add(it.id)} />
                   </li>
                 );
               })}
@@ -396,7 +398,7 @@ function PaySheet({ boothId, lines, subtotal, shop, onClose, onSold, onFail }: {
               ส่วนลด
               <input id="discount" className={`field num !min-h-11 !w-24 text-right${activeRing("discount")}`} inputMode="none" onFocus={() => setFocused("discount")} value={discountText} onChange={(e) => setDiscountText(e.target.value)} placeholder="0" />
             </label>
-            <div className="flex min-w-0 flex-1 gap-2 overflow-x-auto md:flex-none md:flex-wrap md:overflow-visible" role="group" aria-label="ส่วนลดด่วน">
+            <div className="hscroll flex min-w-0 flex-1 gap-2 overflow-x-auto md:flex-none md:flex-wrap md:overflow-visible" role="group" aria-label="ส่วนลดด่วน">
               {[500, 1000, 2000].map((v) => (
                 <button key={v} type="button" className={`btn btn-sm num shrink-0 ${discount === v ? "btn-brand" : ""}`} onClick={() => setDiscountText(String(v / 100))}>−฿{baht(v)}</button>
               ))}
@@ -439,8 +441,8 @@ function PaySheet({ boothId, lines, subtotal, shop, onClose, onSold, onFail }: {
         <div className="mt-5 text-center short:!mt-0 short:col-start-2 short:row-span-2 short:row-start-1">
           {payload ? (
             <>
-              <div className="mx-auto w-fit rounded-lg border border-line bg-white p-3">
-                <QrSvg text={payload} label={`QR พร้อมเพย์ ยอด ${baht(t.total)} บาท`} className="h-64 w-64 [&>svg]:h-full [&>svg]:w-full" />
+              <div className="mx-auto w-fit rounded-lg border border-line bg-white p-3 short:p-2">
+                <QrSvg text={payload} label={`QR พร้อมเพย์ ยอด ${baht(t.total)} บาท`} className="h-64 w-64 short:h-40 short:w-40 [&>svg]:h-full [&>svg]:w-full" />
               </div>
               <p className="mt-2 text-sm text-ink-faint">ให้ลูกค้าสแกน ดูว่าเงินเข้าแล้วค่อยกดยืนยัน</p>
             </>

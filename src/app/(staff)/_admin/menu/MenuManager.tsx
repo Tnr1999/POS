@@ -1,7 +1,9 @@
 "use client";
 
-import { useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ItemIcon, CategoryIcon } from "@/components/FoodIcon";
+import { MenuImg } from "@/components/MenuImg";
+import { distinctIconIds } from "@/lib/foodIcon";
 import { IconAll, IconChevronRight, IconPlus, IconSearch } from "@/components/icons";
 import { PageHeader } from "@/components/PageHeader";
 import { Sheet } from "@/components/Sheet";
@@ -17,28 +19,37 @@ type Cat = { id: string; name: string; station?: Station };
 type Booth = { id: string; name: string; prefix: string };
 type Item = { id: string; name: string; description: string | null; price: number; imageUrl: string | null; active: boolean; trackStock: boolean; stock: number; categoryId: string | null; station?: Station | null; boothId: string | null; options?: unknown };
 
-/** The page is two panes from 1024px (list | form) and a bottom sheet below it; this tells which. */
-function useWide() {
-  return useSyncExternalStore(
-    (cb) => { const m = window.matchMedia("(min-width: 1024px)"); m.addEventListener("change", cb); return () => m.removeEventListener("change", cb); },
-    () => window.matchMedia("(min-width: 1024px)").matches,
-    () => false,
-  );
+/** Two panes (list | form) when the page body is at least this wide in rem, a bottom sheet below it. rem, not px: with larger text the panes would be too cramped at the same pixel width. */
+const TWO_PANE_REM = 52;
+function useWide(ref: React.RefObject<HTMLElement | null>) {
+  const [wide, setWide] = useState(false);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const measure = () => setWide(el.clientWidth >= TWO_PANE_REM * parseFloat(getComputedStyle(document.documentElement).fontSize));
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [ref]);
+  return wide;
 }
 
 /** Menu admin for one area. List with search and filter pills; editing is a side pane on wide screens, a sheet otherwise. */
-export function MenuManager({ area, items, categories, booths }: { area: "shop" | "event"; items: Item[]; categories: Cat[]; booths: Booth[] }) {
-  const wide = useWide();
+export function MenuManager({ area, items, categories, booths, canUpload = false }: { area: "shop" | "event"; items: Item[]; categories: Cat[]; booths: Booth[]; canUpload?: boolean }) {
+  const paneBox = useRef<HTMLDivElement>(null);
+  const wide = useWide(paneBox);
   const [q, setQ] = useState("");
   const [filter, setFilter] = useState("all");
   const [sel, setSel] = useState<string | null>(null); // item id, "new", or null
   const catOf = (id: string | null) => categories.find((c) => c.id === id);
   const boothOf = (id: string | null) => booths.find((b) => b.id === id);
 
+  const iconed = distinctIconIds(categories);
   const pills: { id: string; label: string; n: number; lead: React.ReactNode }[] = area === "shop"
     ? [
         { id: "all", label: "ทั้งหมด", n: items.length, lead: <IconAll width={18} height={18} /> },
-        ...categories.map((c) => ({ id: c.id, label: c.name, n: items.filter((i) => i.categoryId === c.id).length, lead: <CategoryIcon name={c.name} station={c.station} width={18} height={18} /> })),
+        ...categories.map((c) => ({ id: c.id, label: c.name, n: items.filter((i) => i.categoryId === c.id).length, lead: iconed.has(c.id) ? <CategoryIcon name={c.name} station={c.station} width={18} height={18} /> : null })),
         ...(items.some((i) => !i.categoryId) ? [{ id: "none", label: "ไม่มีหมวด", n: items.filter((i) => !i.categoryId).length, lead: <IconAll width={18} height={18} /> }] : []),
       ]
     : [
@@ -54,31 +65,32 @@ export function MenuManager({ area, items, categories, booths }: { area: "shop" 
     return filter === "none" ? !i.categoryId : i.categoryId === filter;
   });
   const closed = items.filter((i) => !i.active).length;
+  const withPhoto = items.filter((i) => !!i.imageUrl).length;
   const current = sel && sel !== "new" ? items.find((i) => i.id === sel) ?? null : null;
   const close = () => setSel(null);
 
   const form = sel === "new"
-    ? <ItemForm key="new" area={area} categories={categories} booths={booths} defaultBoothId={area === "event" && filter !== "all" ? filter : undefined} onDone={close} />
-    : current ? <div className="grid gap-4"><ItemForm key={current.id} area={area} categories={categories} booths={booths} item={current} onDone={wide ? undefined : close} /><div className="border-t border-line pt-3"><DeleteItem id={current.id} name={current.name} /></div></div> : null;
+    ? <ItemForm key="new" canUpload={canUpload} area={area} categories={categories} booths={booths} defaultBoothId={area === "event" && filter !== "all" ? filter : undefined} onDone={close} />
+    : current ? <div className="grid gap-4"><ItemForm key={current.id} canUpload={canUpload} area={area} categories={categories} booths={booths} item={current} onDone={wide ? undefined : close} /><div className="border-t border-line pt-3"><DeleteItem id={current.id} name={current.name} /></div></div> : null;
 
   return (
-    <PageContainer width="xl">
+    <PageContainer width="wide">
       <PageHeader
         title="เมนู"
-        hint={`${items.length} รายการ${closed > 0 ? ` · ปิดขาย ${closed}` : ""}`}
+        hint={`${items.length} รายการ${withPhoto > 0 ? ` · มีรูป ${withPhoto}` : ""}${closed > 0 ? ` · ปิดขาย ${closed}` : ""}`}
         actions={<button type="button" className="btn btn-brand" onClick={() => setSel("new")} disabled={area === "event" && booths.length === 0}><IconPlus width={20} height={20} aria-hidden="true" /> เพิ่มเมนู</button>}
       />
 
       {area === "event" && booths.length === 0 ? (
         <EmptyState title="ยังไม่มีบูธ" hint="ไปสร้างบูธที่หน้า “บูธ” ก่อน แล้วค่อยเพิ่มเมนู" />
       ) : (
-        <div className="lg:grid lg:grid-cols-[minmax(22rem,26rem)_1fr] lg:items-start lg:gap-8">
+        <div ref={paneBox} className="@container"><div className="@min-[52rem]:grid @min-[52rem]:grid-cols-[minmax(min(22rem,40%),min(26rem,45%))_minmax(0,1fr)] 2xl:@min-[52rem]:grid-cols-[clamp(400px,26vw,480px)_minmax(0,1fr)] @min-[52rem]:items-start @min-[52rem]:gap-8">
           <div className="min-w-0">
             <div className="relative">
               <IconSearch width={20} height={20} aria-hidden="true" className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-ink-faint" />
               <input className="field !pl-12" type="search" placeholder="ค้นหาเมนู…" aria-label="ค้นหาเมนู" value={q} onChange={(e) => setQ(e.target.value)} />
             </div>
-            <div className="-mx-4 mt-3 flex gap-2 overflow-x-auto px-4 py-1 lg:mx-0 lg:px-0" role="tablist" aria-label="กรอง">
+            <div className="hscroll -mx-4 mt-3 flex gap-2 overflow-x-auto px-4 py-1 lg:mx-0 lg:px-0" role="tablist" aria-label="กรอง">
               {pills.map((p) => (
                 <button key={p.id} role="tab" aria-selected={filter === p.id} onClick={() => setFilter(p.id)}
                   className={`inline-flex h-11 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-4 text-sm font-medium transition-colors ${filter === p.id ? "bg-ink text-paper" : "bg-slip text-ink-soft ring-1 ring-line-strong hover:text-ink"}`}>
@@ -99,13 +111,9 @@ export function MenuManager({ area, items, categories, booths }: { area: "shop" 
                   return (
                     <li key={it.id}>
                       <button type="button" onClick={() => setSel(it.id)} aria-current={on ? "true" : undefined}
-                        className={`flex min-h-16 w-full items-center gap-3 border-l-4 py-2 pl-3 pr-3 text-left transition-colors hover:bg-paper-deep ${on ? "border-brand bg-paper-deep" : "border-transparent"} ${it.active ? "" : "bg-paper-deep text-ink-soft"}`}>
-                        {it.imageUrl ? (
-                          // eslint-disable-next-line @next/next/no-img-element
-                          <img src={it.imageUrl} alt="" width={40} height={40} loading="lazy" className="h-10 w-10 shrink-0 rounded-md object-cover" />
-                        ) : (
-                          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-md bg-paper-deep text-ink-soft" aria-hidden="true"><ItemIcon item={it} categories={categories} width={22} height={22} /></span>
-                        )}
+                        className={`flex min-h-[4.5rem] w-full items-center gap-3 lg:min-h-16 border-l-4 py-2 pl-3 pr-3 text-left transition-colors hover:bg-paper-deep ${on ? "border-brand bg-paper-deep" : "border-transparent"} ${it.active ? "" : "bg-paper-deep text-ink-soft"}`}>
+                        <MenuImg src={it.imageUrl} width={52} height={52} className="h-[3.25rem] w-[3.25rem] shrink-0 rounded-md object-cover lg:h-10 lg:w-10"
+                          fallback={<span className="grid h-[3.25rem] w-[3.25rem] shrink-0 place-items-center rounded-md bg-paper-deep text-ink-faint lg:h-10 lg:w-10" aria-hidden="true"><ItemIcon item={it} categories={categories} width={22} height={22} /></span>} />
                         <span className="min-w-0 flex-1">
                           <span className="block truncate text-[0.9375rem] font-medium">{it.name}</span>
                           <span className="flex min-w-0 items-center gap-1.5 text-sm text-ink-soft">
@@ -122,11 +130,11 @@ export function MenuManager({ area, items, categories, booths }: { area: "shop" 
                 })}
               </ul>
             )}
-            <div className="mt-6 flex justify-center lg:justify-start"><CategoryManager categories={categories} withStation={area === "shop"} area={area} /></div>
+            <div className="mt-6 flex justify-center @min-[52rem]:justify-start"><CategoryManager categories={categories} withStation={area === "shop"} area={area} /></div>
           </div>
 
           {/* ≥1024: the form sits beside the list */}
-          <aside className="hidden lg:sticky lg:top-6 lg:block" aria-label="แก้ไขเมนู">
+          <aside className="hidden min-w-0 @min-[52rem]:sticky @min-[52rem]:top-6 @min-[52rem]:block 2xl:max-w-[45rem]" aria-label="แก้ไขเมนู">
             {form ? (
               <div className="card p-5">
                 <h2 className="mb-4 text-lg font-semibold">{sel === "new" ? "เพิ่มเมนูใหม่" : current?.name}</h2>
@@ -136,7 +144,7 @@ export function MenuManager({ area, items, categories, booths }: { area: "shop" 
               <div className="empty">เลือกเมนูทางซ้ายเพื่อแก้ไข หรือกด “เพิ่มเมนู”</div>
             )}
           </aside>
-        </div>
+        </div></div>
       )}
 
       {/* <1024: the same form in a bottom sheet */}

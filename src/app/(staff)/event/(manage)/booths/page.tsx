@@ -12,14 +12,14 @@ export default async function BoothsAdmin() {
   await requireRole("OWNER");
   const booths = await listBooths();
   return (
-    <PageContainer width="lg">
+    <PageContainer width="doc">
       <PageHeader
         title="บูธ"
         hint="แต่ละบูธมีเมนู เลขคิว และยอดขายแยกกัน เพิ่มบูธแล้วไปเพิ่มเมนูที่หน้า “เมนู” จากนั้นเปิดหน้า “ขาย” บนเครื่องของบูธนั้น"
         actions={<AddBooth />}
       />
-      <ul className="card divide-y divide-line overflow-hidden lg:max-w-3xl">
-        {booths.length === 0 && <li className="px-4 py-8 text-center text-ink-faint">ยังไม่มีบูธ</li>}
+      <ul className="grid gap-3 lg:grid-cols-2">
+        {booths.length === 0 && <li className="card px-4 py-8 text-center text-ink-faint lg:col-span-2">ยังไม่มีบูธ</li>}
         {booths.map((b) => <BoothRow key={b.id} booth={{ id: b.id, name: b.name, prefix: b.prefix, active: b.active }} menuCount={b._count.items} />)}
       </ul>
     </PageContainer>

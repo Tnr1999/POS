@@ -8,7 +8,7 @@ import { PageContainer } from "@/components/ui";
 export async function StockView({ area }: { area: "shop" | "event" }) {
   const { items, movements } = await stockOverview(area);
   return (
-    <PageContainer width="xl">
+    <PageContainer width="tool">
       <PageHeader
         title={area === "shop" ? "สต็อก" : "สต็อกบูธ"}
         hint={<>ตัดให้อัตโนมัติเมื่อขาย และคืนให้เมื่อยกเลิกบิล ของหมดแล้วจะขึ้นว่า “หมดแล้ว” ทันที เปิดตัดสต็อกของเมนูใหม่ได้ที่ <Link href={`/${area}/menu`} className="inline-flex min-h-11 items-center font-medium underline">หน้าเมนู</Link></>}

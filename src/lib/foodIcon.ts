@@ -24,3 +24,9 @@ export function iconForItem(item: { name: string; categoryId?: string | null; st
   const cat = item.categoryId ? categories.find((c) => c.id === item.categoryId) : undefined;
   return match(CATEGORY_RULES, cat?.name) ?? match(DISH_RULES, item.name) ?? ((item.station ?? cat?.station) === "BAR" ? "cup" : "rice");
 }
+
+/** Ids of the categories whose icon no other category shares. Repeated icons tell nothing apart, so pills show only these. */
+export function distinctIconIds(cats: { id: string; name?: string | null; station?: string | null }[]): Set<string> {
+  const kinds = cats.map((c) => foodIcon(c.name, c.station));
+  return new Set(cats.filter((_, i) => kinds.filter((k) => k === kinds[i]).length === 1).map((c) => c.id));
+}

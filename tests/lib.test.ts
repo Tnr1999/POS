@@ -4,6 +4,7 @@ import { calcTotals } from "@/lib/totals";
 import { crc16, normalizePromptPayId, promptPayPayload } from "@/lib/promptpay";
 import { areaOfPath, canAccess, canWorkIn, passwordMatches, signSession, verifySession, verifySessionFull } from "@/lib/auth";
 import { hit } from "@/lib/rateLimit";
+import { distinctIconIds } from "@/lib/foodIcon";
 
 describe("money", () => {
   it("formats whole and fractional baht", () => {
@@ -218,5 +219,17 @@ describe("food icons", () => {
     expect(iconForItem({ name: "ข้าวผัด", categoryId: "c2" }, cats)).toBe("cup");
     expect(iconForItem({ name: "อะไรสักอย่าง", categoryId: null, station: "BAR" }, cats)).toBe("cup");
     expect(iconForItem({ name: "อะไรสักอย่าง", categoryId: null }, cats)).toBe("rice");
+  });
+});
+
+describe("category pill icons", () => {
+  it("keeps an icon only where no other category has the same one", () => {
+    const ids = distinctIconIds([
+      { id: "a", name: "จานเดียว" }, { id: "b", name: "กับข้าว" }, { id: "c", name: "อาหาร" },
+      { id: "d", name: "ของหวาน" }, { id: "e", name: "เครื่องดื่ม" },
+    ]);
+    expect(ids.has("d")).toBe(true);
+    expect(ids.has("e")).toBe(true);
+    for (const x of ["a", "b", "c"]) expect(ids.has(x)).toBe(false);
   });
 });

@@ -12,7 +12,6 @@ import { useNow } from "@/lib/useNow";
 import type { BoardItem, BoardOrder } from "@/server/live";
 import { cancelItemAction, cancelOrderAction, stepItemAction } from "./actions";
 
-const NEXT_LABEL = { PENDING: "เริ่มทำ", PREPARING: "ทำเสร็จ", READY: "เสิร์ฟแล้ว", SERVED: "", CANCELLED: "" } as const;
 const LATE_AFTER_MIN = 15;
 
 export function Ticket({ order, href, onPay, refresh }: { order: BoardOrder; href: string; onPay: () => void; refresh: () => Promise<void> }) {
@@ -78,9 +77,9 @@ export function Ticket({ order, href, onPay, refresh }: { order: BoardOrder; hre
             <button
               type="button"
               onClick={() => step(it, "forward")}
-              disabled={it.status === "SERVED" || busy.has(it.id)}
+              disabled={it.status !== "READY" || busy.has(it.id)}
               className="flex min-h-[3.25rem] min-w-0 flex-1 items-center gap-3 rounded-md px-2 py-1.5 text-left enabled:hover:bg-paper-deep disabled:cursor-default"
-              aria-label={it.status === "SERVED" ? `${it.name} ${STATUS_TEXT[it.status]}` : `${it.name} ${STATUS_TEXT[it.status]} — แตะเพื่อ${NEXT_LABEL[it.status]}`}
+              aria-label={it.status === "READY" ? `${it.name} ${STATUS_TEXT[it.status]} — แตะเมื่อเสิร์ฟแล้ว` : `${it.name} ${STATUS_TEXT[it.status]}`}
             >
               <StatusMark status={it.status} size={24} />
               <span className="min-w-0 flex-1">
@@ -90,7 +89,7 @@ export function Ticket({ order, href, onPay, refresh }: { order: BoardOrder; hre
                 {it.note && <span className="block text-sm text-chili-deep">{it.note}</span>}
                 <span className="block text-xs text-ink-faint">
                   {mixed && `${STATION_TEXT[it.station]} · `}{STATUS_TEXT[it.status]}
-                  {it.status !== "SERVED" && ` · แตะ = ${NEXT_LABEL[it.status]}`}
+                  {it.status === "READY" && " · แตะ = เสิร์ฟแล้ว"}
                 </span>
               </span>
               <span className="num shrink-0 text-ink-soft">฿{baht(it.price * it.qty)}</span>
@@ -121,14 +120,14 @@ export function Ticket({ order, href, onPay, refresh }: { order: BoardOrder; hre
       <hr className="rule mx-4" />
 
       <footer className="px-4 py-3">
-        <div className="flex items-end justify-between gap-3">
+        <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
             <p className="text-xs text-ink-faint">รวม</p>
             <p className="num display whitespace-nowrap text-3xl leading-none">฿{baht(subtotal)}</p>
           </div>
           <button className="btn btn-brand btn-lg" onClick={onPay} disabled={subtotal === 0}>คิดเงิน</button>
         </div>
-        <div className="mt-3 flex items-center justify-between gap-2">
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
         <Link className="btn btn-sm" href={href}>
           <IconPlus width={18} height={18} /> เพิ่มรายการ
         </Link>
