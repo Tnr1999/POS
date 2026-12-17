@@ -93,9 +93,9 @@ export function CustomerApp({ token, shopName, menu, initial, extras }: { token:
   const TONE = { PENDING: "neutral", PREPARING: "warn", READY: "info", SERVED: "ok", CANCELLED: "danger" } as const;
 
   return (
-    <div className="mx-auto min-h-dvh max-w-3xl pb-28 min-[900px]:max-w-6xl min-[900px]:pb-10">
+    <div className="mx-auto min-h-dvh max-w-3xl pb-[calc(var(--sab)+6.5rem)] lg:max-w-6xl lg:pb-10">
       <OnlineBanner stale={stale} />
-      <header className="flex items-center justify-between gap-3 px-4 pb-4 pt-6 sm:px-6 min-[900px]:px-8">
+      <header className="flex items-center justify-between gap-3 px-4 pb-4 pt-6 sm:px-6 lg:px-8">
         <div className="min-w-0">
           <p className="hint">เมนูอาหาร</p>
           <h1 className="display truncate text-3xl leading-tight">{shopName}</h1>
@@ -103,17 +103,17 @@ export function CustomerApp({ token, shopName, menu, initial, extras }: { token:
         <Badge tone="sun" className="shrink-0 !min-h-10 !px-4 !text-base">{data.table.name}</Badge>
       </header>
 
-      <div className="sticky top-0 z-30 bg-paper/95 px-4 pb-2 pt-1 backdrop-blur-[2px] sm:px-6 min-[900px]:static min-[900px]:bg-transparent min-[900px]:px-8 min-[900px]:pb-0 min-[900px]:backdrop-blur-none">
-        <div className="min-[900px]:hidden"><div className="seg flex w-full" role="tablist" aria-label="เมนูหรือออเดอร์">
+      <div className="sticky top-0 z-30 bg-paper/95 px-4 pb-2 pt-1 backdrop-blur-[2px] sm:px-6 lg:static lg:bg-transparent lg:px-8 lg:pb-0 lg:backdrop-blur-none">
+        <div className="lg:hidden"><div className="tabs" role="tablist" aria-label="เมนูหรือออเดอร์">
           {([["menu", "เมนู"], ["order", "ออเดอร์ของโต๊ะ"]] as const).map(([k, label]) => (
-            <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className="flex-1 justify-center gap-2">
+            <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className="flex-1 justify-center gap-2 whitespace-nowrap">
               {label}
-              {k === "order" && billItems.length > 0 && <span className="num grid h-6 min-w-6 place-items-center rounded-full bg-brand px-1.5 text-xs font-bold text-onbrand">{billItems.length}</span>}
+              {k === "order" && billItems.length > 0 && <span className="num grid h-6 min-w-6 place-items-center rounded-md bg-brand px-1.5 text-xs font-bold text-onbrand">{billItems.length}</span>}
             </button>
           ))}
         </div></div>
         {sections.length > 1 && tab === "menu" && (
-          <div className="min-[900px]:hidden">
+          <div className="lg:hidden">
             <nav className="-mx-4 mt-3 flex gap-2 overflow-x-auto px-4 pb-1 sm:-mx-6 sm:px-6" aria-label="หมวดหมู่">
               {sections.map((c) => (
                 <a key={c.id} href={`#cat-${c.id}`} className="chip shrink-0">{c.name}</a>
@@ -123,10 +123,10 @@ export function CustomerApp({ token, shopName, menu, initial, extras }: { token:
         )}
       </div>
 
-      <div className="min-[900px]:grid min-[900px]:grid-cols-[minmax(0,1fr)_25rem] min-[900px]:items-start min-[900px]:gap-8 min-[900px]:px-8">
-        <main className={`px-4 sm:max-[899px]:px-6 min-[900px]:px-0 ${tab === "menu" ? "" : "max-[899px]:hidden"}`}>
+      <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_22.5rem] lg:items-start lg:gap-8 lg:px-8">
+        <main className={`px-4 sm:max-lg:px-6 lg:px-0 ${tab === "menu" ? "" : "max-lg:hidden"}`}>
           {sections.length > 1 && (
-            <div className="sticky top-0 z-30 hidden bg-paper py-3 min-[900px]:block">
+            <div className="sticky top-0 z-30 hidden bg-paper py-3 lg:block">
               <nav className="flex gap-2 overflow-x-auto" aria-label="หมวดหมู่ (จอกว้าง)">
                 {sections.map((c) => (
                   <a key={c.id} href={`#cat-${c.id}`} className="chip shrink-0">{c.name}</a>
@@ -138,32 +138,33 @@ export function CustomerApp({ token, shopName, menu, initial, extras }: { token:
           {sections.map((c) => (
             <section key={c.id} id={`cat-${c.id}`} className="scroll-mt-28 pt-6" aria-labelledby={`h-${c.id}`}>
               <h2 id={`h-${c.id}`} className="mb-3 flex items-baseline gap-2 text-xl">{c.name} <span className="num text-sm font-normal text-ink-faint">{c.items.length}</span></h2>
-              <ul className="grid grid-cols-2 gap-3 sm:max-[899px]:grid-cols-3 min-[900px]:grid-cols-[repeat(auto-fill,minmax(11rem,1fr))]">
+              <ul className="grid gap-x-8 md:grid-cols-2 lg:grid-cols-1 min-[1280px]:grid-cols-2 min-[1600px]:grid-cols-3">
                 {c.items.map((it) => {
                   const qty = qtyOf(it.id);
                   const left = stockOf(it.id);
                   const out = left <= 0;
                   return (
-                    <li key={it.id} className={`card flex flex-col items-center p-3 text-center ${qty > 0 ? "!border-brand" : ""}`}>
-                      <span className={`relative grid h-24 w-24 place-items-center overflow-hidden rounded-full bg-sun-wash sm:h-28 sm:w-28 ${out ? "opacity-50 grayscale" : ""}`}>
-                        <ItemIcon item={it} categories={menu.categories} width={56} height={56} className="text-brand" />
+                    <li key={it.id} className={`flex items-center gap-3 border-b border-line py-3 ${qty > 0 ? "border-l-4 border-l-brand pl-3" : ""}`}>
+                      <span className={`relative grid h-[4.5rem] w-[4.5rem] shrink-0 place-items-center overflow-hidden rounded-lg bg-paper-deep ${out ? "opacity-50 grayscale" : ""}`}>
+                        <ItemIcon item={it} categories={menu.categories} width={32} height={32} className="text-brand" />
                         {it.imageUrl && (
                           // eslint-disable-next-line @next/next/no-img-element
-                          <img src={it.imageUrl} alt="" width={112} height={112} loading="lazy" decoding="async" referrerPolicy="no-referrer"
-                            className="absolute inset-0 h-full w-full bg-sun-wash object-cover"
+                          <img src={it.imageUrl} alt="" width={72} height={72} loading="lazy" decoding="async" referrerPolicy="no-referrer"
+                            className="absolute inset-0 h-full w-full bg-paper-deep object-cover"
                             onError={(e) => { e.currentTarget.style.display = "none"; }} />
                         )}
                       </span>
-                      <h3 className={`mt-3 line-clamp-2 min-h-[2.6em] font-medium leading-snug ${out ? "text-ink-faint line-through" : ""}`}>{it.name}</h3>
-                      {it.description ? <p className="line-clamp-2 text-xs leading-snug text-ink-faint">{it.description}</p> : null}
-                      <p className="num display mt-1 text-lg font-bold">฿{baht(it.price)}</p>
-                      <p className="mb-2 min-h-5 text-xs font-semibold text-chili-deep">{out ? "หมดแล้ว" : left <= 3 ? `เหลือ ${left} ที่สุดท้าย` : ""}</p>
-                      <div className="mt-auto">
+                      <div className="min-w-0 flex-1">
+                        <h3 className={`line-clamp-2 font-medium leading-snug ${out ? "text-ink-faint line-through" : ""}`}>{it.name}</h3>
+                        {it.description ? <p className="line-clamp-1 text-sm leading-snug text-ink-faint">{it.description}</p> : null}
+                        <p className="num display mt-0.5 whitespace-nowrap text-lg font-bold">฿{baht(it.price)}{(out || left <= 3) && <span className="ml-2 text-sm font-semibold text-chili-deep">{out ? "หมดแล้ว" : `เหลือ ${left}`}</span>}</p>
+                      </div>
+                      <div className="shrink-0">
                         {qty > 0 ? (
                           <Stepper value={qty} onChange={(n) => setQty(it.id, n)} max={Math.min(left, 20)} label={it.name} />
                         ) : (
-                          <button className="btn btn-sm w-full min-w-28" disabled={out} onClick={() => setQty(it.id, 1)} aria-label={`เพิ่ม ${it.name}`}>
-                            <IconPlus width={18} height={18} aria-hidden="true" /> เพิ่ม
+                          <button className="btn btn-brand !min-h-11 !w-11 !p-0" disabled={out} onClick={() => setQty(it.id, 1)} aria-label={`เพิ่ม ${it.name}`}>
+                            <IconPlus width={22} height={22} aria-hidden="true" />
                           </button>
                         )}
                       </div>
@@ -174,25 +175,22 @@ export function CustomerApp({ token, shopName, menu, initial, extras }: { token:
             </section>
           ))}
         </main>
-        <aside className={`px-4 pt-4 sm:max-[899px]:px-6 min-[900px]:sticky min-[900px]:top-4 min-[900px]:px-0 min-[900px]:pt-6 ${tab === "order" ? "" : "max-[899px]:hidden"}`} aria-label="ออเดอร์ของโต๊ะ">
+        <aside className={`px-4 pt-4 sm:max-lg:px-6 lg:sticky lg:top-4 lg:px-0 lg:pt-6 ${tab === "order" ? "" : "max-lg:hidden"}`} aria-label="ออเดอร์ของโต๊ะ">
           {count > 0 && (
-            <div className="mb-4 hidden min-[900px]:block">
+            <div className="mb-4 hidden lg:block">
               <button className="btn btn-brand btn-lg w-full justify-between" onClick={() => { setError(null); setOpen(true); }}>
-                <span className="flex items-center gap-3">
-                  <span className="num grid h-8 min-w-8 place-items-center rounded-full bg-onbrand px-2 text-base font-bold text-brand">{count}</span>
-                  ดูตะกร้า
-                </span>
+                <span>ดูตะกร้า · {count} ชิ้น</span>
                 <span className="num display text-xl">฿{baht(total)}</span>
               </button>
             </div>
           )}
           {sentNote && (
-            <p role="status" className="mb-4 flex items-center gap-2 rounded-2xl bg-herb-wash px-4 py-3 font-semibold text-herb">
+            <p role="status" className="mb-4 flex items-center gap-2 rounded-lg bg-herb-wash px-4 py-3 font-semibold text-herb">
               <IconCheck width={20} height={20} aria-hidden="true" /> ส่งออเดอร์ให้ครัวแล้ว กำลังเตรียมให้ครับ
             </p>
           )}
           {billItems.length === 0 ? (
-            <EmptyState icon={<IconBag />} title="ยังไม่ได้สั่งอะไร" hint="เลือกเมนูที่อยากทาน แล้วส่งให้ครัวได้เลย" action={<div className="mt-2 min-[900px]:hidden"><button className="btn btn-brand" onClick={() => setTab("menu")}>ไปเลือกเมนู</button></div>} />
+            <EmptyState icon={<IconBag />} title="ยังไม่ได้สั่งอะไร" hint="เลือกเมนูที่อยากทาน แล้วส่งให้ครัวได้เลย" action={<div className="mt-2 lg:hidden"><button className="btn btn-brand" onClick={() => setTab("menu")}>ไปเลือกเมนู</button></div>} />
           ) : (
             <article className="card">
               <header className="flex items-center justify-between gap-3 px-4 pt-4">
@@ -211,10 +209,11 @@ export function CustomerApp({ token, shopName, menu, initial, extras }: { token:
                   </li>
                 ))}
               </ul>
-              <div className="panel m-3 flex items-baseline justify-between px-4 py-3">
+              <div className="mx-4 mt-1 flex items-baseline justify-between border-t-2 border-ink py-3">
                 <span className="display">รวม</span>
                 <span className="num display text-3xl">฿{baht(billTotal)}</span>
               </div>
+              <div className="px-4 pb-1 lg:hidden"><button className="btn w-full" onClick={() => setTab("menu")}>สั่งเพิ่ม</button></div>
               <p className="hint px-4 pb-4">
                 {extras ? "ยังไม่รวมค่าบริการ " : ""}เมื่ออยากชำระเงิน เรียกพนักงานได้เลย
               </p>
@@ -224,14 +223,14 @@ export function CustomerApp({ token, shopName, menu, initial, extras }: { token:
       </div>
 
       {tab === "menu" && count > 0 && (
-        <div className="safe-b fixed min-[900px]:hidden inset-x-0 bottom-0 z-40 mx-auto max-w-3xl px-4 pt-2 sm:px-6">
-          <button className="btn btn-brand btn-lg w-full justify-between" onClick={() => { setError(null); setOpen(true); }}>
-            <span className="flex items-center gap-3">
-              <span className="num grid h-8 min-w-8 place-items-center rounded-full bg-onbrand px-2 text-base font-bold text-brand">{count}</span>
-              ดูตะกร้า
-            </span>
-            <span className="num display text-xl">฿{baht(total)}</span>
-          </button>
+        <div className="no-print safe-b fixed inset-x-0 bottom-0 z-40 border-t border-line bg-slip px-3 pt-2 sm:px-4 lg:hidden">
+          <div className="mx-auto flex max-w-3xl items-center gap-3">
+            <button className="min-h-12 min-w-0 flex-1 text-left" onClick={() => { setError(null); setOpen(true); }} aria-label="ดูตะกร้า">
+              <span className="block truncate text-sm text-ink-soft">{data.table.name} · {count} ชิ้น</span>
+              <span className="num display block text-2xl font-bold leading-tight">฿{baht(total)}</span>
+            </button>
+            <button className="btn btn-brand btn-lg shrink-0" onClick={() => { setError(null); setOpen(true); }}>ดูตะกร้า</button>
+          </div>
         </div>
       )}
 
@@ -241,7 +240,7 @@ export function CustomerApp({ token, shopName, menu, initial, extras }: { token:
         title="ตะกร้าของคุณ"
         footer={
           <div className="space-y-2">
-            {error && <p role="alert" className="rounded-xl bg-chili-wash px-3 py-2 text-sm font-semibold text-chili-deep">{error}</p>}
+            {error && <p role="alert" className="rounded-md bg-chili-wash px-3 py-2 text-sm font-semibold text-chili-deep">{error}</p>}
             <button className="btn btn-brand btn-lg w-full justify-between" onClick={send} disabled={sending || count === 0} aria-busy={sending}>
               <span>{sending ? "กำลังส่ง…" : error ? "ลองส่งอีกครั้ง" : "ส่งออเดอร์ให้ครัว"}</span>
               <span className="num display text-xl">฿{baht(total)}</span>
@@ -258,10 +257,9 @@ export function CustomerApp({ token, shopName, menu, initial, extras }: { token:
               return (
                 <li key={id} className="py-3">
                   <div className="flex items-center gap-3">
-                    <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-sun-wash text-brand" aria-hidden="true"><ItemIcon item={it} categories={menu.categories} width={28} height={28} /></span>
                     <div className="min-w-0 flex-1">
                       <p className="display leading-snug">{it.name}</p>
-                      <p className="num text-sm text-ink-faint">฿{baht(it.price)} × {l.qty} = ฿{baht(it.price * l.qty)}</p>
+                      <p className="num text-sm text-ink-faint">฿{baht(it.price)} × {l.qty} = <span className="font-semibold text-ink">฿{baht(it.price * l.qty)}</span></p>
                     </div>
                     <Stepper value={l.qty} onChange={(n) => setQty(id, n)} max={Math.min(stockOf(id), 20)} label={it.name} />
                   </div>

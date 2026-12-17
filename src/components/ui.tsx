@@ -29,9 +29,9 @@ export function Card({ as: As = "div", className = "", children }: { as?: "div" 
 export function EmptyState({ icon, title, hint, action }: { icon?: ReactNode; title: string; hint?: ReactNode; action?: ReactNode }) {
   return (
     <div className="empty">
-      {icon && <span className="grid h-12 w-12 place-items-center rounded-2xl bg-paper-deep text-ink-soft" aria-hidden="true">{icon}</span>}
+      {icon && <span className="text-ink-faint [&>svg]:h-8 [&>svg]:w-8" aria-hidden="true">{icon}</span>}
       <p className="font-semibold text-ink">{title}</p>
-      {hint && <p className="hint max-w-sm">{hint}</p>}
+      {hint && <p className="hint max-w-sm text-sm">{hint}</p>}
       {action}
     </div>
   );

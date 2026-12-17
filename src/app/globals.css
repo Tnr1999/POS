@@ -283,3 +283,8 @@ dialog.sheet::backdrop { background: rgb(27 29 42 / .5); }
   .no-print { display: none !important; }
   body { background: #fff !important; }
 }
+
+/* wrong PIN: the dots shake once (and stay still when motion is reduced) */
+@keyframes shake { 0%,100% { transform: none; } 20% { transform: translateX(-8px); } 40% { transform: translateX(8px); } 60% { transform: translateX(-5px); } 80% { transform: translateX(5px); } }
+.shake { animation: shake .35s ease-out; }
+@media (prefers-reduced-motion: reduce) { .shake { animation: none; } }
