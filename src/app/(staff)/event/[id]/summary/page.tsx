@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
+import { RememberBooth } from "../../RememberBooth";
 import { BoothTint } from "@/components/BoothTint";
 import { Dashboard } from "@/components/Dashboard";
 import { boothStyle } from "@/lib/boothColor";
@@ -23,15 +23,12 @@ export default async function BoothSummary({ params }: { params: Promise<{ id: s
   return (
     <PageContainer width="lg" style={boothStyle(booth.prefix)}>
       <BoothTint prefix={booth.prefix} />
+      <RememberBooth id={booth.id} name={booth.name} />
       <header className="flex flex-wrap items-center gap-3">
         <span className="display bg-booth grid h-12 w-12 place-items-center rounded-xl text-2xl font-bold" aria-hidden="true">{booth.prefix}</span>
         <div className="mr-auto">
           <h1 className="text-2xl md:text-3xl">{booth.name}</h1>
           <p className="text-sm text-ink-faint">สรุปยอดขายประจำวัน · {today}</p>
-        </div>
-        <div className="seg" role="group" aria-label="มุมมอง">
-          <Link href={`/event/${id}`}>ขาย</Link>
-          <span aria-pressed="true">สรุปยอดวันนี้</span>
         </div>
       </header>
       <div className="mt-5"><Dashboard r={r} period="วันนี้" /></div>

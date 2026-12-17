@@ -149,20 +149,24 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 600; line-height: 1.
   white-space: nowrap; user-select: none;
   transition: background-color .15s ease-out, color .15s ease-out, border-color .15s ease-out, transform .1s ease-out;
 }
-.btn:hover:not(:disabled) { background: var(--color-paper-deep); }
+@media (hover: hover) {
+  .btn:hover:not(:disabled) { background: var(--color-paper-deep); }
+  .btn-ink:hover:not(:disabled), .btn-brand:hover:not(:disabled) { background: var(--color-brand-deep); border-color: var(--color-brand-deep); }
+  .btn-pay:hover:not(:disabled) { background: var(--color-brand-deep); border-color: var(--color-brand-deep); }
+  .btn-danger:hover:not(:disabled) { background: var(--color-chili-wash); }
+  .btn-danger-solid:hover:not(:disabled) { filter: brightness(.92); }
+  .chip:hover { background: var(--color-paper-deep); }
+  .seg > a:hover { color: var(--color-ink); }
+}
 .btn:active:not(:disabled) { transform: scale(.97); }
 .btn:disabled { opacity: .45; }
 .btn[aria-busy="true"] { cursor: progress; }
 /* the dark "do it" button */
 .btn-ink, .btn-brand { background: var(--color-brand); border-color: var(--color-brand); color: var(--color-onbrand); }
-.btn-ink:hover:not(:disabled), .btn-brand:hover:not(:disabled) { background: var(--color-brand-deep); border-color: var(--color-brand-deep); }
 /* money changes hands: the big rose button, like "Charge" on a till */
 .btn-pay { background: var(--color-brand); border-color: var(--color-brand); color: var(--color-onbrand); }
-.btn-pay:hover:not(:disabled) { background: var(--color-brand-deep); border-color: var(--color-brand-deep); }
 .btn-danger { color: var(--color-chili-deep); border-color: var(--color-chili); background: transparent; }
-.btn-danger:hover:not(:disabled) { background: var(--color-chili-wash); }
 .btn-danger-solid { background: var(--color-chili-deep); border-color: var(--color-chili-deep); color: #fff; }
-.btn-danger-solid:hover:not(:disabled) { filter: brightness(.92); }
 .btn-quiet { border-color: transparent; background: transparent; }
 .btn-lg { min-height: 3.5rem; padding: 0 1.25rem; font-size: 1.0625rem; }
 .btn-sm { min-height: 2.75rem; padding: 0 .875rem; font-size: .9375rem; }
@@ -226,11 +230,9 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 600; line-height: 1.
   background: var(--color-slip); border: var(--bw) solid var(--color-edge); color: var(--color-ink);
   font-weight: 500; white-space: nowrap; transition: background-color .15s ease-out, color .15s ease-out;
 }
-.chip:hover { background: var(--color-paper-deep); }
 .chip[aria-pressed="true"], .chip[aria-selected="true"] { background: var(--color-sun); border-color: var(--color-sun); color: var(--color-onsun); font-weight: 600; }
 .seg { display: inline-flex; padding: 4px; gap: 4px; background: var(--color-paper-deep); border-radius: 16px; }
 .seg > * { display: inline-flex; align-items: center; min-height: 2.75rem; padding: 0 1.125rem; border-radius: 12px; font-weight: 500; color: var(--color-ink-soft); transition: background-color .15s ease-out; }
-.seg > a:hover { color: var(--color-ink); }
 .seg > [aria-current="page"], .seg > [aria-pressed="true"], .seg > [aria-selected="true"] { background: var(--color-slip); color: var(--color-ink); font-weight: 600; }
 
 /* ---------- dialog as bottom sheet (mobile) / modal (desktop) ---------- */

@@ -100,9 +100,20 @@ export function CheckoutSheet({ order, latest, shop, onClose, onPaid }: { order:
       footer={
         <div className="space-y-2">
           {error && <p role="alert" className="font-bold text-chili-deep">{error}</p>}
-          <button className="btn btn-pay btn-lg w-full" onClick={confirm} disabled={pending || short || changed}>
+          <div className="flex items-stretch gap-3">
+            {method === "CASH" && <p className="flex min-w-[6.5rem] max-w-[8rem] flex-col justify-center leading-tight" aria-live="polite">
+              {received === null ? (
+                <span className="text-sm text-ink-soft">ไม่กรอก = รับพอดี</span>
+              ) : change >= 0 ? (
+                <><span className="text-sm text-ink-soft">เงินทอน</span> <span className="num display text-2xl text-herb">฿{baht(change)}</span></>
+              ) : (
+                <span className="font-bold text-chili-deep">ยังขาดอีก ฿{baht(-change)}</span>
+              )}
+            </p>}
+          <button className="btn btn-pay btn-lg min-w-0 flex-1" onClick={confirm} disabled={pending || short || changed}>
             {pending ? "กำลังบันทึก…" : `ยืนยันรับเงิน ฿${baht(t.total)}`}
           </button>
+          </div>
         </div>
       }
     >
@@ -143,7 +154,7 @@ export function CheckoutSheet({ order, latest, shop, onClose, onPaid }: { order:
       {method === "CASH" && (
         <div className="mt-5">
           <label htmlFor="received" className="label">รับเงินมา (บาท)</label>
-          <input id="received" className="field num !min-h-14 text-2xl" inputMode="decimal" placeholder={baht(t.total)} value={receivedText} onChange={(e) => setReceivedText(e.target.value)} />
+          <input id="received" className="field num !min-h-14 text-2xl placeholder:font-normal placeholder:text-ink-faint/50" inputMode="decimal" placeholder="รับมาเท่าไร" value={receivedText} onChange={(e) => setReceivedText(e.target.value)} />
           <div className="mt-2 flex flex-wrap gap-2">
             {cashShortcuts(t.total).map((v) => (
               <button key={v} type="button" className="btn btn-sm num" onClick={() => setReceivedText(String(v / 100))}>
@@ -151,13 +162,6 @@ export function CheckoutSheet({ order, latest, shop, onClose, onPaid }: { order:
               </button>
             ))}
           </div>
-          <p className="mt-3 text-lg" aria-live="polite">
-            {received === null ? null : change >= 0 ? (
-              <>เงินทอน <span className="num display text-3xl text-herb">฿{baht(change)}</span></>
-            ) : (
-              <span className="font-bold text-chili-deep">ยังขาดอีก ฿{baht(-change)}</span>
-            )}
-          </p>
         </div>
       )}
 

@@ -122,10 +122,7 @@ export function BoothPos({ initial, shop, sellerName }: { initial: Initial; shop
             </div>
           </header>
 
-          <div className="seg mt-5" role="group" aria-label="มุมมอง">
-            <span aria-pressed="true">ขาย</span>
-            <Link href={`/event/${data.booth.id}/summary`}>สรุปยอดวันนี้</Link>
-          </div>
+          <div className="mt-5" />
 
           {lowItems.length > 0 && (
             <p role="status" className="mt-3 rounded-xl bg-chili-wash px-4 py-2.5 text-sm font-medium text-chili-deep">
@@ -354,22 +351,37 @@ function PaySheet({ boothId, lines, subtotal, shop, onClose, onSold, onFail }: {
       footer={
         <div className="space-y-2">
           {error && <p role="alert" className="font-bold text-chili-deep">{error}</p>}
-          <button className="btn btn-pay btn-lg w-full" onClick={confirm} disabled={pending || short}>
+          <div className="flex items-stretch gap-3">
+            {method === "CASH" && <p className="flex min-w-[6.5rem] max-w-[8rem] flex-col justify-center leading-tight" aria-live="polite">
+              {received === null ? (
+                <span className="text-sm text-ink-soft">ไม่กรอก = รับพอดี</span>
+              ) : change >= 0 ? (
+                <><span className="text-sm text-ink-soft">เงินทอน</span> <span className="num display text-2xl font-bold text-ok">฿{baht(change)}</span></>
+              ) : (
+                <span className="font-bold text-chili-deep">ยังขาดอีก ฿{baht(-change)}</span>
+              )}
+            </p>}
+          <button className="btn btn-pay btn-lg min-w-0 flex-1" onClick={confirm} disabled={pending || short}>
             {pending ? "กำลังบันทึก…" : `ยืนยันรับเงิน ฿${baht(t.total)}`}
           </button>
+          </div>
         </div>
       }
     >
-      <div className="text-center">
-        <p className="text-sm font-semibold text-ink-faint">ยอดที่ต้องจ่าย</p>
-        <p className="num display text-[64px] font-bold leading-none">฿{baht(t.total)}</p>
+      <div className="flex items-center justify-between gap-3 md:block md:text-center">
+        <div>
+          <p className="text-sm font-semibold text-ink-faint">ยอดที่ต้องจ่าย</p>
+          <p className="num display text-4xl font-bold leading-none md:text-[64px]">฿{baht(t.total)}</p>
+        </div>
+        <div className="text-right md:mt-3 md:text-center">
+          <button type="button" className="btn btn-sm btn-quiet" aria-expanded={discountOpen} onClick={() => setDiscountOpen((o) => !o)}>
+            {discountOpen ? "ซ่อนส่วนลด" : t.discount > 0 ? "แก้ส่วนลด" : "ใส่ส่วนลด"}
+          </button>
+        </div>
       </div>
 
-      <div className="mt-3 text-center">
+      <div className="mt-2 text-center md:mt-3">
         {t.discount > 0 && <p className="num text-sm text-ink-soft">ลด ฿{baht(t.discount)} จาก ฿{baht(subtotal)}</p>}
-        <button type="button" className="btn btn-sm btn-quiet" aria-expanded={discountOpen} onClick={() => setDiscountOpen((o) => !o)}>
-          {discountOpen ? "ซ่อนส่วนลด" : t.discount > 0 ? "แก้ส่วนลด" : "ใส่ส่วนลด"}
-        </button>
         {discountOpen && (
           <div className="mt-2 rounded-xl bg-paper-deep p-3">
             <div className="flex flex-wrap justify-center gap-2" role="group" aria-label="ส่วนลดด่วน">
@@ -387,11 +399,11 @@ function PaySheet({ boothId, lines, subtotal, shop, onClose, onSold, onFail }: {
         )}
       </div>
 
-      <fieldset className="mt-5">
-        <legend className="label">วิธีชำระเงิน</legend>
+      <fieldset className="mt-2 md:mt-5">
+        <legend className="label max-md:sr-only">วิธีชำระเงิน</legend>
         <div className="grid grid-cols-2 gap-2">
           {METHODS.map((m) => (
-            <label key={m.id} className={`btn btn-lg cursor-pointer text-center leading-tight has-[:focus-visible]:outline has-[:focus-visible]:outline-[3px] has-[:focus-visible]:outline-[var(--color-focus)] ${method === m.id ? "btn-ink" : ""}`}>
+            <label key={m.id} className={`btn !min-h-11 cursor-pointer text-center md:!min-h-14 leading-tight has-[:focus-visible]:outline has-[:focus-visible]:outline-[3px] has-[:focus-visible]:outline-[var(--color-focus)] ${method === m.id ? "btn-ink" : ""}`}>
               <input type="radio" name="method" value={m.id} checked={method === m.id} onChange={() => setMethod(m.id)} className="sr-only" />
               {m.label}
             </label>
@@ -400,22 +412,15 @@ function PaySheet({ boothId, lines, subtotal, shop, onClose, onSold, onFail }: {
       </fieldset>
 
       {method === "CASH" && (
-        <div className="mt-5 md:grid md:grid-cols-[1fr_20rem] md:items-start md:gap-6">
+        <div className="mt-2 md:mt-5 md:grid md:grid-cols-[1fr_20rem] md:items-start md:gap-6">
           <div>
-          <label htmlFor="received" className="label">รับเงินมา (บาท)</label>
-          <input id="received" className="field num !min-h-14 text-right text-3xl font-bold" inputMode="decimal" placeholder={baht(t.total)} value={receivedText} onChange={(e) => setReceivedText(e.target.value)} />
+          <label htmlFor="received" className="label max-md:sr-only">รับเงินมา (บาท)</label>
+          <input id="received" className="field num !min-h-11 text-right text-3xl font-bold placeholder:font-normal placeholder:text-ink-faint/50 md:!min-h-14" inputMode="decimal" placeholder="รับมาเท่าไร" value={receivedText} onChange={(e) => setReceivedText(e.target.value)} />
           <div className="mt-2 grid grid-cols-4 gap-2">
             {cashShortcuts(t.total).slice(0, 4).map((v) => (
-              <button key={v} type="button" className="btn num font-semibold" onClick={() => setReceivedText(String(v / 100))}>{v === t.total ? "พอดี" : `฿${baht(v)}`}</button>
+              <button key={v} type="button" className="btn num !min-h-11 font-semibold" onClick={() => setReceivedText(String(v / 100))}>{v === t.total ? "พอดี" : `฿${baht(v)}`}</button>
             ))}
           </div>
-          <p className="mt-3 text-lg" aria-live="polite">
-            {received === null ? null : change >= 0 ? (
-              <>เงินทอน <span className="num display text-4xl font-bold text-ok">฿{baht(change)}</span></>
-            ) : (
-              <span className="font-bold text-chili-deep">ยังขาดอีก ฿{baht(-change)}</span>
-            )}
-          </p>
           </div>
           <Keypad value={receivedText} onChange={setReceivedText} />
         </div>
@@ -500,9 +505,9 @@ function Keypad({ value, onChange }: { value: string; onChange: (v: string) => v
     onChange(next);
   };
   return (
-    <div className="mt-3 grid grid-cols-2 gap-2 md:mt-0" aria-label="แป้นตัวเลข">
+    <div className="mt-2 grid grid-cols-3 gap-1.5 md:mt-0 md:gap-2" role="group" aria-label="แป้นตัวเลข">
       {KEYS.map((k) => (
-        <button key={k} type="button" className="btn num !min-h-14 text-2xl font-semibold" onClick={() => press(k)} aria-label={k === "⌫" ? "ลบ" : k}>{k}</button>
+        <button key={k} type="button" className="btn num !min-h-[2.8rem] text-2xl font-semibold md:!min-h-14" onClick={() => press(k)} aria-label={k === "⌫" ? "ลบ" : k}>{k}</button>
       ))}
     </div>
   );
