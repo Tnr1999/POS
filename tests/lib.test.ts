@@ -185,3 +185,37 @@ describe("menu options", () => {
     expect(resolvePicks([], [])).toEqual({ delta: 0, label: "" });
   });
 });
+
+import { foodIcon, iconForItem } from "@/lib/foodIcon";
+
+describe("food icons", () => {
+  const cats = [
+    { id: "c1", name: "ข้าวจานเดียว", station: "KITCHEN" },
+    { id: "c2", name: "เครื่องดื่ม", station: "BAR" },
+    { id: "c3", name: "อาหารเพิ่มเติม", station: "KITCHEN" },
+  ];
+  it("category name decides first", () => {
+    expect(foodIcon("เครื่องดื่ม")).toBe("cup");
+    expect(foodIcon("ของหวาน")).toBe("dessert");
+    expect(foodIcon("ก๋วยเตี๋ยว")).toBe("noodle");
+    expect(foodIcon("ข้าวจานเดียว")).toBe("rice");
+    expect(foodIcon("อื่น ๆ", "BAR")).toBe("cup");
+  });
+  it("food names that contain drink words stay food", () => {
+    for (const name of ["น้ำปลาพริก", "น้ำข้นคลุกข้าว", "น้ำพริกกะปิ", "ตำน้ำตก", "ชามใหญ่"]) {
+      const k = iconForItem({ name, categoryId: "c3" }, cats);
+      expect(k, name).not.toBe("cup");
+    }
+    expect(iconForItem({ name: "ขนมจีนน้ำยา", categoryId: "c3" }, cats)).toBe("noodle");
+  });
+  it("clear dish words still pick their picture", () => {
+    expect(iconForItem({ name: "ผัดไทยกุ้งสด", categoryId: "c3" }, cats)).toBe("noodle");
+    expect(iconForItem({ name: "บัวลอยไข่หวาน", categoryId: "c3" }, cats)).toBe("dessert");
+    expect(iconForItem({ name: "ชาไทยเย็น", categoryId: "c3" }, cats)).toBe("cup");
+  });
+  it("category beats the dish name, then station, then a bowl", () => {
+    expect(iconForItem({ name: "ข้าวผัด", categoryId: "c2" }, cats)).toBe("cup");
+    expect(iconForItem({ name: "อะไรสักอย่าง", categoryId: null, station: "BAR" }, cats)).toBe("cup");
+    expect(iconForItem({ name: "อะไรสักอย่าง", categoryId: null }, cats)).toBe("rice");
+  });
+});

@@ -100,7 +100,7 @@ export function BoothPos({ initial, shop, sellerName }: { initial: Initial; shop
     <>
       <OnlineBanner stale={stale} />
       <BoothTint prefix={data.booth.prefix} />
-      <div className="lg:grid lg:grid-cols-[1fr_21.25rem] 2xl:grid-cols-[1fr_23.75rem]" style={boothStyle(data.booth.prefix)}>
+      <div className="lg:grid lg:grid-cols-[1fr_21.25rem] 2xl:mx-auto 2xl:max-w-[80rem] 2xl:grid-cols-[1fr_23.75rem]" style={boothStyle(data.booth.prefix)}>
         <section className="min-w-0 px-4 pb-40 pt-3 lg:px-6 lg:pb-8 short:pb-20 short:pt-2">
           <header>
             <div className="flex items-center gap-2">
@@ -108,9 +108,9 @@ export function BoothPos({ initial, shop, sellerName }: { initial: Initial; shop
               <Link href="/event?pick=1" className="btn btn-sm shrink-0 !px-3" aria-label={`บูธ ${data.booth.name} เปลี่ยนบูธ`}><span className="bg-booth num grid h-6 min-w-6 place-items-center rounded px-1 text-sm font-bold" aria-hidden="true">{data.booth.prefix}</span>เปลี่ยน ▾</Link>
               <p className="ml-auto shrink-0 text-right leading-tight"><span className="block text-xs text-ink-soft">คิวถัดไป</span><span className="num display block text-2xl font-bold">{data.nextQueue}</span></p>
             </div>
-            <div className="num mt-1 flex flex-wrap items-center gap-x-3 text-sm text-ink-soft" suppressHydrationWarning>
-              <span>{shopClock(now)}</span>
-              <span>ยอดวันนี้ <strong className="text-ink">฿{baht(data.today.total)}</strong> · {data.today.bills} บิล</span>
+            <div className="num flex flex-wrap items-center gap-x-3 text-[0.8125rem] leading-5 text-ink-soft" suppressHydrationWarning>
+              <span className="max-sm:hidden">{shopClock(now)}</span>
+              <span className="whitespace-nowrap">ยอดวันนี้ <strong className="text-ink">฿{baht(data.today.total)}</strong> · {data.today.bills} บิล</span>
               {sellerName && (
                 <span className="inline-flex items-center gap-2">ผู้ขาย: <strong className="text-ink">{sellerName}</strong>
                   <form action={logoutAction}><button className="btn btn-sm">เปลี่ยนคน</button></form></span>
