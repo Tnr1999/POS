@@ -9,7 +9,7 @@ import { IconClose } from "./icons";
  * free. Children are only mounted while open, so every open starts fresh.
  */
 export function Sheet({
-  open, onClose, title, children, footer, wide, full, side,
+  open, onClose, title, children, footer, wide, full, side, page,
 }: {
   open: boolean;
   onClose: () => void;
@@ -21,6 +21,8 @@ export function Sheet({
   full?: boolean;
   /** On a short landscape phone: slides in from the right (≤360px) instead of rising from the bottom. */
   side?: boolean;
+  /** A whole-screen page (e.g. checkout): covers the viewport at every width, no rounded corners. */
+  page?: boolean;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
 
@@ -34,7 +36,7 @@ export function Sheet({
   return (
     <dialog
       ref={ref}
-      className={`sheet ${wide ? "wide" : ""} ${full ? "full" : ""} ${side ? "side" : ""}`}
+      className={`sheet ${wide ? "wide" : ""} ${full ? "full" : ""} ${side ? "side" : ""} ${page ? "page" : ""}`}
       onClose={onClose}
       onClick={(e) => { if (e.target === ref.current) onClose(); }}
       aria-label={typeof title === "string" ? title : undefined}
