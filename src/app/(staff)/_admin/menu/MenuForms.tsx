@@ -1,11 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import { STATION_TEXT } from "@/components/icons";
+import { IconImage, STATION_TEXT } from "@/components/icons";
 import { ActionForm, ConfirmButton, SubmitButton } from "@/components/forms";
 import { satangToInput } from "@/lib/money";
 import { optionsToText, readOptions } from "@/lib/options";
-import { deleteCategoryAction, deleteItemAction, saveCategoryAction, saveItemAction } from "../actions";
+import { resizeForUpload } from "@/lib/resizeImage";
+import { deleteCategoryAction, deleteItemAction, saveCategoryAction, saveItemAction, uploadMenuImageAction } from "../actions";
 
 type Station = "KITCHEN" | "BAR";
 type Cat = { id: string; name: string; station?: Station };
@@ -76,14 +77,69 @@ export function DeleteItem({ id, name }: { id: string; name: string }) {
   );
 }
 
-export function ItemForm({ area = "shop", categories, booths = [], item, defaultBoothId, onDone }: { area?: "shop" | "event"; categories: Cat[]; booths?: Booth[]; item?: Item; defaultBoothId?: string; onDone?: () => void }) {
+/** Photo of a dish: pick or take one (shrunk in the browser, stored by the server), or paste a link. Both end up in the one `imageUrl` field. */
+function ImageField({ k, itemId, url, setUrl, canUpload, busy, setBusy }: { k: string; itemId?: string; url: string; setUrl: (v: string) => void; canUpload: boolean; busy: boolean; setBusy: (b: boolean) => void }) {
+  const [err, setErr] = useState("");
+  const [broken, setBroken] = useState("");
+  async function pick(e: React.ChangeEvent<HTMLInputElement>) {
+    const f = e.target.files?.[0];
+    e.target.value = ""; // picking the same photo again must still fire
+    if (!f) return;
+    setErr("");
+    setBusy(true);
+    try {
+      const r = await resizeForUpload(f);
+      if (!r.ok) { setErr(r.error); return; }
+      const fd = new FormData();
+      fd.set("file", r.blob, "photo");
+      if (itemId) fd.set("menuId", itemId);
+      const res = await uploadMenuImageAction(fd);
+      if (res.ok) setUrl(res.url);
+      else setErr(res.error);
+    } catch {
+      setErr("อัปโหลดรูปไม่สำเร็จ ลองใหม่อีกครั้ง");
+    } finally {
+      setBusy(false);
+    }
+  }
+  const showImg = url && broken !== url;
+  return (
+    <div className="sm:col-span-2">
+      <p className="label" id={`img-${k}`}>รูปอาหาร (ไม่บังคับ)</p>
+      {canUpload && (
+        <div className="flex items-center gap-3">
+          <div className="flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded-md border border-line-strong bg-paper text-ink-faint" aria-hidden={!showImg}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            {showImg ? <img src={url} alt="รูปเมนูที่เลือก" width={96} height={96} loading="lazy" className="h-full w-full object-cover" onError={() => setBroken(url)} /> : <IconImage width={32} height={32} aria-hidden="true" />}
+          </div>
+          <div className="flex min-w-0 flex-col items-start gap-2">
+            <label className={`btn btn-sm cursor-pointer has-[:focus-visible]:outline has-[:focus-visible]:outline-[3px] has-[:focus-visible]:outline-[var(--color-focus)] ${busy ? "pointer-events-none opacity-60" : ""}`}>
+              <input type="file" accept="image/*" className="sr-only" onChange={pick} disabled={busy} aria-describedby={`imgs-${k}`} />
+              {busy ? "กำลังอัปโหลด…" : url ? "เปลี่ยนรูป" : "เลือก / ถ่ายรูป"}
+            </label>
+            {url && !busy && <button type="button" className="btn btn-quiet btn-sm text-chili-deep" onClick={() => { setUrl(""); setErr(""); }}>ลบรูป</button>}
+          </div>
+        </div>
+      )}
+      <p id={`imgs-${k}`} role="status" aria-live="polite" className={`mt-1 text-sm ${err ? "font-semibold text-chili-deep" : "text-ink-faint"}`}>
+        {err || (broken && broken === url ? "โหลดรูปจากลิงก์นี้ไม่ได้" : canUpload ? "ย่อรูปให้อัตโนมัติ ไม่เกิน 10 MB" : "")}
+      </p>
+      <label className="label mt-2" htmlFor={`i-${k}`}>{canUpload ? "หรือวางลิงก์รูป" : "ลิงก์รูป"}</label>
+      <input id={`i-${k}`} name="imageUrl" type="url" className="field" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://…" maxLength={500} />
+    </div>
+  );
+}
+
+export function ItemForm({ area = "shop", categories, booths = [], item, defaultBoothId, onDone, canUpload = false }: { area?: "shop" | "event"; categories: Cat[]; booths?: Booth[]; item?: Item; defaultBoothId?: string; onDone?: () => void; canUpload?: boolean }) {
+  const [imageUrl, setImageUrl] = useState(item?.imageUrl ?? "");
+  const [busy, setBusy] = useState(false);
   const k = item?.id ?? "new";
   const [catId, setCatId] = useState(item?.categoryId ?? "");
   const [station, setStation] = useState<string>(item?.station ?? "");
   const cat = categories.find((c) => c.id === catId);
   const byCat = cat?.station ?? "KITCHEN";
   return (
-    <ActionForm action={saveItemAction} className="grid gap-4 sm:grid-cols-2" resetOnSuccess={!item} onSuccess={onDone}>
+    <ActionForm action={saveItemAction} className="grid gap-4 sm:grid-cols-2" resetOnSuccess={!item} onSuccess={() => { if (!item) setImageUrl(""); onDone?.(); }}>
       {item && <input type="hidden" name="id" value={item.id} />}
       <input type="hidden" name="area" value={area} />
       <div className="sm:col-span-2">
@@ -123,10 +179,7 @@ export function ItemForm({ area = "shop", categories, booths = [], item, default
         <label className="label" htmlFor={`d-${k}`}>คำอธิบายสั้น ๆ (ไม่บังคับ)</label>
         <input id={`d-${k}`} name="description" className="field" defaultValue={item?.description ?? ""} maxLength={200} placeholder="เช่น เผ็ดกลาง ราดไข่ดาว" />
       </div>
-      <div className="sm:col-span-2">
-        <label className="label" htmlFor={`i-${k}`}>ลิงก์รูป (ไม่บังคับ)</label>
-        <input id={`i-${k}`} name="imageUrl" type="url" className="field" defaultValue={item?.imageUrl ?? ""} placeholder="https://…" maxLength={500} />
-      </div>
+      <ImageField k={k} itemId={item?.id} url={imageUrl} setUrl={setImageUrl} canUpload={canUpload} busy={busy} setBusy={setBusy} />
       {area === "event" && (
         <div className="sm:col-span-2">
           <label className="label" htmlFor={`o-${k}`}>ตัวเลือกตอนขาย (ไม่บังคับ)</label>
@@ -151,7 +204,7 @@ export function ItemForm({ area = "shop", categories, booths = [], item, default
         <input id={`s-${k}`} name="stock" className="field num" inputMode="numeric" defaultValue={item?.trackStock ? item.stock : ""} placeholder="จำนวน" />
       </div>
       <div className="sticky bottom-0 -mx-4 border-t border-line bg-slip px-4 py-3 sm:col-span-2">
-        <SubmitButton className="btn btn-brand w-full">{item ? "บันทึกการแก้ไข" : "เพิ่มเมนู"}</SubmitButton>
+        <SubmitButton className="btn btn-brand w-full" disabled={busy}>{item ? "บันทึกการแก้ไข" : "เพิ่มเมนู"}</SubmitButton>
       </div>
     </ActionForm>
   );

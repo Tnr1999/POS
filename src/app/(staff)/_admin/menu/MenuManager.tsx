@@ -27,7 +27,7 @@ function useWide() {
 }
 
 /** Menu admin for one area. List with search and filter pills; editing is a side pane on wide screens, a sheet otherwise. */
-export function MenuManager({ area, items, categories, booths }: { area: "shop" | "event"; items: Item[]; categories: Cat[]; booths: Booth[] }) {
+export function MenuManager({ area, items, categories, booths, canUpload = false }: { area: "shop" | "event"; items: Item[]; categories: Cat[]; booths: Booth[]; canUpload?: boolean }) {
   const wide = useWide();
   const [q, setQ] = useState("");
   const [filter, setFilter] = useState("all");
@@ -58,8 +58,8 @@ export function MenuManager({ area, items, categories, booths }: { area: "shop" 
   const close = () => setSel(null);
 
   const form = sel === "new"
-    ? <ItemForm key="new" area={area} categories={categories} booths={booths} defaultBoothId={area === "event" && filter !== "all" ? filter : undefined} onDone={close} />
-    : current ? <div className="grid gap-4"><ItemForm key={current.id} area={area} categories={categories} booths={booths} item={current} onDone={wide ? undefined : close} /><div className="border-t border-line pt-3"><DeleteItem id={current.id} name={current.name} /></div></div> : null;
+    ? <ItemForm key="new" canUpload={canUpload} area={area} categories={categories} booths={booths} defaultBoothId={area === "event" && filter !== "all" ? filter : undefined} onDone={close} />
+    : current ? <div className="grid gap-4"><ItemForm key={current.id} canUpload={canUpload} area={area} categories={categories} booths={booths} item={current} onDone={wide ? undefined : close} /><div className="border-t border-line pt-3"><DeleteItem id={current.id} name={current.name} /></div></div> : null;
 
   return (
     <PageContainer width="xl">
