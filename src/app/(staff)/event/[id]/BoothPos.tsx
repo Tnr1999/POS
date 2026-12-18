@@ -21,7 +21,7 @@ import { useLive } from "@/lib/useLive";
 import { boothStyle } from "@/lib/boothColor";
 import { rememberBooth } from "@/lib/lastBooth";
 import type { BoothData } from "@/server/booth";
-import { cashShortcuts, type ShopPay } from "../../shop/CheckoutSheet";
+import { type ShopPay } from "../../shop/CheckoutSheet";
 import { logoutAction } from "@/app/login/actions";
 import { boothSaleAction, voidBoothAction } from "../actions";
 import { VoidSheet } from "./VoidSheet";
@@ -367,7 +367,7 @@ function PaySheet({ boothId, lines, subtotal, shop, onClose, onSold, onFail }: {
               )}
             </p>}
           <button className="btn btn-brand btn-lg min-w-0 flex-1 short:!min-h-11" onClick={confirm} disabled={pending || short}>
-            {pending ? "กำลังบันทึก…" : `ยืนยันรับเงิน ฿${baht(t.total)}`}
+            {pending ? "กำลังบันทึก…" : method === "CASH" ? `รับเงิน ฿${baht(received ?? t.total)} แล้ว จบบิล` : `ยืนยันรับเงิน ฿${baht(t.total)}`}
           </button>
           </div>
         </div>
@@ -426,11 +426,18 @@ function PaySheet({ boothId, lines, subtotal, shop, onClose, onSold, onFail }: {
           <div>
           <label htmlFor="received" className="label max-md:sr-only short:sr-only">รับเงินมา (บาท)</label>
           <input id="received" className={`field num !min-h-11 text-right text-3xl font-bold short:!text-2xl placeholder:font-normal placeholder:text-ink-faint/50 md:!min-h-14 short:!min-h-10${activeRing("received")}`} inputMode="none" onFocus={() => setFocused("received")} placeholder="รับมาเท่าไร" value={receivedText} onChange={(e) => setReceivedText(e.target.value)} />
-          <div className={`mt-2 grid grid-cols-4 gap-2 short:hidden ${discountOpen ? "max-md:hidden" : ""}`}>
-            {cashShortcuts(t.total).slice(0, 4).map((v) => (
-              <button key={v} type="button" className="btn num !min-h-11 font-semibold" onClick={() => setReceivedText(String(v / 100))}>{v === t.total ? "พอดี" : `฿${baht(v)}`}</button>
+          <div className={`mt-2 grid grid-cols-3 gap-2 short:hidden ${discountOpen ? "max-md:hidden" : ""}`} role="group" aria-label="รับมาเท่าไร">
+            <button type="button" className={`btn num !min-h-11 font-semibold ${received === t.total ? "!border-ink !bg-ink !text-white" : "!bg-slip"}`} onClick={() => setReceivedText(String(t.total / 100))}>พอดี</button>
+            {[2000, 5000, 10000, 50000, 100000].map((v) => (
+              <button key={v} type="button" className="btn num !min-h-11 !bg-slip font-semibold" onClick={() => setReceivedText(String(((received ?? 0) + v) / 100))}>{baht(v)}</button>
             ))}
           </div>
+          {method === "CASH" && received !== null && change >= 0 && (
+            <div className="mt-3 rounded-2xl bg-herb-wash p-3 text-center short:hidden" aria-live="polite">
+              <p className="text-sm text-herb">ทอน</p>
+              <p className="num display text-3xl font-bold text-herb">฿{baht(change)}</p>
+            </div>
+          )}
           </div>
           <Keypad value={target === "discount" ? discountText : receivedText} onChange={target === "discount" ? setDiscountText : setReceivedText} allowDot={target === "discount"} />
         </div>

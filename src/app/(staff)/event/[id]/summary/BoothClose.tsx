@@ -92,7 +92,7 @@ export function BoothClosePanel({ boothId, cashSales, closes, today }: { boothId
             <p className="text-xs text-ink-soft">บันทึกแล้วแก้ไขไม่ได้ — ถ้านับผิดให้บันทึกใหม่ ระบบใช้ครั้งล่าสุด</p>
             <div className="flex gap-3">
               <button type="button" className="btn btn-lg" onClick={() => setOpen(false)} disabled={pending}>ยกเลิก</button>
-              <button type="button" className="btn btn-brand btn-lg min-w-0 flex-1" onClick={save} disabled={pending || counted === null}>{pending ? "กำลังบันทึก…" : "ยืนยันปิดยอด"}</button>
+              <button type="button" className="btn btn-brand btn-lg min-w-0 flex-1" onClick={save} disabled={pending || counted === null}>{pending ? "กำลังบันทึก…" : counted === null ? "ยืนยันปิดยอด" : `ปิดบูธ ฿${baht(counted)}`}</button>
             </div>
           </div>
         }
@@ -111,7 +111,11 @@ export function BoothClosePanel({ boothId, cashSales, closes, today }: { boothId
               <dd><input id="close-counted" className={`field num !min-h-12 short:!min-h-10 !w-36 text-right text-xl font-bold${ring("counted")}`} inputMode="none" placeholder="0" value={countedText} onFocus={() => setFocused("counted")} onChange={(e) => setCounted(e.target.value)} aria-invalid={counted === null && countedText !== ""} /></dd>
             </div>
           </dl>
-          <p className="mt-2 min-h-7 text-lg short:mt-0" aria-live="polite">{diff === null ? <span className="text-sm text-ink-faint">ใส่ยอดที่นับได้เพื่อดูผลต่าง</span> : <DiffText diff={diff} />}</p>
+          <div className={`mt-3 min-h-12 rounded-2xl p-3 text-lg short:mt-1 short:min-h-0 short:p-2 ${diff === null ? "bg-paper-deep" : diff === 0 ? "bg-herb-wash" : "bg-sun-wash"}`} aria-live="polite">
+            {diff === null ? <span className="text-sm text-ink-faint">ใส่ยอดที่นับได้เพื่อดูผลต่าง</span> : (
+              <><DiffText diff={diff} />{diff !== 0 && <span className="block text-sm font-normal text-ink-soft">บันทึกไว้ในรายงานบูธ เจ้าของเห็น ไม่ต้องตามหาตอนนี้</span>}</>
+            )}
+          </div>
           {noteOpen ? (
             <div className="mb-2">
               <label className="label" htmlFor="close-note">หมายเหตุ (ไม่บังคับ)</label>
