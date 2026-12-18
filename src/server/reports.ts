@@ -37,10 +37,16 @@ export async function salesReport(from: string, to: string, boothId?: string, ar
   // The raw queries below take the same filter. `IS NOT DISTINCT FROM` with a null parameter means "any booth".
   const booth = boothId ?? null;
 
-  const [sum, byMethod, byBooth, series, top, sold, recent] = await Promise.all([
+  const [sum, byMethod, byBooth, cashByBooth, series, top, sold, recent] = await Promise.all([
     prisma.order.aggregate({ where, _sum: { total: true, discount: true, serviceAmount: true }, _count: true }),
-    prisma.order.groupBy({ by: ["payMethod"], where, _sum: { total: true }, _count: true }),
-    prisma.order.groupBy({ by: ["boothId", "payMethod"], where: { status: "PAID", paidAt: { gte, lt }, ...areaWhere }, _sum: { total: true }, _count: true }),
+    // Money by method comes from the payments, so a bill paid half cash / half transfer counts in both.
+    prisma.payment.groupBy({ by: ["method"], where: { order: where }, _sum: { amount: true }, _count: true }),
+    prisma.order.groupBy({ by: ["boothId"], where: { status: "PAID", paidAt: { gte, lt }, ...areaWhere }, _sum: { total: true }, _count: true }),
+    prisma.$queryRaw<{ boothId: string | null; cash: bigint }[]>`
+      SELECT o."boothId", COALESCE(SUM(p."amount"), 0) AS cash
+      FROM "Payment" p JOIN "Order" o ON o.id = p."orderId"
+      WHERE p."method" = 'CASH' AND o.status = 'PAID' AND o."paidAt" >= ${gte} AND o."paidAt" < ${lt} AND (${ar}::text IS NULL OR (${ar}::text = 'shop' AND o."boothId" IS NULL) OR (${ar}::text = 'event' AND o."boothId" IS NOT NULL))
+      GROUP BY o."boothId"`.then((rows) => new Map(rows.map((r) => [r.boothId, Number(r.cash)]))),
     singleDay
       ? prisma.$queryRaw<{ label: string; count: bigint; total: bigint }[]>`
           SELECT to_char("paidAt" AT TIME ZONE 'UTC' AT TIME ZONE 'Asia/Bangkok', 'HH24') AS label, COUNT(*) AS count, COALESCE(SUM("total"),0) AS total
@@ -83,16 +89,9 @@ export async function salesReport(from: string, to: string, boothId?: string, ar
     average: bills ? Math.round(total / bills) : 0,
     discount: sum._sum.discount ?? 0,
     service: sum._sum.serviceAmount ?? 0,
-    byMethod: byMethod.map((m) => ({ method: m.payMethod, count: m._count, total: m._sum.total ?? 0 })),
+    byMethod: byMethod.map((m) => ({ method: m.method, count: m._count, total: m._sum.amount ?? 0 })),
     /** Per booth (null = non-booth sales), with the cash part separated for drawer counting. */
-    byBooth: [...byBooth.reduce((acc, r) => {
-      const row = acc.get(r.boothId) ?? { boothId: r.boothId, bills: 0, total: 0, cash: 0 };
-      row.bills += r._count;
-      row.total += r._sum.total ?? 0;
-      if (r.payMethod === "CASH") row.cash += r._sum.total ?? 0;
-      acc.set(r.boothId, row);
-      return acc;
-    }, new Map<string | null, { boothId: string | null; bills: number; total: number; cash: number }>()).values()],
+    byBooth: byBooth.map((r) => ({ boothId: r.boothId, bills: r._count, total: r._sum.total ?? 0, cash: cashByBooth.get(r.boothId) ?? 0 })),
     series: series.map((s) => ({ label: s.label, count: Number(s.count), total: Number(s.total) })),
     top: top.map((t) => ({ name: t.name, qty: Number(t.qty), revenue: Number(t.revenue) })),
   };

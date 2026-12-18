@@ -2,8 +2,10 @@
 
 import { z } from "zod";
 import { explain, isDomainError } from "@/server/errors";
-import { cancelItem, cancelOrder, payOrder, placeOrder, stepItem } from "@/server/orders";
+import { saveShopClose } from "@/server/closing";
+import { cancelItem, cancelOrder, payOrder, placeOrder, refundShopOrder, stepItem } from "@/server/orders";
 import { denyKitchen, requireRole } from "@/server/session";
+import { auditActor, whoForAction } from "@/server/who";
 
 export type Result<T = object> = ({ ok: true } & T) | { ok: false; error: string };
 
@@ -54,21 +56,27 @@ export async function stepItemAction(itemId: string, from: string, dir: "forward
 export async function cancelItemAction(itemId: string): Promise<Result<{ changed: boolean }>> {
   await requireRole("STAFF", "SHOP");
   await denyKitchen();
-  return guarded(async () => ({ changed: await cancelItem(String(itemId)) }));
+  return guarded(async () => ({ changed: await cancelItem(String(itemId), await auditActor()) }));
 }
 
 export async function cancelOrderAction(orderId: string): Promise<Result<{ changed: boolean }>> {
   await requireRole("STAFF", "SHOP");
   await denyKitchen();
-  return guarded(async () => ({ changed: await cancelOrder(String(orderId)) }));
+  return guarded(async () => ({ changed: await cancelOrder(String(orderId), await auditActor()) }));
 }
 
 const payInput = z.object({
   orderId: z.string().min(1).max(40),
-  method: z.enum(["CASH", "PROMPTPAY"]),
+  method: z.enum(["CASH", "PROMPTPAY"]).optional(),
   discount: z.number().int().min(0).max(100_000_000).optional(),
   received: z.number().int().min(0).max(1_000_000_000).optional(),
-});
+  /** paid with more than one method: the amounts add up to the bill */
+  payments: z.array(z.object({
+    method: z.enum(["CASH", "PROMPTPAY"]),
+    amount: z.number().int().min(0).max(1_000_000_000),
+    received: z.number().int().min(0).max(1_000_000_000).optional(),
+  })).min(1).max(3).optional(),
+}).refine((v) => v.method || v.payments, "method");
 
 export async function payOrderAction(input: unknown): Promise<Result<{ orderId: string; total: number; change: number }>> {
   await requireRole("STAFF", "SHOP");
@@ -77,7 +85,35 @@ export async function payOrderAction(input: unknown): Promise<Result<{ orderId: 
   if (!p.success) return { ok: false, error: "ข้อมูลไม่ถูกต้อง" };
   return guarded(async () => {
     const { orderId, ...rest } = p.data;
-    const r = await payOrder(orderId, rest);
+    const r = await payOrder(orderId, { ...rest, by: await auditActor() });
     return { orderId: r.orderId, total: r.total, change: r.change };
+  });
+}
+
+/** Take back a paid restaurant bill. A reason is required; who did it is recorded. */
+export async function refundShopAction(orderId: string, reason?: string): Promise<Result<{ changed: boolean }>> {
+  await requireRole("STAFF", "SHOP");
+  await denyKitchen();
+  const why = typeof reason === "string" ? reason.trim().slice(0, 100) : "";
+  if (!why) return { ok: false, error: "เลือกเหตุผลที่คืนเงิน" };
+  return guarded(async () => ({ changed: await refundShopOrder({ orderId: String(orderId), reason: why, by: await auditActor() }) }));
+}
+
+const close = z.object({
+  float: z.number().int().min(0).max(1_000_000_000),
+  counted: z.number().int().min(0).max(1_000_000_000),
+  note: z.string().max(200).optional(),
+});
+
+/** Save the closing cash count of the restaurant drawer. */
+export async function saveShopCloseAction(input: unknown): Promise<Result<{ diff: number; expected: number }>> {
+  await requireRole("STAFF", "SHOP");
+  await denyKitchen();
+  const p = close.safeParse(input);
+  if (!p.success) return { ok: false, error: "ข้อมูลไม่ถูกต้อง" };
+  return guarded(async () => {
+    const who = await whoForAction();
+    const r = await saveShopClose({ ...p.data, staffName: who?.name });
+    return { diff: r.diff, expected: r.expected };
   });
 }

@@ -99,6 +99,38 @@ model BoothClose {
   @@index([boothId, day])
 }
 
+// One closing count of the restaurant's cash drawer (the booth version is BoothClose). Several per day are fine;
+// the latest of the day counts. Amounts are satang.
+model ShopClose {
+  id        String   @id @default(cuid())
+  day       String // YYYY-MM-DD, shop timezone
+  float     Int
+  cashSales Int
+  expected  Int
+  counted   Int
+  diff      Int
+  note      String?
+  staffName String?
+  createdAt DateTime @default(now())
+
+  @@index([day])
+}
+
+// What actually came in for a paid bill. One row for a normal payment, several when a bill is paid
+// with more than one method. `amount` is what it settles of the bill (the amounts add up to Order.total);
+// `received` is what was handed over (more than `amount` for cash that needed change).
+model Payment {
+  id        String    @id @default(cuid())
+  orderId   String
+  order     Order     @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  method    PayMethod
+  amount    Int
+  received  Int
+  createdAt DateTime  @default(now())
+
+  @@index([orderId])
+}
+
 // A person who signs in with a PIN so sales and cancellations show who did them.
 // No staff rows = the feature is off and everything works as before.
 model Staff {
@@ -115,7 +147,7 @@ model Staff {
 model AuditLog {
   id        String   @id @default(cuid())
   at        DateTime @default(now())
-  action    String // "VOID" today; later "MOVE_TABLE", "REFUND"...
+  action    String // "VOID" | "REFUND" | "CANCEL_ORDER" | "CANCEL_ITEM" | "DISCOUNT"
   staffId   String?
   staffName String?
   orderId   String?
@@ -201,6 +233,7 @@ model Order {
   table     Table?      @relation(fields: [tableId], references: [id], onDelete: SetNull)
   note      String?
   items     OrderItem[]
+  payments  Payment[]
   createdAt DateTime    @default(now())
   updatedAt DateTime    @updatedAt
   paidAt    DateTime?

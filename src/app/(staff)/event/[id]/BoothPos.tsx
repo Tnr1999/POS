@@ -28,7 +28,7 @@ import { VoidSheet } from "./VoidSheet";
 
 type Initial = BoothData & { v: string };
 type Method = "CASH" | "PROMPTPAY";
-const METHOD_LABEL = { CASH: "เงินสด", PROMPTPAY: "โอน", CARD: "บัตร" } as const; // CARD: bills paid before card was removed
+const METHOD_LABEL = { CASH: "เงินสด", PROMPTPAY: "โอน", CARD: "บัตร", SPLIT: "แบ่งจ่าย" } as const; // CARD: bills paid before card was removed
 /** A cart line is an item plus the options picked for it; the same item with other options is another line. */
 type Cart = Record<string, { itemId: string; picks: Pick[]; qty: number }>;
 const lineKey = (itemId: string, picks: Pick[]) => `${itemId}|${picks.map((p) => `${p.group}=${p.choice}`).sort().join(",")}`;
