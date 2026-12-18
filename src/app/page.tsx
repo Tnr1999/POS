@@ -54,10 +54,10 @@ export default async function Home() {
           ))}
         </ul>
 
-        <div className="mt-6 flex flex-wrap items-center gap-3">
+        <div className="mt-6 flex flex-wrap gap-3 [&>*]:min-w-[9.5rem] [&>*]:flex-1 [&_.btn]:w-full [&_svg]:shrink-0">
           {owner && <Link href="/shop/settings" className="btn"><IconGear width={20} height={20} aria-hidden="true" /> ตั้งค่าร้าน</Link>}
           <ThemeButton className="btn" />
-          <form action={logoutAction} className="ml-auto"><button className="btn"><IconLogout width={20} height={20} aria-hidden="true" /> ออกจากระบบ</button></form>
+          <form action={logoutAction}><button className="btn"><IconLogout width={20} height={20} aria-hidden="true" /> ออกจากระบบ</button></form>
         </div>
       </main>
     </div>
