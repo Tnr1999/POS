@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useMemo, useRef, useState, useTransition } from "react";
 import { OnlineBanner } from "@/components/OnlineBanner";
 import { CategoryTiles, MenuCard, ViewToggle, menuGridClass, useMenuView } from "@/components/pos/MenuCard";
@@ -13,11 +14,11 @@ import { useLive } from "@/lib/useLive";
 import type { Menu } from "@/server/catalog";
 import type { BoardData, BoardOrder } from "@/server/live";
 import { CheckoutSheet, type ShopPay } from "./CheckoutSheet";
-import { TableList } from "./TableList";
 import { addItemsAction } from "./actions";
 
 type Initial = BoardData & { v: string };
 type Dest = { kind: "takeaway" } | { kind: "table"; tableId: string } | { kind: "order"; orderId: string };
+const STATUS_TH: Record<string, string> = { PENDING: "รอทำ", PREPARING: "กำลังทำ", READY: "พร้อมเสิร์ฟ", SERVED: "เสิร์ฟแล้ว" };
 type Cart = Record<string, { qty: number; note: string }>;
 
 /**
@@ -28,6 +29,7 @@ type Cart = Record<string, { qty: number; note: string }>;
 export function SellScreen({ initial, menu, shop, start }: { initial: Initial; menu: Menu; shop: ShopPay; start: Dest }) {
   const { data, stale, refresh } = useLive<Initial>("/api/live/pos", initial);
   const toast = useToast();
+  const router = useRouter();
   const [dest, setDest] = useState<Dest>(start);
   const [cart, setCart] = useState<Cart>({});
   const [cat, setCat] = useState("all");
@@ -35,15 +37,13 @@ export function SellScreen({ initial, menu, shop, start }: { initial: Initial; m
   const [noteOpen, setNoteOpen] = useState<Set<string>>(new Set());
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
-  const [pickTable, setPickTable] = useState(false);
-  // On the phone bar "send" is one tap, so it must know where it goes: until a table / takeaway is chosen it opens the chooser instead.
-  const [chosen, setChosen] = useState(start.kind !== "takeaway");
   const [phoneCart, setPhoneCart] = useState(false);
-  const [sentOpen, setSentOpen] = useState(false);
+  const [sentOpen, setSentOpen] = useState(true);
   const [pay, setPay] = useState<BoardOrder | null>(null);
   const [payNext, setPayNext] = useState<string | null>(null); // an order just created that should open the checkout
   // One id per attempt: if the network drops and staff tap send again, the server recognises the retry.
   const submission = useRef(crypto.randomUUID());
+  const paid = useRef(false); // once this bill is paid, closing the checkout returns to the floor plan
 
   // The open bill of where we are sending to (if any). A bill closed on another device just drops away.
   const existing: BoardOrder | null =
@@ -106,15 +106,8 @@ export function SellScreen({ initial, menu, shop, start }: { initial: Initial; m
     <div className="flex min-h-0 w-full min-w-0 flex-1 flex-col">
       <div className="px-5 pb-2 pt-4">
         <div className="flex items-center gap-2">
-          <button className="display -ml-1.5 flex min-h-11 min-w-0 items-center gap-1.5 rounded-lg px-1.5 text-xl font-bold hover:bg-paper-deep" onClick={() => setPickTable(true)} aria-label={`ส่งไปที่ ${destLabel} เปลี่ยน`}>
-            <span className="truncate">{destLabel}</span>
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="shrink-0 text-ink-faint"><path d="m6 9 6 6 6-6" /></svg>
-          </button>
+          <h2 className="display min-w-0 truncate text-xl font-bold leading-[1.45]">{destLabel}</h2>
           {existing && <span className="num ml-auto shrink-0 text-sm text-ink-faint">บิล #{existing.no}</span>}
-        </div>
-        <div className="seg mt-2 !flex w-full" role="group" aria-label="ส่งไปที่">
-          <button type="button" aria-pressed={dest.kind === "table"} className="flex-1 justify-center" onClick={() => setPickTable(true)}>ที่ร้าน</button>
-          <button type="button" aria-pressed={dest.kind !== "table"} className="flex-1 justify-center" onClick={() => { setDest({ kind: "takeaway" }); setChosen(true); }}>กลับบ้าน</button>
         </div>
       </div>
 
@@ -127,7 +120,7 @@ export function SellScreen({ initial, menu, shop, start }: { initial: Initial; m
             </button>
             <ul className={`space-y-0.5 pb-2.5 text-ink-soft ${sentOpen ? "" : "hidden"}`}>
               {existing.items.map((i) => (
-                <li key={i.id} className="flex justify-between gap-2"><span className="min-w-0 truncate">{i.qty}× {i.name}</span><span className="num">{baht(i.price * i.qty)}</span></li>
+                <li key={i.id} className="flex items-baseline justify-between gap-2"><span className="min-w-0 truncate leading-[1.45]">{i.qty}× {i.name}</span><span className={`shrink-0 text-xs font-semibold ${i.status === "READY" ? "text-herb" : i.status === "SERVED" ? "text-ink-faint" : "text-mustard"}`}>{STATUS_TH[i.status] ?? ""}</span><span className="num shrink-0">{baht(i.price * i.qty)}</span></li>
               ))}
             </ul>
           </section>
@@ -201,7 +194,10 @@ export function SellScreen({ initial, menu, shop, start }: { initial: Initial; m
       <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_min(21.25rem,40vw)] 2xl:grid-cols-[minmax(0,1fr)_clamp(340px,22vw,420px)]">
         <section className="min-w-0 px-4 pb-[calc(var(--nav-h)+6rem)] pt-3 lg:px-6 lg:pb-8 short:pb-24 short:pt-3">
           <header className="flex flex-wrap items-center gap-3">
-            <h1 className="mr-auto text-2xl font-semibold max-sm:sr-only lg:text-3xl short:sr-only">สั่งอาหาร</h1>
+            <button type="button" className="k-dest mr-auto" onClick={() => router.push("/shop")} aria-label={`${destLabel} กลับผังโต๊ะ`}>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6" /></svg>
+              <span className="max-w-[10rem] truncate leading-[1.45]">{destLabel}</span>
+            </button>
             <div className="relative min-w-0 flex-1 basis-36 sm:w-72 sm:flex-none">
               <IconSearch width={20} height={20} aria-hidden="true" className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-ink-faint" />
               <input className="field !rounded-full !pl-12" type="search" placeholder="ค้นหาเมนู…" aria-label="ค้นหาเมนู" value={q} onChange={(e) => setQ(e.target.value)} />
@@ -235,46 +231,19 @@ export function SellScreen({ initial, menu, shop, start }: { initial: Initial; m
       <div className="no-print fixed inset-x-0 bottom-[var(--nav-h)] z-30 flex items-center gap-3 border-t border-line bg-slip px-3 py-2 sm:px-4 lg:hidden short:bottom-0 short:left-16">
         <button className="min-h-12 min-w-0 flex-1 text-left" onClick={() => setPhoneCart(true)} disabled={count === 0 && !existing} aria-label="ดูออเดอร์">
           <span className="block truncate text-sm text-ink-soft">
-            {chosen || existing ? <strong className="font-semibold text-ink">{destLabel}</strong> : <strong className="font-semibold text-chili-deep">ยังไม่เลือกโต๊ะ</strong>} · {count === 0 ? (existing ? "บิลเดิม" : "ยังไม่ได้เลือก") : `${count} ชิ้น`}
+            <strong className="font-semibold text-ink">{destLabel}</strong> · {count === 0 ? (existing ? "บิลเดิม" : "ยังไม่ได้เลือก") : `${count} ชิ้น`}
           </span>
           <span className="num display block text-2xl font-bold leading-tight">฿{baht(count === 0 ? existingTotal : total)}</span>
         </button>
         {count === 0 && existing && existingTotal > 0 ? (
           <button className="btn btn-brand btn-lg shrink-0" onClick={() => setPay(existing)}>คิดเงิน</button>
-        ) : chosen || existing ? (
-          <button className="btn btn-brand btn-lg shrink-0 sm:min-w-[12.5rem]" onClick={() => { send(false); setPhoneCart(false); }} disabled={pending || count === 0}>{pending ? "กำลังส่ง…" : "ส่งเข้าครัว"}</button>
         ) : (
-          <button className="btn btn-brand btn-lg shrink-0 sm:min-w-[12.5rem]" onClick={() => setPickTable(true)} disabled={count === 0}>เลือกโต๊ะ</button>
+          <button className="btn btn-brand btn-lg shrink-0 sm:min-w-[12.5rem]" onClick={() => { send(false); setPhoneCart(false); }} disabled={pending || count === 0}>{pending ? "กำลังส่ง…" : "ส่งเข้าครัว"}</button>
         )}
       </div>
       )}
       <Sheet side open={phoneCart} onClose={() => setPhoneCart(false)} title="ออเดอร์">
         <div className="-mx-4 -my-4 flex min-h-[50vh] flex-col">{orderPanel}</div>
-      </Sheet>
-
-      <Sheet open={pickTable} onClose={() => setPickTable(false)} title="ส่งออเดอร์ไปที่" wide>
-        <TableList
-          tables={data.tables}
-          orders={data.orders}
-          selectedTableId={dest.kind === "table" ? dest.tableId : null}
-          onPick={(t) => { setDest({ kind: "table", tableId: t.id }); setChosen(true); setPickTable(false); }}
-          lead={<>
-            <li>
-              <button className={`card flex min-h-[4.75rem] w-full flex-col items-start gap-1 p-4 text-left ${dest.kind === "takeaway" ? "!border-brand" : ""}`} onClick={() => { setDest({ kind: "takeaway" }); setChosen(true); setPickTable(false); }}>
-                <span className="display text-lg font-semibold">กลับบ้าน</span><span className="text-sm text-ink-faint">บิลใหม่</span>
-              </button>
-            </li>
-            {data.orders.filter((o) => !o.tableId).map((o) => (
-              <li key={o.id}>
-                <button className={`card flex min-h-[4.75rem] w-full flex-col items-start gap-1 p-4 text-left ${dest.kind === "order" && dest.orderId === o.id ? "!border-brand" : ""}`} onClick={() => { setDest({ kind: "order", orderId: o.id }); setChosen(true); setPickTable(false); }}>
-                  <span className="display text-lg font-semibold">กลับบ้าน #{o.no}</span>
-                  <span className="num text-sm text-chili-deep">บิลค้าง ฿{baht(o.items.reduce((s, i) => s + i.price * i.qty, 0))}</span>
-                </button>
-              </li>
-            ))}
-          </>}
-        />
-        {data.tables.length === 0 && <p className="mt-4 text-sm text-ink-faint">ยังไม่มีโต๊ะ เจ้าของร้านเพิ่มได้ที่ จัดการ → โต๊ะและ QR</p>}
       </Sheet>
 
       {pay && (
@@ -283,8 +252,9 @@ export function SellScreen({ initial, menu, shop, start }: { initial: Initial; m
           order={pay}
           latest={data.orders.find((o) => o.id === pay.id) ?? null}
           shop={shop}
-          onClose={() => setPay(null)}
-          onPaid={async () => { await refresh(); setDest({ kind: "takeaway" }); }}
+          onClose={() => { setPay(null); if (paid.current) router.push("/shop"); }}
+          onPaid={async () => { paid.current = true; await refresh(); }}
+          doneLabel="กลับผังโต๊ะ"
         />
       )}
     </>

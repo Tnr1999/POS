@@ -1,7 +1,6 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { StatusMark } from "@/components/icons";
 import { Badge } from "@/components/ui";
 import { useToast } from "@/components/Toast";
 import { ageMinutes, ageText } from "@/lib/time";
@@ -46,58 +45,36 @@ export function ServeQueue({ orders, refresh }: { orders: BoardOrder[]; refresh:
   }
 
   if (total === 0) return null;
+  // One flat list, longest-waiting dish first; every dish has its own one-tap "เสิร์ฟ" button.
+  const rows = groups.flatMap(({ order, items }) => items.map((it) => ({ order, it }))).sort((a, b) => a.it.updatedAt.localeCompare(b.it.updatedAt));
   return (
-    <section aria-label="รอเสิร์ฟ" className="mb-5">
+    <section aria-label="รอเสิร์ฟ" className="rounded-2xl bg-slip p-3 shadow-[0_1px_2px_rgb(47_39_32/.06),0_0_0_1px_rgb(47_39_32/.05)] sm:p-4">
       <h2 className="mb-2 flex items-center gap-2 text-lg">รอเสิร์ฟ <Badge tone="danger" className="num">{total} จาน</Badge></h2>
-      <div className="grid gap-3 [grid-template-columns:repeat(auto-fill,minmax(min(100%,20rem),1fr))]">
-        {groups.map(({ order, items }) => {
+      <ul className="grid gap-2 [grid-template-columns:repeat(auto-fill,minmax(min(100%,19rem),1fr))]">
+        {rows.map(({ order, it }) => {
           const title = order.tableName ?? `กลับบ้าน #${order.no}`;
-          const oldest = ageMinutes(items[0].updatedAt, now);
-          const late = oldest >= SERVE_LATE_MIN;
+          const m = ageMinutes(it.updatedAt, now);
+          const late = m >= SERVE_LATE_MIN;
           return (
-            <article key={order.id} className={`card overflow-hidden ${late ? "!border-chili" : ""}`} aria-label={`รอเสิร์ฟ ${title}`}>
-              <header className="flex items-center justify-between gap-2 px-3 pt-3">
-                <h3 className="display truncate text-xl leading-none">{title}</h3>
-                <span className="flex shrink-0 items-center gap-1.5">
-                  {late && <Badge tone="danger">ค้างแล้ว</Badge>}
-                  <span className="num text-sm text-ink-soft">{oldest < 1 ? "เพิ่งเสร็จ" : ageText(oldest)}</span>
-                </span>
-              </header>
-              <ul className="mt-1 divide-y divide-line px-1">
-                {items.map((it) => {
-                  const m = ageMinutes(it.updatedAt, now);
-                  return (
-                    <li key={it.id}>
-                      <button
-                        type="button"
-                        onClick={() => serve([it])}
-                        disabled={busy.has(it.id)}
-                        className="flex min-h-16 w-full items-center gap-3 rounded-lg px-2 py-2 text-left hover:bg-paper-deep active:bg-paper-deep disabled:opacity-60"
-                        aria-label={`${it.qty} ${it.name} แตะเมื่อเสิร์ฟแล้ว`}
-                      >
-                        <StatusMark status="READY" size={26} />
-                        <span className="min-w-0 flex-1">
-                          <span className="block text-lg font-semibold leading-snug [overflow-wrap:anywhere]"><span className="num display">{it.qty}×</span> {it.name}</span>
-                          {it.note && <span className="block text-sm font-bold text-chili-deep">{it.note}</span>}
-                          <span className={`block text-xs ${m >= SERVE_LATE_MIN ? "font-bold text-chili-deep" : "text-ink-faint"}`}>{m < 1 ? "เพิ่งเสร็จ" : `เสร็จมา ${ageText(m)}`}</span>
-                        </span>
-                        <span className="btn btn-brand pointer-events-none shrink-0 !min-h-12 px-4">เสิร์ฟแล้ว</span>
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
-              {items.length > 1 && (
-                <div className="border-t border-line p-2">
-                  <button type="button" className="btn w-full !min-h-12" onClick={() => serve(items)} disabled={items.some((i) => busy.has(i.id))}>
-                    เสิร์ฟทั้งโต๊ะ ({items.length} จาน)
-                  </button>
-                </div>
-              )}
-            </article>
+            <li key={it.id} className={`flex items-center gap-3 rounded-xl px-3 py-2 ${late ? "bg-chili text-[#fcfaf6]" : "bg-paper shadow-[inset_0_0_0_2px_var(--color-herb)]"}`}>
+              <span className="min-w-0 flex-1">
+                <span className="block text-[0.8125rem] font-semibold leading-[1.5]">{title} · <span className="num font-normal">{m < 1 ? "เพิ่งเสร็จ" : `รอ ${ageText(m)}`}</span></span>
+                <span className="block break-words text-[0.9375rem] font-semibold leading-[1.5] [overflow-wrap:anywhere]"><span className="num">{it.qty}×</span> {it.name}</span>
+                {it.note && <span className="block text-[0.8125rem] leading-[1.5] opacity-90">{it.note}</span>}
+              </span>
+              <button
+                type="button"
+                onClick={() => serve([it])}
+                disabled={busy.has(it.id)}
+                className={`btn shrink-0 !min-h-12 px-5 ${late ? "!bg-[#fcfaf6] !text-chili" : "btn-brand"}`}
+                aria-label={`เสิร์ฟ ${it.qty} ${it.name} ที่ ${title}`}
+              >
+                เสิร์ฟ
+              </button>
+            </li>
           );
         })}
-      </div>
+      </ul>
     </section>
   );
 }

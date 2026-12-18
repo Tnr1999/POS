@@ -59,7 +59,7 @@ function ChangeBreakdown({ change }: { change: number }) {
  * bill) we say so and block payment rather than charge a different amount than
  * the one on screen.
  */
-export function CheckoutSheet({ order, latest, shop, onClose, onPaid }: { order: BoardOrder; latest: BoardOrder | null; shop: ShopPay; onClose: () => void; onPaid: () => Promise<void> }) {
+export function CheckoutSheet({ order, latest, shop, onClose, onPaid, doneLabel = "เสร็จสิ้น" }: { order: BoardOrder; latest: BoardOrder | null; shop: ShopPay; onClose: () => void; onPaid: () => Promise<void>; doneLabel?: string }) {
   const [method, setMethod] = useState<Method>("CASH");
   const [discountText, setDiscountText] = useState("");
   const [receivedText, setReceivedText] = useState("");
@@ -122,7 +122,7 @@ export function CheckoutSheet({ order, latest, shop, onClose, onPaid }: { order:
           <a className="btn btn-lg flex-1" href={`/receipt/${done.orderId}?print=1`} target="_blank" rel="noopener">
             <IconPrint width={20} height={20} /> พิมพ์ใบเสร็จ
           </a>
-          <button className="btn btn-brand btn-lg flex-1" onClick={onClose} autoFocus>เสร็จสิ้น</button>
+          <button className="btn btn-brand btn-lg flex-1" onClick={onClose} autoFocus>{doneLabel}</button>
         </div>
       </Sheet>
     );

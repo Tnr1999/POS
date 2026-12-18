@@ -225,7 +225,7 @@ export function CustomerApp({ token, shopName, menu, initial, extras }: { token:
         <span className="grid h-11 w-11 shrink-0 place-items-center rounded-[14px] bg-ink text-lg font-bold text-sun" aria-hidden="true">{shopName.trim().charAt(0) || "ร"}</span>
         <div className="min-w-0 flex-1">
           <p className="text-xs font-medium text-ink-faint">สั่งอาหารที่โต๊ะ</p>
-          <h1 className="truncate text-xl font-bold leading-tight sm:text-[1.375rem]">{shopName}</h1>
+          <h1 className="truncate text-xl font-bold leading-[1.45] sm:text-[1.375rem]">{shopName}</h1>
         </div>
         <span className="flex h-10 shrink-0 items-center rounded-full bg-brand-wash px-4 font-bold text-brand-deep">{data.table.name}</span>
       </header>

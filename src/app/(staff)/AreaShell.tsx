@@ -19,8 +19,7 @@ const AREA_NAME = { shop: "ร้านอาหาร", event: "ออกบู
 function navFor(area: Area, boothHref: string): Item[] {
   if (area === "shop") {
     return [
-      { href: "/shop", label: "ขาย", icon: <IconBag />, active: (p) => p === "/shop" },
-      { href: "/shop/bills", label: "บิล/โต๊ะ", icon: <IconBoard />, serve: true, active: (p) => p.startsWith("/shop/bills") },
+      { href: "/shop", label: "โต๊ะ", icon: <IconBoard />, serve: true, active: (p) => p === "/shop" || p.startsWith("/shop/bills") },
       { href: "/shop/kitchen", label: "ครัว", icon: <IconPot />, active: (p) => p.startsWith("/shop/kitchen") },
       { href: "/shop/reports", label: "รายงาน", icon: <IconChart />, owner: true, active: (p) => p.startsWith("/shop/reports") },
       { href: "/shop/stock", label: "สต็อก", icon: <IconBox />, owner: true, stock: true, active: (p) => p.startsWith("/shop/stock") },
@@ -94,7 +93,7 @@ export function AreaShell({ area, role, shopName, userName, switchable = false, 
       <aside className="no-print sticky top-0 z-30 hidden h-dvh flex-col items-center overflow-y-auto border-r border-line bg-rail px-2 py-4 text-ink lg:flex lowh:py-2 short:flex short:px-1 short:py-2" aria-label={`${shopName} · ${AREA_NAME[area]}`}>
         <div className="mb-3 flex w-full flex-col items-center gap-1 text-center lowh:mb-2 short:mb-2 short:max-lg:hidden">
           <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-sun text-onsun lowh:h-10 lowh:w-10" aria-hidden="true">{badge}</span>
-          <span className="whitespace-nowrap text-[0.75rem] font-semibold leading-tight short:max-lg:sr-only"><span className="block whitespace-nowrap">{AREA_NAME[area]}</span>{showShopName && <span className="hidden truncate text-xs font-normal text-ink-faint">{shopName}</span>}</span>
+          <span className="whitespace-nowrap text-[0.75rem] font-semibold leading-[1.45] short:max-lg:sr-only"><span className="block whitespace-nowrap">{AREA_NAME[area]}</span>{showShopName && <span className="hidden truncate text-xs font-normal text-ink-faint">{shopName}</span>}</span>
         </div>
         {otherArea && (
           <Link href={otherArea.href} className="mb-3 flex min-h-11 lowh:mb-2 short:max-lg:hidden w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-line px-1 text-[0.6875rem] font-medium text-ink-soft hover:border-brand hover:text-ink" aria-label={otherArea.label}>

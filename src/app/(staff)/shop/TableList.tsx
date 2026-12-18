@@ -1,42 +1,54 @@
 "use client";
 
 import { baht } from "@/lib/money";
+import { ageMinutes, ageText } from "@/lib/time";
+import { useNow } from "@/lib/useNow";
 import type { BoardData, BoardOrder } from "@/server/live";
+import { SERVE_LATE_MIN } from "./ServeQueue";
 
 /**
- * The one list of tables used by both the sell screen ("send the order to…")
- * and the bills page (the floor plan): a card per table that says whether it is
- * free, has an open bill, or has dishes waiting to be carried out.
+ * The floor plan: one card per table in four states - free, has a bill (total + how long they have
+ * been seated), has dishes ready to carry out, or a ready dish waiting past SERVE_LATE_MIN (solid red).
  */
 export function TableList({
-  tables, orders, selectedTableId, onPick, lead, className = "",
+  tables, orders, onPick, className = "",
 }: {
   tables: BoardData["tables"];
   orders: BoardOrder[];
-  selectedTableId?: string | null;
   onPick: (table: BoardData["tables"][number], order: BoardOrder | null) => void;
-  /** extra cards in front (the sell screen's "takeaway" entries) */
-  lead?: React.ReactNode;
   className?: string;
 }) {
+  const now = useNow();
   return (
-    <ul className={`grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 ${className}`}>
-      {lead}
+    <ul className={`grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-5 ${className}`}>
       {tables.map((t) => {
         const o = orders.find((x) => x.tableId === t.id) ?? null;
-        const ready = o ? o.items.filter((i) => i.status === "READY").length : 0;
-        const on = selectedTableId === t.id;
+        const readyItems = o ? o.items.filter((i) => i.status === "READY") : [];
+        const oldest = readyItems.reduce<number>((m, i) => Math.max(m, ageMinutes(i.updatedAt, now)), 0);
+        const late = readyItems.length > 0 && oldest >= SERVE_LATE_MIN;
+        const total = o ? o.items.reduce((s, i) => s + i.price * i.qty, 0) : 0;
+        const seated = o ? ageText(ageMinutes(o.createdAt, now)) : "";
+        const tone = !o ? "table-free" : late ? "table-late" : readyItems.length > 0 ? "table-ready" : "table-bill";
         return (
           <li key={t.id}>
             <button
               type="button"
-              className={`card relative flex min-h-[4.75rem] w-full flex-col items-start gap-1 p-4 text-left ${on ? "!border-brand" : ""} ${ready > 0 ? "!border-chili" : ""}`}
+              className={`table-card ${tone}`}
               onClick={() => onPick(t, o)}
-              aria-label={`${t.name} ${o ? `มีบิล ฿${baht(o.items.reduce((s, i) => s + i.price * i.qty, 0))}` : "ว่าง"}${ready > 0 ? ` รอเสิร์ฟ ${ready} จาน` : ""}`}
+              aria-label={`${t.name} ${o ? `มีบิล ฿${baht(total)} นั่งมา ${seated}` : "ว่าง"}${readyItems.length > 0 ? ` รอเสิร์ฟ ${readyItems.length} จาน${late ? " เกินเวลา" : ""}` : ""}`}
             >
-              <span className="display text-lg font-semibold">{t.name}</span>
-              {o ? <span className="num text-sm text-chili-deep">มีบิล ฿{baht(o.items.reduce((s, i) => s + i.price * i.qty, 0))}</span> : <span className="text-sm text-ink-faint">ว่าง</span>}
-              {ready > 0 && <span className="num absolute right-2 top-2 rounded-full bg-[#d32f2f] px-2 py-0.5 text-xs font-bold text-white">รอเสิร์ฟ {ready}</span>}
+              <span className="flex w-full items-start justify-between gap-2">
+                <b className="text-[1.0625rem] leading-[1.45]">{t.name}</b>
+                {readyItems.length > 0 && <span className="num table-pill">รอเสิร์ฟ {readyItems.length}</span>}
+              </span>
+              {o ? (
+                <>
+                  <span className="num display text-xl leading-[1.45]">฿{baht(total)}</span>
+                  <span className="num text-[0.8125rem] leading-[1.5] opacity-80">นั่งมา {seated}</span>
+                </>
+              ) : (
+                <span className="text-sm leading-[1.5]">ว่าง</span>
+              )}
             </button>
           </li>
         );
