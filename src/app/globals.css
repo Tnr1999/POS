@@ -17,8 +17,8 @@
  *   overlay  dialog.sheet  (the only thing with a drop shadow)
  *
  * Scale: spacing 4/8/12/16/24/32/48 (Tailwind 1/2/3/4/6/8/12); type 12/14/16/18/24/32 + --text-hero;
- * weights 400 body, 500 label, 600 heading; radii --r-ctl 6 (controls, tags), --r-card 8 (surfaces),
- * --r-sheet 12 (sheets), 999 (category pills). See DESIGN.md.
+ * weights 400 body, 500 label, 600 heading; radii --r-ctl 12 (controls), --r-card 16 (surfaces),
+ * --r-sheet 20 (sheets), 8 (tags), 999 (pills). See DESIGN.md.
  */
 @custom-variant short (@media (max-height: 499px) and (orientation: landscape));
 @custom-variant lowh (@media (max-height: 699px));
@@ -76,11 +76,11 @@
   /* corners: 6 controls/tags, 8 cards/tickets, 12 sheets (rounded-xl and up all map here so nothing balloons) */
   --radius-xs: 4px;
   --radius-sm: 4px;
-  --radius-md: 6px;
-  --radius-lg: 8px;
-  --radius-xl: 8px;
-  --radius-2xl: 8px;
-  --radius-3xl: 12px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+  --radius-2xl: 16px;
+  --radius-3xl: 20px;
 }
 
 :root[data-theme="dark"] {
@@ -120,7 +120,7 @@
   --color-info-wash: #1b2b3b;
 }
 
-:root { --bw: 1px; --r-card: 8px; --r-ctl: 6px; --r-sheet: 12px; --shadow-overlay: 0 24px 48px -16px rgb(27 29 42 / .35); --text-hero: 3rem; }
+:root { --bw: 1px; --r-card: 16px; --r-ctl: 12px; --r-sheet: 20px; --shadow-overlay: 0 24px 48px -16px rgb(27 29 42 / .35); --text-hero: 3rem; }
 :root[data-theme="dark"] { --shadow-overlay: 0 24px 48px -16px rgb(0 0 0 / .7); }
 
 html {
@@ -166,8 +166,8 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 600; line-height: 1.
 /* ---------- buttons ---------- */
 .btn {
   display: inline-flex; align-items: center; justify-content: center; gap: .5rem;
-  min-height: 3rem; padding: 0 1.125rem; border-radius: var(--r-ctl);
-  border: var(--bw) solid var(--color-edge); background: var(--color-slip); color: var(--color-ink);
+  min-height: 3rem; padding: 0 1.25rem; border-radius: var(--r-ctl);
+  border: 1.5px solid var(--color-edge); background: var(--color-slip); color: var(--color-ink);
   font-family: var(--font-display); font-weight: 600; font-size: 1rem; line-height: 1.45;
   white-space: nowrap; user-select: none;
   transition: background-color .15s ease-out, color .15s ease-out, border-color .15s ease-out, transform .1s ease-out;
@@ -193,7 +193,7 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 600; line-height: 1.
 .btn-danger { color: var(--color-chili-deep); border-color: var(--color-chili); background: transparent; }
 .btn-danger-solid { background: var(--color-chili-deep); border-color: var(--color-chili-deep); color: #fff; }
 .btn-quiet { border-color: transparent; background: transparent; }
-.btn-lg { min-height: 3.5rem; padding: 0 1.25rem; font-size: 1.0625rem; }
+.btn-lg { min-height: 3.5rem; padding: 0 1.25rem; font-size: 1.0625rem; border-radius: 14px; }
 .btn-sm { min-height: 2.75rem; padding: 0 .875rem; font-size: .9375rem; }
 
 /* ---------- fields ---------- */
@@ -228,7 +228,7 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 600; line-height: 1.
 .tbl .r { text-align: right; }
 
 /* status badges: tint + dark text, never colour alone (always carries a word) */
-.badge { display: inline-flex; align-items: center; gap: .25rem; min-height: 1.5rem; padding: 0 .5rem; border-radius: 6px; font-size: .8125rem; font-weight: 600; line-height: 1.45; white-space: nowrap; background: var(--color-paper-deep); color: var(--color-ink-soft); }
+.badge { display: inline-flex; align-items: center; gap: .25rem; min-height: 1.5rem; padding: 0 .5rem; border-radius: 8px; font-size: .8125rem; font-weight: 600; line-height: 1.45; white-space: nowrap; background: var(--color-paper-deep); color: var(--color-ink-soft); }
 .badge-ok { background: var(--color-herb-wash); color: var(--color-herb); }
 .badge-warn { background: var(--color-mustard-wash); color: var(--color-mustard); }
 .badge-danger { background: var(--color-chili-wash); color: var(--color-chili-deep); }
@@ -252,13 +252,13 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 600; line-height: 1.
 
 /* ---------- chips / segmented toggle ---------- */
 .chip {
-  display: inline-flex; align-items: center; gap: .375rem; min-height: 2.75rem; padding: 0 1rem; border-radius: 999px;
-  background: var(--color-slip); border: var(--bw) solid var(--color-edge); color: var(--color-ink);
+  display: inline-flex; align-items: center; gap: .375rem; min-height: 2.5rem; padding: 0 1rem; border-radius: 999px;
+  background: var(--color-slip); border: var(--bw) solid var(--color-line); color: var(--color-ink-soft);
   font-weight: 500; white-space: nowrap; transition: background-color .15s ease-out, color .15s ease-out;
 }
-.chip[aria-pressed="true"], .chip[aria-selected="true"] { background: var(--color-sun); border-color: var(--color-sun); color: var(--color-onsun); font-weight: 600; }
-.seg { display: inline-flex; padding: 3px; gap: 3px; background: var(--color-paper-deep); border-radius: 8px; }
-.seg > * { display: inline-flex; align-items: center; min-height: 2.75rem; padding: 0 1.125rem; border-radius: 6px; font-weight: 500; color: var(--color-ink-soft); transition: background-color .15s ease-out; }
+.chip[aria-pressed="true"], .chip[aria-selected="true"] { background: var(--color-ink); border-color: var(--color-ink); color: var(--color-slip); font-weight: 600; }
+.seg { display: inline-flex; padding: 3px; gap: 3px; background: var(--color-paper-deep); border-radius: 12px; }
+.seg > * { display: inline-flex; align-items: center; min-height: 2.75rem; padding: 0 1.125rem; border-radius: 9px; font-weight: 500; color: var(--color-ink-soft); transition: background-color .15s ease-out; }
 .seg > [aria-current="page"], .seg > [aria-pressed="true"], .seg > [aria-selected="true"] { background: var(--color-slip); color: var(--color-ink); font-weight: 600; }
 
 /* ---------- dialog as bottom sheet (mobile) / modal (desktop) ---------- */

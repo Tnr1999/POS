@@ -20,7 +20,7 @@ function navFor(area: Area, boothHref: string): Item[] {
   if (area === "shop") {
     return [
       { href: "/shop", label: "โต๊ะ", icon: <IconBoard />, serve: true, active: (p) => p === "/shop" || p.startsWith("/shop/bills") },
-      { href: "/shop/kitchen", label: "ครัว", icon: <IconPot />, active: (p) => p.startsWith("/shop/kitchen") },
+      { href: "/shop/kitchen", label: "ครัว", icon: <IconPot />, owner: true, active: (p) => p.startsWith("/shop/kitchen") },
       { href: "/shop/reports", label: "รายงาน", icon: <IconChart />, owner: true, active: (p) => p.startsWith("/shop/reports") },
       { href: "/shop/stock", label: "สต็อก", icon: <IconBox />, owner: true, stock: true, active: (p) => p.startsWith("/shop/stock") },
       { href: "/shop/manage", label: "จัดการ", icon: <IconGear />, owner: true, active: (p) => MANAGE.test(p) },
@@ -86,7 +86,7 @@ export function AreaShell({ area, role, shopName, userName, switchable = false, 
   const me = userName || (owner ? "เจ้าของ" : "พนักงาน");
 
   return (
-    <div data-area={area} className="min-h-dvh short:grid short:max-lg:grid-cols-[4rem_1fr] lg:grid lg:grid-cols-[5.5rem_1fr] print:block">
+    <div data-area={area} className="min-h-dvh short:grid short:max-lg:grid-cols-[4rem_1fr] lg:grid lg:grid-cols-[5.25rem_1fr] min-[1700px]:grid-cols-[5.5rem_1fr] print:block">
       <a href="#main" className="skip-link no-print">ข้ามไปเนื้อหา</a>
 
       {/* tablet / desktop rail */}
