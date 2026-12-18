@@ -11,26 +11,29 @@ type Props = {
   deviceNo: number | null; onDevice: (n: number) => void;
   online: boolean; syncing: boolean; queue: OfflineSale[]; synced: SyncedSale[];
   onRetry: (submissionId: string, accept?: boolean) => void;
+  onAck: () => void;
 };
 
 /**
  * Always-visible status for booth offline selling. Silent when everything is normal;
  * amber while there is no connection or sales are waiting; red when the server refused a saved sale.
  */
-export function OfflineBar({ online, syncing, queue, synced, onRetry, deviceNo, onDevice }: Props) {
+export function OfflineBar({ online, syncing, queue, synced, onRetry, deviceNo, onDevice, onAck }: Props) {
   const [open, setOpen] = useState(false);
   const held = queue.filter((s) => s.state === "held");
   const waiting = queue.length;
-  if (online && waiting === 0) return null;
-  const red = held.length > 0;
+  const notices = synced.filter((x) => x.notice && !x.seen);
+  if (online && waiting === 0 && notices.length === 0) return null;
+  const red = held.length > 0 || notices.length > 0;
   const tone = red ? "bg-chili-wash text-chili-deep" : "bg-mustard-wash text-ink";
   return (
     <>
       <div role="status" aria-live="polite" className={`${tone} no-print flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2 text-sm font-medium`}>
-        <span className="font-semibold">{online ? (syncing ? "กำลังส่งบิลที่ค้าง…" : "กลับมาออนไลน์แล้ว") : "ออฟไลน์ — ขายต่อได้ ระบบเก็บบิลไว้ในเครื่อง"}</span>
+        <span className="font-semibold">{online ? (syncing ? "กำลังส่งบิลที่ค้าง…" : waiting === 0 ? "ส่งบิลครบแล้ว แต่มีเรื่องต้องตรวจ" : "กลับมาออนไลน์แล้ว") : "ออฟไลน์ — ขายต่อได้ ระบบเก็บบิลไว้ในเครื่อง"}</span>
         {waiting > 0 && <span className="num">รอส่ง {waiting} บิล · ฿{baht(pendingTotal(queue))}</span>}
-        {red && <span>มี {held.length} บิลที่ต้องตรวจ</span>}
-        {waiting > 0 && <button type="button" className="btn btn-sm ml-auto" onClick={() => setOpen(true)}>ดูรายการ</button>}
+        {held.length > 0 && <span>มี {held.length} บิลที่ต้องตรวจ</span>}
+        {notices.length > 0 && <span>{notices.length} เรื่องที่ต้องตรวจ</span>}
+        {(waiting > 0 || notices.length > 0) && <button type="button" className="btn btn-sm ml-auto" onClick={() => setOpen(true)}>ดูรายการ</button>}
       </div>
       <Sheet open={open} onClose={() => setOpen(false)} title="บิลที่รอส่ง">
         <div className="grid gap-3">
@@ -42,6 +45,7 @@ export function OfflineBar({ online, syncing, queue, synced, onRetry, deviceNo, 
           </div>
           <p className="text-sm text-ink-soft">บิลเหล่านี้รับเงินและส่งของแล้ว แต่ยังไม่เข้าระบบ ห้ามล้างข้อมูลเบราว์เซอร์หรือปิดแอปก่อนส่งครบ เรียกลูกค้าด้วยเลขที่อยู่บนใบของเขาต่อไป ไม่ต้องแปลง (เลขในระบบจะออกตอนส่งสำเร็จ ใช้อ้างอิงบิลเท่านั้น)</p>
           {queue.length === 0 && <p className="text-sm text-ink-faint">ไม่มีบิลค้าง</p>}
+          {notices.length > 0 && <button type="button" className="btn btn-brand" onClick={() => { onAck(); setOpen(false); }}>รับทราบเรื่องที่ต้องตรวจ ({notices.length})</button>}
           <ul className="divide-y divide-line">
             {queue.map((s) => (
               <li key={s.submissionId} className="py-3">

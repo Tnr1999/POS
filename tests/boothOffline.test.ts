@@ -152,4 +152,20 @@ describe("offline sales the owner must see", () => {
     const list = await auditBetween(day, day, undefined, "event");
     expect(list.map((a) => a.action)).toEqual(["OFFLINE_DUP_TICKET"]);
   });
+
+  it("does not call an early-morning slip a duplicate of last night's, and re-sent sales get the same notice", async () => {
+    const { boothSale } = await svc();
+    const { dayStart, todayInShop } = await import("@/server/reports");
+    const { beerBooth, beer } = await seedBooths();
+    const midnight = dayStart(todayInShop()).getTime();
+    const mk = (ticket: string, at: number, submissionId = sid()) => boothSale({ boothId: beerBooth.id, method: "CASH", submissionId, lines: [{ menuItemId: beer.id, qty: 1 }], offline: { at, expectedTotal: beer.price, ticket } });
+    await mk("1-01", midnight - 10 * 60_000); // last night
+    expect((await mk("1-01", midnight + 60_000)).notice).toBeUndefined(); // this morning: a new day, not a clash
+    const id = sid();
+    const first = await mk("1-01", midnight + 120_000, id); // really a clash within today
+    expect(first.notice).toContain("1-01");
+    const again = await mk("1-01", midnight + 120_000, id); // the answer was lost, the device sends it again
+    expect(again.duplicate).toBe(true);
+    expect(again.notice).toContain("1-01");
+  });
 });
