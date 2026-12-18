@@ -3,8 +3,8 @@
  * belongs to. Picked from the queue prefix, so it never changes once set.
  * Every colour carries white text at 4.5:1 or better.
  */
-const BY_PREFIX: Record<string, string> = { A: "#14513a", B: "#1f4e9c", C: "#6b3fa0", R: "#0e6a73" };
-const OTHERS = ["#8a3b62", "#7a5a10", "#2f5d7a", "#5d4a8c", "#225f52"];
+const BY_PREFIX: Record<string, string> = { A: "#56653a", B: "#3d6264", C: "#6a4a6e", R: "#7a381f" };
+const OTHERS = ["#7a4361", "#6e500e", "#35566b", "#5e4a73", "#3f5d4a"];
 
 export function boothColor(prefix: string | null | undefined): string {
   const p = (prefix ?? "").trim().toUpperCase();

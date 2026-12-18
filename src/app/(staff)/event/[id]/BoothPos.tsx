@@ -8,7 +8,7 @@ import { Keypad } from "@/components/Keypad";
 import { Sheet } from "@/components/Sheet";
 import { Stepper } from "@/components/Stepper";
 import { OnlineBanner } from "@/components/OnlineBanner";
-import { CategoryTiles, MenuCard, ViewToggle, menuGridClass, useMenuView } from "@/components/pos/MenuCard";
+import { CategoryTiles, MenuCard, menuGridClass } from "@/components/pos/MenuCard";
 import { BoothTint } from "@/components/BoothTint";
 import { IconCheck, IconPrint, IconSearch } from "@/components/icons";
 import { baht, parseBaht } from "@/lib/money";
@@ -84,7 +84,6 @@ export function BoothPos({ initial, shop, sellerName }: { initial: Initial; shop
   const needle = q.trim().toLowerCase();
   const lowItems = data.items.filter((i) => i.trackStock && isLow(i.stock)).sort((a, b) => a.stock - b.stock);
   const shown = data.items.filter((i) => (cat === "all" || i.categoryId === cat) && (!needle || i.name.toLowerCase().includes(needle)));
-  const view = useMenuView(data.items);
   const addLine = (itemId: string, picks: Pick[]) => {
     setCleared(null);
     const key = lineKey(itemId, picks);
@@ -107,7 +106,7 @@ export function BoothPos({ initial, shop, sellerName }: { initial: Initial; shop
           <header>
             <div className="flex items-center gap-2">
               <h1 className="min-w-0 truncate text-xl font-semibold leading-[1.45] lg:text-2xl">{data.booth.name}</h1>
-              <Link href="/event?pick=1" className="btn btn-sm shrink-0 !px-3" aria-label={`บูธ ${data.booth.name} เปลี่ยนบูธ`}><span className="bg-booth num grid h-6 min-w-6 place-items-center rounded px-1 text-sm font-bold" aria-hidden="true">{data.booth.prefix}</span>เปลี่ยน ▾</Link>
+              <Link href="/event?pick=1" className="btn btn-sm shrink-0 !rounded-full !px-3" aria-label={`บูธ ${data.booth.name} เปลี่ยนบูธ`}><span className="bg-booth num grid h-6 min-w-6 place-items-center rounded px-1 text-sm font-bold" aria-hidden="true">{data.booth.prefix}</span>เปลี่ยน ▾</Link>
               <p className="ml-auto shrink-0 text-right leading-tight lg:hidden"><span className="block text-xs text-ink-soft">คิวถัดไป</span><span className="num display block text-2xl font-bold">{data.nextQueue}</span></p>
             </div>
             <div className="num flex flex-wrap items-center gap-x-3 text-[0.8125rem] leading-5 text-ink-soft" suppressHydrationWarning>
@@ -131,9 +130,8 @@ export function BoothPos({ initial, shop, sellerName }: { initial: Initial; shop
           <div className="mt-3 flex flex-wrap items-center gap-2">
             <div className="relative min-w-0 flex-1 basis-36">
               <IconSearch width={20} height={20} aria-hidden="true" className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-ink-faint" />
-              <input className="field !pl-12" type="search" placeholder="ค้นหาเมนู…" aria-label="ค้นหาเมนู" value={q} onChange={(e) => setQ(e.target.value)} />
+              <input className="field !rounded-full !border-line !pl-12" type="search" placeholder="ค้นหาเมนู…" aria-label="ค้นหาเมนู" value={q} onChange={(e) => setQ(e.target.value)} />
             </div>
-            {view.hasImages && <ViewToggle photo={view.photo} setView={view.setView} />}
             <button className="btn shrink-0" onClick={() => setBills(true)}>บิลล่าสุด</button>
           </div>
 
@@ -146,12 +144,12 @@ export function BoothPos({ initial, shop, sellerName }: { initial: Initial; shop
           ) : shown.length === 0 ? (
             <p className="mt-8 text-center text-ink-faint">ไม่พบเมนูที่ค้นหา</p>
           ) : (
-            <ul className={menuGridClass(view.photo)}>
+            <ul className={menuGridClass(true)}>
               {shown.map((it) => {
                 const n = inCart(it.id);
                 return (
                   <li key={it.id}>
-                    <MenuCard photo={view.photo} item={it} categories={data.categories} qty={n} hint={it.options.length > 0 ? "เลือกตัวเลือกได้" : undefined} maxed={it.trackStock && n >= it.stock} onAdd={() => add(it.id)} />
+                    <MenuCard cafe photo item={it} categories={data.categories} qty={n} hint={it.options.length > 0 ? "เลือกตัวเลือกได้" : undefined} maxed={it.trackStock && n >= it.stock} onAdd={() => add(it.id)} />
                   </li>
                 );
               })}
@@ -412,9 +410,9 @@ function PaySheet({ boothId, lines, subtotal, shop, onClose, onSold, onFail }: {
 
       <fieldset className="mt-1.5 md:mt-5 short:!mt-2">
         <legend className="label max-md:sr-only short:sr-only">วิธีชำระเงิน</legend>
-        <div className="grid grid-cols-2 gap-2">
+        <div className="seg !flex w-full">
           {METHODS.map((m) => (
-            <label key={m.id} className={`btn !min-h-11 cursor-pointer text-center md:!min-h-14 leading-tight short:!min-h-11 has-[:focus-visible]:outline has-[:focus-visible]:outline-[3px] has-[:focus-visible]:outline-[var(--color-focus)] ${method === m.id ? "btn-brand" : ""}`}>
+            <label key={m.id} aria-pressed={method === m.id} className="relative flex-1 cursor-pointer justify-center text-center has-[:focus-visible]:outline has-[:focus-visible]:outline-[3px] has-[:focus-visible]:outline-[var(--color-focus)] md:!min-h-12">
               <input type="radio" name="method" value={m.id} checked={method === m.id} onChange={() => setMethod(m.id)} className="sr-only" />
               {m.label}
             </label>

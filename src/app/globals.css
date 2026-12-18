@@ -207,9 +207,9 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 600; line-height: 1.
 .label { display: block; font-size: .875rem; font-weight: 600; color: var(--color-ink-soft); margin-bottom: .375rem; }
 
 /* ---------- surfaces ---------- */
-.card { background: var(--color-slip); border: var(--bw) solid var(--color-line); border-radius: var(--r-card); }
-/* the same surface lifted by a soft shadow instead of a line (customer pages, menu cards) */
-.surface { background: var(--color-slip); border-radius: var(--r-card); box-shadow: 0 1px 3px rgb(47 39 32 / .14), 0 2px 8px -2px rgb(47 39 32 / .10); }
+/* cards lift on a soft shadow instead of a line (frames: .box); the dark theme has no shadow to see, so it keeps a hairline */
+.card, .surface { background: var(--color-slip); border-radius: var(--r-card); box-shadow: 0 1px 3px rgb(47 39 32 / .14), 0 2px 8px -2px rgb(47 39 32 / .10); }
+:root[data-theme="dark"] .card, :root[data-theme="dark"] .surface { box-shadow: 0 0 0 1px var(--color-line); }
 /* a card with a soft tinted fill instead of a line: summary tiles, grouped settings */
 .panel { background: var(--color-paper-deep); border-radius: var(--r-card); }
 /* a slip: a heavy rule on top like a printed docket; late = a brick bar down the left edge (plus a text tag) */
