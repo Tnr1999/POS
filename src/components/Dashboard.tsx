@@ -90,6 +90,7 @@ export function Dashboard({ r, period, showTable = false }: { r: Report; period:
                   );
                 })}
               </ul>
+              {r.splitBills > 0 && <p className="mt-3 text-sm text-ink-faint">บิลที่แบ่งจ่ายหลายวิธี {r.splitBills} บิล · ยอดเงินแยกอยู่ในแต่ละช่องทางด้านบนแล้ว ไม่ได้นับเป็นบิลของช่องทางใดช่องทางหนึ่ง</p>}
             </Panel>
 
           <Panel title="บิลล่าสุด" className="lg:col-span-2 2xl:order-4 2xl:col-span-1">

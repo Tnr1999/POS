@@ -74,7 +74,36 @@ describe("offline queue helpers", () => {
     expect(parseQueue(null)).toEqual([]);
     expect(parseQueue('[{"x":1},{"submissionId":"a","lines":[]}]')).toHaveLength(1);
   });
-  it("labels provisional tickets with a dash so they are never mistaken for queue numbers", () => {
-    expect(ticketLabel("A", 3)).toBe("A-3");
+  it("numbers offline tickets by device so two devices can never issue the same one", () => {
+    expect(ticketLabel(1, 3)).toBe("1-03");
+    expect(ticketLabel(2, 3)).toBe("2-03");
+    expect(ticketLabel(1, 12)).toBe("1-12");
+  });
+});
+
+describe("cash limit and report counts", () => {
+  it("refuses an absurd cash amount with a Thai message and books nothing", async () => {
+    const { boothSale } = await svc();
+    const { beerBooth, beer } = await seedBooths();
+    await expect(boothSale({ boothId: beerBooth.id, lines: [{ menuItemId: beer.id, qty: 1 }], method: "CASH", received: 2_000_000_000, submissionId: sid() })).rejects.toMatchObject({ code: "BAD_AMOUNT" });
+    await expect(boothSale({ boothId: beerBooth.id, lines: [{ menuItemId: beer.id, qty: 1 }], payments: [{ method: "CASH", amount: beer.price, received: 3_000_000_000 }], submissionId: sid() })).rejects.toMatchObject({ code: "BAD_AMOUNT" });
+    expect(await (await db()).order.count()).toBe(0);
+  });
+
+  it("counts a split bill once, not once per payment method", async () => {
+    const { boothSale } = await svc();
+    const { beerBooth, beer } = await seedBooths();
+    const one = (extra: object) => boothSale({ boothId: beerBooth.id, lines: [{ menuItemId: beer.id, qty: 1 }], submissionId: sid(), ...extra } as never);
+    await one({ method: "CASH" });
+    await one({ method: "PROMPTPAY" });
+    await one({ payments: [{ method: "CASH", amount: 1000 }, { method: "PROMPTPAY", amount: beer.price - 1000 }] });
+    const { salesReport } = await import("@/server/reports");
+    const day = new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 10);
+    const r = await salesReport(day, day, undefined, "event");
+    expect(r.bills).toBe(3);
+    expect(r.splitBills).toBe(1);
+    expect(r.byMethod.find((m) => m.method === "CASH")?.count).toBe(1);
+    expect(r.byMethod.find((m) => m.method === "PROMPTPAY")?.count).toBe(1);
+    expect(r.byMethod.reduce((s, m) => s + m.total, 0)).toBe(beer.price * 3);
   });
 });

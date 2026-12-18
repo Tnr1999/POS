@@ -1,3 +1,4 @@
+import { MAX_CASH_RECEIVED } from "@/lib/cashLimit";
 import "server-only";
 import type { ItemSource, ItemStatus, OrderType, PayMethod } from "@/generated/prisma/client";
 import { OptionError, readOptions, resolvePicks, type OptionGroup, type Pick } from "@/lib/options";
@@ -317,6 +318,7 @@ function resolveParts(input: PayInput, total: number): { method: PayMethod; amou
     if (p.method === "CASH") {
       received = p.received ?? p.amount;
       if (!Number.isInteger(received) || received < 0) throw new DomainError("BAD_AMOUNT", "จำนวนเงินไม่ถูกต้อง");
+      if (received > MAX_CASH_RECEIVED) throw new DomainError("BAD_AMOUNT", "เงินที่รับมากเกินไป (สูงสุด ฿100,000) ตรวจจำนวนเงินอีกครั้ง");
       if (received < p.amount) throw new DomainError("UNDERPAID", "รับเงินไม่ครบ");
     }
     return { method: p.method, amount: p.amount, received };

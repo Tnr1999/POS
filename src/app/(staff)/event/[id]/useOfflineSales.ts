@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import {
-  nextTicket, parseQueue, rawQueue, rawSynced, rememberSynced, saveQueue, subscribeQueue, withTimeout,
+  nextTicket, parseDeviceNo, parseQueue, rawDeviceNo, saveDeviceNo, rawQueue, rawSynced, rememberSynced, saveQueue, subscribeQueue, withTimeout,
   type OfflineSale, type SyncedSale,
 } from "@/lib/boothOffline";
 import { boothSaleAction } from "../actions";
@@ -23,6 +23,7 @@ export function useOfflineSales(boothId: string, onSynced: () => void) {
   const rawS = useSyncExternalStore((cb) => subscribeQueue(cb), () => rawSynced(boothId) ?? EMPTY, () => EMPTY);
   const queue = useMemo(() => parseQueue(rawQ || null), [rawQ]);
   const synced = useMemo<SyncedSale[]>(() => { try { return JSON.parse(rawS || "[]"); } catch { return []; } }, [rawS]);
+  const deviceNo = parseDeviceNo(useSyncExternalStore((cb) => subscribeQueue(cb), () => rawDeviceNo() ?? EMPTY, () => EMPTY) || null);
   const online = useSyncExternalStore(onlineStore.subscribe, () => navigator.onLine, () => true);
   const [syncing, setSyncing] = useState(false);
   const busy = useRef(false);
@@ -78,8 +79,8 @@ export function useOfflineSales(boothId: string, onSynced: () => void) {
   }, [syncOnce]);
 
   /** Keep a sale on the device. Returns its ticket, or null if the device would not store it. */
-  const enqueue = useCallback((sale: Omit<OfflineSale, "ticket" | "state" | "boothId">, prefix: string, day: string): string | null => {
-    const ticket = nextTicket(boothId, prefix, day);
+  const enqueue = useCallback((sale: Omit<OfflineSale, "ticket" | "state" | "boothId">, device: number, day: string): string | null => {
+    const ticket = nextTicket(boothId, device, day);
     const q = parseQueue(rawQueue(boothId));
     const ok = saveQueue(boothId, [...q, { ...sale, boothId, ticket, state: "pending" }]);
     return ok ? ticket : null;
@@ -90,5 +91,5 @@ export function useOfflineSales(boothId: string, onSynced: () => void) {
     void syncOnce();
   }, [boothId, syncOnce]);
 
-  return { queue, synced, online, syncing, enqueue, retry };
+  return { queue, synced, online, syncing, enqueue, retry, deviceNo, setDeviceNo: saveDeviceNo };
 }

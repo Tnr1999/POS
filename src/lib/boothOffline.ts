@@ -30,7 +30,17 @@ const DONE = (boothId: string) => `pos-offline-synced:${boothId}`;
 const TICKET = (boothId: string, day: string) => `pos-offline-ticket:${boothId}:${day}`;
 
 /** The provisional number for the n-th offline sale of the day on this device. Dashed so it is never mistaken for a real queue number. */
-export const ticketLabel = (prefix: string, n: number) => `${prefix}-${n}`;
+export const ticketLabel = (device: number, n: number) => `${device}-${String(n).padStart(2, "0")}`;
+
+/** Devices are numbered 1-9 by the staff, once per device, because offline the devices cannot agree on a number by themselves. */
+export const DEVICE_NUMBERS = [1, 2, 3, 4, 5, 6, 7, 8, 9] as const;
+const DEVICE_KEY = "pos-device-no";
+export function rawDeviceNo(): string | null { return read(DEVICE_KEY); }
+export function parseDeviceNo(raw: string | null): number | null {
+  const n = Number(raw);
+  return Number.isInteger(n) && n >= 1 && n <= 9 ? n : null;
+}
+export function saveDeviceNo(n: number) { write(DEVICE_KEY, String(n)); emit(); }
 
 /** What the offline sales already took out of each tracked item on THIS device (other devices' sales are unknown until sync). */
 export function pendingQty(queue: OfflineSale[]): Map<string, number> {
@@ -65,7 +75,7 @@ const listeners = new Set<() => void>();
 const emit = () => listeners.forEach((l) => l());
 export function subscribeQueue(cb: () => void) {
   listeners.add(cb);
-  const onStorage = (e: StorageEvent) => { if (e.key?.startsWith("pos-offline-")) cb(); };
+  const onStorage = (e: StorageEvent) => { if ((e.key?.startsWith("pos-offline-") || e.key === "pos-device-no")) cb(); };
   window.addEventListener("storage", onStorage);
   return () => { listeners.delete(cb); window.removeEventListener("storage", onStorage); };
 }
@@ -89,8 +99,8 @@ export function rememberSynced(boothId: string, s: SyncedSale) {
   emit();
 }
 
-export function nextTicket(boothId: string, prefix: string, day: string): string {
+export function nextTicket(boothId: string, device: number, day: string): string {
   const n = (Number(read(TICKET(boothId, day))) || 0) + 1;
   write(TICKET(boothId, day), String(n));
-  return ticketLabel(prefix, n);
+  return ticketLabel(device, n);
 }

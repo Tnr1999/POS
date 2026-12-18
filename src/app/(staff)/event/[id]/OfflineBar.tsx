@@ -5,7 +5,10 @@ import { Sheet } from "@/components/Sheet";
 import { baht } from "@/lib/money";
 import { pendingTotal, type OfflineSale, type SyncedSale } from "@/lib/boothOffline";
 
+import { DEVICE_NUMBERS } from "@/lib/boothOffline";
+
 type Props = {
+  deviceNo: number | null; onDevice: (n: number) => void;
   online: boolean; syncing: boolean; queue: OfflineSale[]; synced: SyncedSale[];
   onRetry: (submissionId: string) => void;
 };
@@ -14,7 +17,7 @@ type Props = {
  * Always-visible status for booth offline selling. Silent when everything is normal;
  * amber while there is no connection or sales are waiting; red when the server refused a saved sale.
  */
-export function OfflineBar({ online, syncing, queue, synced, onRetry }: Props) {
+export function OfflineBar({ online, syncing, queue, synced, onRetry, deviceNo, onDevice }: Props) {
   const [open, setOpen] = useState(false);
   const held = queue.filter((s) => s.state === "held");
   const waiting = queue.length;
@@ -31,7 +34,13 @@ export function OfflineBar({ online, syncing, queue, synced, onRetry }: Props) {
       </div>
       <Sheet open={open} onClose={() => setOpen(false)} title="บิลที่รอส่ง">
         <div className="grid gap-3">
-          <p className="text-sm text-ink-soft">บิลเหล่านี้รับเงินและส่งของแล้ว แต่ยังไม่เข้าระบบ ห้ามล้างข้อมูลเบราว์เซอร์หรือปิดแอปก่อนส่งครบ เลขคิวจริงจะออกตอนส่งสำเร็จ</p>
+          <div>
+            <p className="text-sm font-semibold">เครื่องนี้คือเครื่องที่ {deviceNo ?? "—"} <span className="font-normal text-ink-soft">· เลขคิวออฟไลน์จะขึ้นต้นด้วยเลขนี้ เช่น {deviceNo ?? 1}-01 แต่ละเครื่องต้องใช้เลขไม่ซ้ำกัน</span></p>
+            <div className="mt-2 flex flex-wrap gap-1.5">
+              {DEVICE_NUMBERS.map((n) => <button key={n} type="button" aria-pressed={deviceNo === n} className={`btn h-11 w-11 !p-0 num ${deviceNo === n ? "btn-brand" : ""}`} onClick={() => onDevice(n)}>{n}</button>)}
+            </div>
+          </div>
+          <p className="text-sm text-ink-soft">บิลเหล่านี้รับเงินและส่งของแล้ว แต่ยังไม่เข้าระบบ ห้ามล้างข้อมูลเบราว์เซอร์หรือปิดแอปก่อนส่งครบ เรียกลูกค้าด้วยเลขที่อยู่บนใบของเขาต่อไป ไม่ต้องแปลง (เลขในระบบจะออกตอนส่งสำเร็จ ใช้อ้างอิงบิลเท่านั้น)</p>
           {queue.length === 0 && <p className="text-sm text-ink-faint">ไม่มีบิลค้าง</p>}
           <ul className="divide-y divide-line">
             {queue.map((s) => (
@@ -55,7 +64,7 @@ export function OfflineBar({ online, syncing, queue, synced, onRetry }: Props) {
             <div>
               <p className="text-sm font-semibold text-ink-faint">ส่งแล้วล่าสุด</p>
               <ul className="num mt-1 text-sm text-ink-soft">
-                {synced.map((s) => <li key={s.ticket + s.at}>{s.ticket} → คิว <strong className="text-ink">{s.label}</strong> · ฿{baht(s.total)}</li>)}
+                {synced.map((s) => <li key={s.ticket + s.at}>{s.ticket} → เลขในระบบ <strong className="text-ink">{s.label}</strong> · ฿{baht(s.total)}</li>)}
               </ul>
             </div>
           )}

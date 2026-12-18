@@ -18,7 +18,8 @@ import { isLow } from "@/lib/stock";
 import { clock } from "@/lib/time";
 import { calcTotals } from "@/lib/totals";
 import { useLive } from "@/lib/useLive";
-import { pendingQty, withTimeout, type OfflineSale } from "@/lib/boothOffline";
+import { MAX_CASH_RECEIVED } from "@/lib/cashLimit";
+import { DEVICE_NUMBERS, pendingQty, withTimeout, type OfflineSale } from "@/lib/boothOffline";
 import { useOfflineSales } from "./useOfflineSales";
 import { OfflineBar } from "./OfflineBar";
 import { boothStyle } from "@/lib/boothColor";
@@ -114,7 +115,7 @@ export function BoothPos({ initial, shop, sellerName }: { initial: Initial; shop
   return (
     <>
       {offline.online && <OnlineBanner stale={stale} />}
-      <OfflineBar online={offline.online} syncing={offline.syncing} queue={offline.queue} synced={offline.synced} onRetry={offline.retry} />
+      <OfflineBar online={offline.online} syncing={offline.syncing} queue={offline.queue} synced={offline.synced} onRetry={offline.retry} deviceNo={offline.deviceNo} onDevice={offline.setDeviceNo} />
       <BoothTint prefix={data.booth.prefix} />
       <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_min(21.25rem,40vw)] 2xl:grid-cols-[minmax(0,1fr)_clamp(340px,22vw,420px)]" style={boothStyle(data.booth.prefix)}>
         <section className="min-w-0 px-4 pb-[calc(var(--nav-h)+6rem)] pt-3 lg:px-6 lg:pb-8 short:pb-24 short:pt-2">
@@ -194,7 +195,8 @@ export function BoothPos({ initial, shop, sellerName }: { initial: Initial; shop
         <PaySheet
           key={paying}
           boothId={data.booth.id}
-          prefix={data.booth.prefix}
+          deviceNo={offline.deviceNo}
+          setDeviceNo={offline.setDeviceNo}
           lines={lines.map((l) => ({ menuItemId: l.item.id, qty: l.qty, picks: l.picks }))}
           bill={lines.map((l) => ({ key: l.key, name: l.item.name + (l.label ? ` · ${l.label}` : ""), qty: l.qty, sum: l.unit * l.qty }))}
           subtotal={subtotal}
@@ -316,13 +318,13 @@ function DoneScreen({ done, onNext }: { done: Done; onNext: () => void }) {
     <div className="no-print fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-paper p-5" role="dialog" aria-modal="true" aria-label={`รับเงินแล้ว คิว ${done.queueLabel}`}>
       <div className="w-full max-w-md text-center">
         <p className="inline-flex items-center gap-2 text-lg font-semibold text-ok"><IconCheck width={22} height={22} aria-hidden="true" /> รับเงินแล้ว{done.offline ? " · เก็บไว้ในเครื่อง" : ""}</p>
-        <p className="mt-4 text-sm font-semibold text-ink-faint">{done.offline ? "เลขชั่วคราว (ยังไม่ได้ส่งเข้าระบบ)" : "คิวของลูกค้า"}</p>
+        <p className="mt-4 text-sm font-semibold text-ink-faint">{done.offline ? "เลขคิวของลูกค้า (ออฟไลน์ ยังไม่ได้ส่งเข้าระบบ)" : "คิวของลูกค้า"}</p>
         <div className="bg-booth mx-auto mt-2 w-fit min-w-56 rounded-3xl px-10 py-6">
           <p className="num display text-[7rem] font-bold leading-none">{done.queueLabel}</p>
         </div>
         <p className="num mt-7 text-lg">ยอด <span className="display text-3xl font-bold">฿{baht(done.total)}</span></p>
         {done.change > 0 && <p className="mt-1 text-lg">เงินทอน <span className="num display text-5xl font-bold text-ok">฿{baht(done.change)}</span></p>}
-        {done.offline && <p className="mt-4 rounded-xl bg-mustard-wash px-4 py-2.5 text-sm font-medium">ออฟไลน์อยู่ — บิลนี้รออยู่ในเครื่อง เลขคิวจริงจะออกเมื่อสัญญาณกลับมา ส่งของให้ลูกค้าได้เลย</p>}
+        {done.offline && <p className="mt-4 rounded-xl bg-mustard-wash px-4 py-2.5 text-sm font-medium">ออฟไลน์อยู่ — บิลนี้รออยู่ในเครื่อง ส่งของให้ลูกค้าได้เลย เรียกลูกค้าด้วยเลขนี้ตลอด ไม่ต้องแปลงเป็นเลขอื่นเมื่อสัญญาณกลับมา</p>}
         <div className="mt-8 flex gap-3">
           {!done.offline && <a className="btn btn-lg flex-1" href={`/receipt/${done.orderId}?print=1`} target="_blank" rel="noopener"><IconPrint width={20} height={20} aria-hidden="true" /> ใบเสร็จ</a>}
           <button className="btn btn-brand btn-lg flex-[1.4]" onClick={onNext} autoFocus>ขายต่อ</button>
@@ -332,8 +334,9 @@ function DoneScreen({ done, onNext }: { done: Done; onNext: () => void }) {
   );
 }
 
-function PaySheet({ boothId, prefix, lines, bill, subtotal, shop, onClose, onSold, onFail, saveOffline }: {
-  prefix: string; saveOffline: (sale: Omit<OfflineSale, "ticket" | "state" | "boothId">, prefix: string, day: string) => string | null;
+function PaySheet({ boothId, deviceNo, setDeviceNo, lines, bill, subtotal, shop, onClose, onSold, onFail, saveOffline }: {
+  deviceNo: number | null; setDeviceNo: (n: number) => void;
+  saveOffline: (sale: Omit<OfflineSale, "ticket" | "state" | "boothId">, device: number, day: string) => string | null;
   boothId: string; lines: { menuItemId: string; qty: number; picks: Pick[] }[]; subtotal: number; shop: ShopPay;
   bill: { key: string; name: string; qty: number; sum: number }[];
   onClose: () => void; onSold: (r: Done) => Promise<void>; onFail: () => Promise<void>;
@@ -362,7 +365,8 @@ function PaySheet({ boothId, prefix, lines, bill, subtotal, shop, onClose, onSol
     [subtotal, discount, shop],
   );
   const received = receivedText === "" ? null : parseBaht(receivedText);
-  const short = split ? parts.length === 0 || remainingOf(t.total, parts) !== 0 : method === "CASH" && (received === null ? t.total : received) < t.total;
+  const tooMuch = (split ? parts.some((p) => p.method === "CASH" && (p.received ?? 0) > MAX_CASH_RECEIVED) : method === "CASH" && (received ?? 0) > MAX_CASH_RECEIVED);
+  const short = tooMuch || (split ? parts.length === 0 || remainingOf(t.total, parts) !== 0 : method === "CASH" && (received === null ? t.total : received) < t.total);
   const change = method === "CASH" && received !== null ? received - t.total : 0;
   const payload = method === "PROMPTPAY" && shop.promptPayId ? promptPayPayload(shop.promptPayId, t.total) : null;
 
@@ -382,11 +386,12 @@ function PaySheet({ boothId, prefix, lines, bill, subtotal, shop, onClose, onSol
         // Offline: keep the sale on this device. Goods are handed over now; the real queue number comes when it is sent.
         const cashChange = !split && method === "CASH" ? Math.max(0, (received ?? t.total) - t.total) : split ? parts.reduce((s, p) => s + (p.method === "CASH" ? Math.max(0, (p.received ?? p.amount) - p.amount) : 0), 0) : 0;
         const day = new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 10);
+        if (deviceNo === null) { setError("เลือกเลขเครื่องก่อน (ใช้นำหน้าเลขคิวตอนออฟไลน์)"); return; }
         const ticket = saveOffline({
           submissionId, at: Date.now(), lines, total: t.total, change: cashChange,
           ...(discount > 0 ? { discount } : {}),
           ...("payments" in pay ? { payments: pay.payments } : { method: pay.method, ...(pay.method === "CASH" ? { received: pay.received } : {}) }),
-        }, prefix, day);
+        }, deviceNo, day);
         if (ticket === null) { setError("เครื่องนี้เก็บบิลไม่ได้ (พื้นที่เต็มหรือโหมดส่วนตัว) อย่าส่งของ รอสัญญาณกลับมาก่อน"); return; }
         await onSold({ orderId: "", queueLabel: ticket, total: t.total, change: cashChange, offline: true });
         return;
@@ -503,6 +508,15 @@ function PaySheet({ boothId, prefix, lines, bill, subtotal, shop, onClose, onSol
           )}
 
           {error && <p role="alert" className="font-bold text-chili-deep">{error}</p>}
+          {tooMuch && <p role="alert" className="text-center text-sm font-semibold text-chili-deep">เงินที่รับมากเกินไป (สูงสุด ฿{baht(MAX_CASH_RECEIVED)}) ตรวจจำนวนเงินอีกครั้ง</p>}
+          {!online && deviceNo === null && (
+            <div role="group" aria-label="เลขเครื่อง" className="rounded-xl bg-mustard-wash p-3 text-center">
+              <p className="text-sm font-semibold">ออฟไลน์: เครื่องนี้คือเครื่องที่เท่าไหร่? <span className="font-normal text-ink-soft">(เลือกครั้งเดียว แต่ละเครื่องใช้เลขไม่ซ้ำกัน)</span></p>
+              <div className="mt-2 flex flex-wrap justify-center gap-1.5">
+                {DEVICE_NUMBERS.map((n) => <button key={n} type="button" className="btn h-11 w-11 !p-0 num" onClick={() => setDeviceNo(n)}>{n}</button>)}
+              </div>
+            </div>
+          )}
           <button className="btn btn-brand btn-lg !min-h-[3.75rem] w-full" onClick={confirm} disabled={pending || short}>
             {pending ? "กำลังบันทึก…" : !split && method === "PROMPTPAY" ? "ได้รับเงินแล้ว" : `ยืนยันรับเงิน ฿${baht(t.total)}`}
           </button>
