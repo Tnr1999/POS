@@ -14,7 +14,7 @@ import { payOrderAction } from "./actions";
 
 export type ShopPay = { serviceBp: number; promptPayId: string | null };
 type Method = "CASH" | "PROMPTPAY";
-const METHODS: { id: Method; label: string }[] = [
+export const METHODS: { id: Method; label: string }[] = [
   { id: "CASH", label: "เงินสด" },
   { id: "PROMPTPAY", label: "พร้อมเพย์" },
 ];
@@ -30,17 +30,17 @@ export function cashShortcuts(total: number): number[] {
 }
 
 
-const NOTES: { v: number; bg: string }[] = [
+export const NOTES: { v: number; bg: string }[] = [
   { v: 2000, bg: "#4a6b32" },
   { v: 5000, bg: "#3b5f8a" },
   { v: 10000, bg: "#c0392b" },
   { v: 50000, bg: "#6c3f8f" },
   { v: 100000, bg: "#7d6a55" },
 ];
-const NOTE_BG = { exact: "#5c4f43" };
+export const NOTE_BG = { exact: "#5c4f43" };
 
 /** "ทอนเป็น …": which notes/coins to hand back. */
-function ChangeBreakdown({ change }: { change: number }) {
+export function ChangeBreakdown({ change }: { change: number }) {
   const { parts, rest } = changeBreakdown(change);
   if (parts.length === 0 && rest === 0) return null;
   return (
