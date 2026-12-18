@@ -26,6 +26,11 @@ export async function listStaff() {
   return prisma.staff.findMany({ orderBy: [{ active: "desc" }, { name: "asc" }], select: { id: true, name: true, active: true, role: true, area: true } });
 }
 
+/** Names for the sign-in screen (no PINs): who can tap their own name. */
+export async function loginNames(): Promise<Who[]> {
+  return prisma.staff.findMany({ where: { active: true }, orderBy: { name: "asc" }, select: { id: true, name: true } });
+}
+
 function cleanName(raw: string): string {
   const name = raw.trim().replace(/\s+/g, " ");
   if (!name || name.length > 30) throw new DomainError("INVALID", "ใส่ชื่อ 1–30 ตัวอักษร");

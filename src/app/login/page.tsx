@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { IconPot } from "@/components/icons";
 import { getShop } from "@/server/shop";
 import { currentRole } from "@/server/session";
+import { loginNames } from "@/server/staff";
 import { LoginForm } from "./LoginForm";
 
 export const metadata: Metadata = { title: "เข้าสู่ระบบ" };
@@ -11,6 +12,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   if (await currentRole()) redirect("/");
   const { next } = await searchParams;
   const shop = await getShop().catch(() => null);
+  const names = await loginNames().catch(() => []);
 
   return (
     <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-start px-4 py-4 sm:justify-center sm:py-10 lg:max-w-[64rem] lg:px-7 short:max-w-3xl short:justify-center short:py-3">
@@ -31,7 +33,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
             <h1 className="mt-2 text-2xl sm:mt-5 sm:text-3xl">{shop?.name ?? "ร้านของฉัน"}</h1>
             <p className="hint mt-1 text-sm sm:text-base">ใส่ PIN ของคุณ (หรือรหัสผ่านของร้าน) เพื่อเข้าใช้งาน</p>
           </div>
-          <div className="short:flex-1"><LoginForm next={next ?? ""} /></div>
+          <div className="short:flex-1"><LoginForm next={next ?? ""} names={names} /></div>
         </div>
       </div>
     </main>

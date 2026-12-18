@@ -64,7 +64,7 @@ export function KitchenBoard({ initial }: { initial: Initial }) {
   // The kitchen's job ends at "ทำเสร็จ": finished dishes leave this screen and wait on the waiter's page (บิล/โต๊ะ).
   const [station, setStation] = useState<"ALL" | "KITCHEN" | "BAR">("ALL");
   const mine = useMemo(() => data.items.filter((i) => i.status !== "READY" && (station === "ALL" || i.station === station)), [data.items, station]);
-  /** One ticket per order, oldest dish first; each dish keeps its own button (start, then done). */
+  /** One ticket per order, oldest dish first; each dish has one done button. */
   const tickets = useMemo(() => {
     const m = new Map<string, { orderId: string; title: string; items: KitchenItem[] }>();
     for (const it of mine) {
@@ -81,11 +81,18 @@ export function KitchenBoard({ initial }: { initial: Initial }) {
     if (busy.has(it.id)) return;
     setBusy((s) => new Set(s).add(it.id));
     start(async () => {
-      const r = await stepItemAction(it.id, it.status, "forward");
+      // One tap = done. The server still steps one stage at a time, so a fresh dish is stepped twice (PENDING > PREPARING > READY).
+      let r = await stepItemAction(it.id, it.status, "forward");
+      const fresh = it.status === "PENDING";
+      if (r.ok && fresh) r = await stepItemAction(it.id, "PREPARING", "forward");
       if (!r.ok) toast(r.error, "error");
       else {
-        const to = it.status === "PENDING" ? "PREPARING" : "READY";
-        toast(`${it.name} ${it.tableName ?? "กลับบ้าน"} ${it.status === "PENDING" ? "เริ่มทำ" : "เสร็จ"}`, "ok", { label: "ย้อน", run: () => { void stepItemAction(it.id, to, "back").then(() => refresh()); } });
+        const undo = async () => {
+          await stepItemAction(it.id, "READY", "back");
+          if (fresh) await stepItemAction(it.id, "PREPARING", "back");
+          await refresh();
+        };
+        toast(`${it.name} ${it.tableName ?? "กลับบ้าน"} เสร็จ`, "ok", { label: "ย้อน", run: () => { void undo(); } });
       }
       await refresh();
       setBusy((s) => { const n = new Set(s); n.delete(it.id); return n; });
@@ -139,10 +146,10 @@ export function KitchenBoard({ initial }: { initial: Initial }) {
                           type="button"
                           onClick={() => advance(it)}
                           disabled={busy.has(it.id)}
-                          aria-label={`${it.qty} ${it.name} ${it.status === "PENDING" ? "แตะเพื่อเริ่มทำ" : "แตะเมื่อทำเสร็จ"}`}
-                          className={`grid h-12 min-w-[5.25rem] shrink-0 place-items-center rounded-xl px-3.5 font-semibold leading-[1.45] disabled:opacity-60 ${it.status === "PREPARING" ? "bg-herb text-white" : "bg-slip text-ink ring-1 ring-inset ring-line-strong"}`}
+                          aria-label={`${it.qty} ${it.name} แตะเมื่อทำเสร็จ`}
+                          className="grid h-12 min-w-[5.25rem] shrink-0 place-items-center rounded-xl bg-herb px-3.5 font-semibold leading-[1.45] text-white disabled:opacity-60"
                         >
-                          {it.status === "PENDING" ? "เริ่มทำ" : "เสร็จ"}
+                          เสร็จ
                         </button>
                       </li>
                     ))}
