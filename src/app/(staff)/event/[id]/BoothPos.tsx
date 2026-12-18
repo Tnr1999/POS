@@ -158,7 +158,7 @@ export function BoothPos({ initial, shop, sellerName }: { initial: Initial; shop
         </section>
 
         {/* tablet / desktop: the cart sits beside the menu */}
-        <aside className="no-print sticky top-0 hidden h-dvh border-l border-line bg-slip lg:flex" aria-label="ตะกร้า"><div className="flex min-h-0 w-full min-w-0 flex-1 flex-col">{cartBody}</div></aside>
+        <aside className="no-print sticky top-0 hidden h-dvh p-3 lg:flex" aria-label="ตะกร้า"><div className="surface flex min-h-0 w-full min-w-0 flex-1 flex-col overflow-hidden">{cartBody}</div></aside>
       </div>
 
       {/* phone: a bar above the bottom nav, opens the cart */}
@@ -249,14 +249,14 @@ function CartBody({ lines, totals, shop, nextQueue, count, onQty, onClear, onPay
   const pct = (bp: number) => `${bp / 100}`;
   return (
     <>
-      <div className="flex items-start justify-between gap-2 px-5 pb-3 pt-5">
-        <div>
-          <p className="text-sm text-ink-faint">ออเดอร์ใหม่ · คิวถัดไป</p>
-          <h2 className="num display text-5xl font-bold leading-none">{nextQueue}</h2>
+      <div className="flex items-center justify-between gap-2 px-5 pb-3 pt-5">
+        <h2 className="text-xl font-semibold">{count > 0 ? <>ออเดอร์ <span className="num text-sm font-normal text-ink-faint">{count} ชิ้น</span></> : "ออเดอร์ใหม่"}</h2>
+        <div className="flex items-center gap-1">
+          <span className="num rounded-full bg-brand-wash px-2.5 py-0.5 text-sm font-semibold text-accent-deep" aria-label={`คิวถัดไป ${nextQueue}`}>คิว {nextQueue}</span>
+          {count > 0 && <button className="btn btn-sm btn-quiet text-ink-soft" onClick={onClear}>ล้าง</button>}
         </div>
-        {count > 0 && <button className="btn btn-sm btn-quiet -mr-2 text-ink-soft" onClick={onClear}>ล้างตะกร้า</button>}
       </div>
-      <ul className="min-h-0 min-w-0 flex-1 divide-y divide-line overflow-y-auto border-t border-line px-5" aria-live="polite">
+      <ul className="min-h-0 min-w-0 flex-1 divide-y divide-line overflow-y-auto px-5" aria-live="polite">
         {lines.length === 0 && (
           <li className="py-10 text-center text-ink-faint">
             {undo ? (
@@ -266,25 +266,28 @@ function CartBody({ lines, totals, shop, nextQueue, count, onQty, onClear, onPay
         )}
         {lines.map(({ key, item, label, unit, qty }) => (
           <li key={key} className="flex items-center gap-3 py-3">
+            <Stepper value={qty} onChange={(n) => onQty(key, n)} max={item.trackStock ? item.stock : 99} label={label ? `${item.name} ${label}` : item.name} />
             <span className="min-w-0 flex-1">
               <span className="block break-words font-medium leading-tight [overflow-wrap:anywhere]">{item.name}</span>
               {label && <span className="block break-words text-sm leading-snug text-ink-soft [overflow-wrap:anywhere]">{label}</span>}
-              <span className="num text-sm text-ink-faint">฿{baht(unit)} × {qty} = <span className="font-semibold text-ink">฿{baht(unit * qty)}</span></span>
             </span>
-            <Stepper value={qty} onChange={(n) => onQty(key, n)} max={item.trackStock ? item.stock : 99} label={label ? `${item.name} ${label}` : item.name} />
+            <span className="num shrink-0 font-semibold">฿{baht(unit * qty)}</span>
           </li>
         ))}
       </ul>
-      <div className="mx-3 mb-3 rounded-[1.5rem] bg-paper px-4 pb-4 pt-4">
-        <dl className="num space-y-1 text-sm text-ink-soft">
-          <div className="flex justify-between"><dt>รวมย่อย · {count} ชิ้น</dt><dd>฿{baht(totals.subtotal)}</dd></div>
-          {totals.serviceAmount > 0 && <div className="flex justify-between"><dt>ค่าบริการ {pct(shop.serviceBp)}%</dt><dd>฿{baht(totals.serviceAmount)}</dd></div>}
-        </dl>
-        <div className="mb-4 mt-2 flex items-baseline justify-between">
-          <span className="font-semibold">ยอดสุทธิ</span>
-          <span className="num display text-5xl font-bold leading-none">฿{baht(totals.total)}</span>
+      <div className="px-5 pb-4 pt-3">
+        {totals.serviceAmount > 0 && (
+          <dl className="num mb-1 space-y-1 text-sm text-ink-soft">
+            <div className="flex justify-between"><dt>รวมย่อย</dt><dd>฿{baht(totals.subtotal)}</dd></div>
+            <div className="flex justify-between"><dt>ค่าบริการ {pct(shop.serviceBp)}%</dt><dd>฿{baht(totals.serviceAmount)}</dd></div>
+          </dl>
+        )}
+        <div className="mb-3 flex items-baseline justify-between">
+          <span className="text-xl font-semibold">รวม</span>
+          <span className="num display text-4xl font-bold leading-none">฿{baht(totals.total)}</span>
         </div>
-        <button className="btn btn-brand btn-lg w-full" onClick={onPay} disabled={count === 0}>{count === 0 ? "ยังไม่มีรายการ" : `คิดเงิน ฿${baht(totals.total)}`}</button>
+        <button className="btn btn-brand btn-lg w-full" onClick={onPay} disabled={count === 0}>{count === 0 ? "ยังไม่มีรายการ" : `เก็บเงิน ฿${baht(totals.total)}`}</button>
+        <p className="mt-2 text-center text-sm text-ink-faint">ไม่มีส่งครัว ตัดแล้วขึ้นได้เลย</p>
       </div>
     </>
   );
