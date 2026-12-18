@@ -17,8 +17,6 @@ export async function loginAction(_prev: ActionState, fd: FormData): Promise<Act
   // 1. The shop's own passwords (set on the host). The shared staff password stops working once people have PINs.
   const byPassword = await roleForPassword(typed);
   const usable = byPassword === "OWNER" || (byPassword === "STAFF" && !(await pinsEnabled()));
-  // Optional: the person tapped their own name first. A PIN that belongs to someone else is then refused.
-  const who = String(fd.get("who") ?? "");
   let signedIn = false;
   if (usable && byPassword) {
     await startSession(byPassword);
@@ -27,7 +25,6 @@ export async function loginAction(_prev: ActionState, fd: FormData): Promise<Act
     // 2. A person's own PIN: it says who they are and which side(s) they may open.
     try {
       const p = await verifyPin(typed, ip);
-      if (who && p.id !== who) throw new Error("wrong person");
       await startSession(p.role, { id: p.id, name: p.name, area: p.area });
       signedIn = true;
     } catch {

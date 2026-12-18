@@ -3,7 +3,6 @@ import { redirect } from "next/navigation";
 import { IconPot } from "@/components/icons";
 import { getShop } from "@/server/shop";
 import { currentRole } from "@/server/session";
-import { loginNames } from "@/server/staff";
 import { LoginForm } from "./LoginForm";
 
 export const metadata: Metadata = { title: "เข้าสู่ระบบ" };
@@ -12,7 +11,6 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   if (await currentRole()) redirect("/");
   const { next } = await searchParams;
   const shop = await getShop().catch(() => null);
-  const names = await loginNames().catch(() => []);
 
   return (
     <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-start px-4 py-4 sm:justify-center sm:py-10 lg:max-w-[64rem] lg:px-7 short:max-w-3xl short:justify-center short:py-3">
@@ -22,7 +20,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
             <span className="grid h-10 w-10 place-items-center rounded-xl bg-brand text-lg font-bold text-onbrand" aria-hidden="true">{(shop?.name ?? "ร").trim().charAt(0) || "ร"}</span>
             <h1 className="text-xl font-semibold">{shop?.name ?? "ร้านของฉัน"}</h1>
           </div>
-          <p className="text-sm text-ink-faint">ใส่ PIN ของคุณ หรือรหัสผ่านของร้านเพื่อเข้าใช้งาน</p>
+          <p className="text-sm text-ink-faint">ใส่ PIN 6 หลักของคุณ หรือรหัสผ่านของร้านเพื่อเข้าใช้งาน</p>
           <div className="surface mt-2 grid flex-1 place-items-center p-10 text-center text-ink-faint">
             <div><span className="mx-auto grid h-24 w-24 place-items-center rounded-[28px] bg-brand-wash text-brand" aria-hidden="true"><IconPot width={52} height={52} /></span><p className="mt-4">ลืม PIN ให้เจ้าของร้านตั้งใหม่ในหน้า จัดการ</p></div>
           </div>
@@ -31,9 +29,9 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
           <div className="short:flex-1 lg:hidden short:block">
             <span className="grid h-10 w-10 place-items-center rounded-xl bg-brand text-onbrand sm:h-14 sm:w-14" aria-hidden="true"><IconPot width={24} height={24} /></span>
             <h1 className="mt-2 text-2xl sm:mt-5 sm:text-3xl">{shop?.name ?? "ร้านของฉัน"}</h1>
-            <p className="hint mt-1 text-sm sm:text-base">ใส่ PIN ของคุณ (หรือรหัสผ่านของร้าน) เพื่อเข้าใช้งาน</p>
+            <p className="hint mt-1 text-sm sm:text-base">ใส่ PIN 6 หลักของคุณ (หรือรหัสผ่านของร้าน) เพื่อเข้าใช้งาน</p>
           </div>
-          <div className="short:flex-1"><LoginForm next={next ?? ""} names={names} /></div>
+          <div className="short:flex-1"><LoginForm next={next ?? ""} /></div>
         </div>
       </div>
     </main>

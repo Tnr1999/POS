@@ -26,7 +26,7 @@ describe("staff", () => {
   it("is off until the first person is added, and off again when everyone is disabled", async () => {
     const { pinsEnabled, createStaff, setStaffActive } = await staff();
     expect(await pinsEnabled()).toBe(false);
-    const p = await createStaff("  น้อง  ปอ ", "1234");
+    const p = await createStaff("  น้อง  ปอ ", "123412");
     expect(p.name).toBe("น้อง ปอ");
     expect(await pinsEnabled()).toBe(true);
     await setStaffActive(p.id, false);
@@ -35,64 +35,66 @@ describe("staff", () => {
 
   it("validates names and PINs, and refuses a duplicate name", async () => {
     const { createStaff } = await staff();
-    await expect(createStaff("", "1234")).rejects.toMatchObject({ code: "INVALID" });
-    await expect(createStaff("a".repeat(31), "1234")).rejects.toMatchObject({ code: "INVALID" });
+    await expect(createStaff("", "123412")).rejects.toMatchObject({ code: "INVALID" });
+    await expect(createStaff("a".repeat(31), "123412")).rejects.toMatchObject({ code: "INVALID" });
+    await expect(createStaff("ปอ", "1234")).rejects.toMatchObject({ code: "INVALID" }); // exactly 6 digits
+    await expect(createStaff("ปอ", "12345")).rejects.toMatchObject({ code: "INVALID" });
     await expect(createStaff("ปอ", "12")).rejects.toMatchObject({ code: "INVALID" });
     await expect(createStaff("ปอ", "12ab")).rejects.toMatchObject({ code: "INVALID" });
-    await createStaff("Bee", "1234");
-    await expect(createStaff("bee", "5678")).rejects.toMatchObject({ code: "INVALID" });
+    await createStaff("Bee", "123412");
+    await expect(createStaff("bee", "567856")).rejects.toMatchObject({ code: "INVALID" });
   });
 
   it("finds the person from the PIN alone, and locks a device after ten wrong tries", async () => {
     const { createStaff, verifyPin } = await staff();
-    const p = await createStaff("ปอ", "1234");
-    const b = await createStaff("บี", "5678");
-    expect(await verifyPin("1234", "dev1")).toMatchObject({ id: p.id, name: "ปอ" });
-    expect((await verifyPin("5678", "dev1")).id).toBe(b.id);
-    for (let i = 0; i < 10; i++) await expect(verifyPin("0000", "dev2")).rejects.toMatchObject({ code: "INVALID" });
-    await expect(verifyPin("1234", "dev2")).rejects.toThrow(/หลายครั้ง/); // locked, even with a right PIN
-    expect((await verifyPin("1234", "dev3")).name).toBe("ปอ"); // another device is not affected
+    const p = await createStaff("ปอ", "123412");
+    const b = await createStaff("บี", "567856");
+    expect(await verifyPin("123412", "dev1")).toMatchObject({ id: p.id, name: "ปอ" });
+    expect((await verifyPin("567856", "dev1")).id).toBe(b.id);
+    for (let i = 0; i < 10; i++) await expect(verifyPin("000000", "dev2")).rejects.toMatchObject({ code: "INVALID" });
+    await expect(verifyPin("123412", "dev2")).rejects.toThrow(/หลายครั้ง/); // locked, even with a right PIN
+    expect((await verifyPin("123412", "dev3")).name).toBe("ปอ"); // another device is not affected
   });
 
   it("refuses a PIN another active person already uses, but lets a person keep their own", async () => {
     const { createStaff, resetStaffPin, setStaffActive } = await staff();
-    const p = await createStaff("ปอ", "1234");
-    await expect(createStaff("บี", "1234")).rejects.toThrow(/มีคนใช้/);
-    const b = await createStaff("บี", "5678");
-    await expect(resetStaffPin(b.id, "1234")).rejects.toThrow(/มีคนใช้/);
-    await resetStaffPin(p.id, "1234"); // same person, same PIN: fine
+    const p = await createStaff("ปอ", "123412");
+    await expect(createStaff("บี", "123412")).rejects.toThrow(/มีคนใช้/);
+    const b = await createStaff("บี", "567856");
+    await expect(resetStaffPin(b.id, "123412")).rejects.toThrow(/มีคนใช้/);
+    await resetStaffPin(p.id, "123412"); // same person, same PIN: fine
     await setStaffActive(p.id, false);
-    await createStaff("ซี", "1234"); // a disabled person's PIN is free again
+    await createStaff("ซี", "123412"); // a disabled person's PIN is free again
   });
 
   it("changing a PIN takes effect at once", async () => {
     const { createStaff, verifyPin, resetStaffPin } = await staff();
-    const p = await createStaff("ปอ", "1234");
-    await resetStaffPin(p.id, "9999");
-    expect((await verifyPin("9999", "d")).name).toBe("ปอ");
-    await expect(verifyPin("1234", "d")).rejects.toMatchObject({ code: "INVALID" });
+    const p = await createStaff("ปอ", "123412");
+    await resetStaffPin(p.id, "999999");
+    expect((await verifyPin("999999", "d")).name).toBe("ปอ");
+    await expect(verifyPin("123412", "d")).rejects.toMatchObject({ code: "INVALID" });
   });
 
   it("turns a disabled person away", async () => {
     const { createStaff, verifyPin, setStaffActive, stillActive } = await staff();
-    const p = await createStaff("ปอ", "1234");
+    const p = await createStaff("ปอ", "123412");
     await setStaffActive(p.id, false);
-    await expect(verifyPin("1234", "d")).rejects.toMatchObject({ code: "INVALID" });
+    await expect(verifyPin("123412", "d")).rejects.toMatchObject({ code: "INVALID" });
     expect(await stillActive(p.id)).toBeNull();
   });
 
   it("gives each person a role and a side, and an owner always gets everything", async () => {
     const { createStaff, verifyPin, setStaffAccess, stillActive, listStaff } = await staff();
-    const booth = await createStaff("ปอ", "1234", "STAFF", "EVENT");
-    const owner = await createStaff("เจ้า", "5678", "OWNER", "EVENT");
-    expect(await verifyPin("1234", "d")).toMatchObject({ id: booth.id, role: "STAFF", area: "EVENT" });
-    expect(await verifyPin("5678", "d")).toMatchObject({ id: owner.id, role: "OWNER", area: "ALL" });
+    const booth = await createStaff("ปอ", "123412", "STAFF", "EVENT");
+    const owner = await createStaff("เจ้า", "567856", "OWNER", "EVENT");
+    expect(await verifyPin("123412", "d")).toMatchObject({ id: booth.id, role: "STAFF", area: "EVENT" });
+    expect(await verifyPin("567856", "d")).toMatchObject({ id: owner.id, role: "OWNER", area: "ALL" });
     await setStaffAccess(booth.id, "STAFF", "SHOP");
     expect(await stillActive(booth.id)).toMatchObject({ role: "STAFF", area: "SHOP" });
     expect((await listStaff()).find((p) => p.id === booth.id)).toMatchObject({ role: "STAFF", area: "SHOP" });
     await expect(setStaffAccess(booth.id, "ADMIN", "ALL")).rejects.toMatchObject({ code: "INVALID" });
     await expect(setStaffAccess(booth.id, "STAFF", "MOON")).rejects.toMatchObject({ code: "INVALID" });
-    await expect(createStaff("x", "4321", "ROOT", "ALL")).rejects.toMatchObject({ code: "INVALID" });
+    await expect(createStaff("x", "432143", "ROOT", "ALL")).rejects.toMatchObject({ code: "INVALID" });
   });
 
   it("never stores the PIN itself", async () => {
@@ -177,12 +179,12 @@ describe("deleting a person", () => {
     const { createStaff, deleteStaff, pinsEnabled, verifyPin } = await staff();
     const { boothSale, voidBoothOrder } = await orders();
     const { riceBooth, rice } = await seedBooths();
-    const p = await createStaff("ปอ", "1234");
+    const p = await createStaff("ปอ", "123412");
     const s = await boothSale({ boothId: riceBooth.id, lines: [{ menuItemId: rice.id, qty: 1 }], method: "CASH", submissionId: sid(), soldBy: p });
     await voidBoothOrder({ orderId: s.orderId, reason: "ทดสอบ", by: p });
     await deleteStaff(p.id);
     expect(await pinsEnabled()).toBe(false);
-    await expect(verifyPin("1234", "d")).rejects.toMatchObject({ code: "INVALID" });
+    await expect(verifyPin("123412", "d")).rejects.toMatchObject({ code: "INVALID" });
     await expect(deleteStaff(p.id)).rejects.toMatchObject({ code: "NOT_FOUND" });
     const prisma = await db();
     expect((await prisma.order.findUniqueOrThrow({ where: { id: s.orderId } })).soldByName).toBe("ปอ");

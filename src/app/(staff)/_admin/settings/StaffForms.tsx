@@ -42,8 +42,8 @@ export function AddStaffForm() {
         <input id="st-name" name="name" className="field" maxLength={30} required autoComplete="off" />
       </div>
       <div>
-        <label className="mb-1 block text-sm font-medium" htmlFor="st-pin">PIN 4–6 หลัก</label>
-        <input id="st-pin" name="pin" className="field num" inputMode="numeric" pattern="\d{4,6}" maxLength={6} required autoComplete="off" />
+        <label className="mb-1 block text-sm font-medium" htmlFor="st-pin">PIN 6 หลัก</label>
+        <input id="st-pin" name="pin" className="field num" inputMode="numeric" pattern="\d{6}" maxLength={6} required autoComplete="off" />
       </div>
       <div className="sm:col-span-2">
         <label className="mb-1 block text-sm font-medium" htmlFor="st-access">เข้าได้ที่ไหน</label>
@@ -88,7 +88,7 @@ export function StaffRow({ p }: { p: Person }) {
             <ActionForm action={resetPinAction} resetOnSuccess className="flex gap-2">
               <input type="hidden" name="id" value={p.id} />
               <label className="sr-only" htmlFor={`pin-${p.id}`}>PIN ใหม่ของ {p.name}</label>
-              <input id={`pin-${p.id}`} name="pin" className="field num min-w-0 flex-1" inputMode="numeric" pattern="\d{4,6}" maxLength={6} placeholder="PIN ใหม่ 4–6 หลัก" required autoComplete="off" />
+              <input id={`pin-${p.id}`} name="pin" className="field num min-w-0 flex-1" inputMode="numeric" pattern="\d{6}" maxLength={6} placeholder="PIN ใหม่ 6 หลัก" required autoComplete="off" />
               <SubmitButton className="btn btn-brand" pendingText="…">เปลี่ยน</SubmitButton>
             </ActionForm>
           </section>
