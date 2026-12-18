@@ -104,6 +104,14 @@ export async function saveItemAction(_p: ActionState, fd: FormData): Promise<Act
   }, "บันทึกเมนูแล้ว");
 }
 
+/** The on/off-sale switch in the menu list: flips only `active`, nothing else about the item. */
+export async function setItemActiveAction(id: string, active: boolean): Promise<ActionState> {
+  await requireRole("OWNER");
+  return run("/shop/menu", async () => {
+    await prisma.menuItem.update({ where: { id: String(id) }, data: { active: !!active } });
+  }, active ? "เปิดขายแล้ว" : "ปิดขายแล้ว");
+}
+
 export async function deleteItemAction(id: string): Promise<ActionState> {
   await requireRole("OWNER");
   return run("/shop/stock", async () => {

@@ -49,7 +49,7 @@ export function FloorHome({ initial }: { initial: Initial }) {
           {takeaway.length > 0 && (
             <section aria-label="กลับบ้าน">
               <h2 className="mb-2 text-lg">กลับบ้าน <span className="num text-ink-faint">{takeaway.length}</span></h2>
-              <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-5">
+              <ul className="grid grid-cols-2 gap-3 2xl:grid-cols-3">
                 {takeaway.map((o) => {
                   const total = o.items.reduce((s, i) => s + i.price * i.qty, 0);
                   return (

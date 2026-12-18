@@ -32,9 +32,9 @@ export function Dashboard({ r, period, showTable = false }: { r: Report; period:
           <p className="text-sm font-medium text-ink-faint">ยอดขายรวม · <span className="num">{period}</span></p>
           <p className="num display mt-1 text-[2rem] font-bold leading-tight md:text-5xl lg:text-[2.25rem]">฿{baht(r.total)}</p>
         </div>
-        <dl className="num mt-4 grid grid-cols-3 divide-x divide-line border-t border-line pt-3 lg:contents">
+        <dl className="num mt-4 grid grid-cols-2 border-t border-line pt-3 lg:contents">
           {([["บิลที่จ่ายแล้ว", String(r.bills), ""], ["ชิ้นที่ขาย", String(r.itemsSold), ""], ["ส่วนลดที่ให้", `฿${baht(r.discount)}`, r.service > 0 ? `ค่าบริการ ฿${baht(r.service)}` : ""]] as const).map(([k, v, sub], i) => (
-            <div key={k} className={`${i === 0 ? "pr-3" : "px-3"} lg:self-stretch lg:border-l lg:border-line lg:p-5`}>
+            <div key={k} className={`${i === 0 ? "pr-3" : i === 1 ? "border-l border-line px-3" : "col-span-2 mt-3 border-t border-line pt-3"} lg:self-stretch lg:border-l lg:border-t-0 lg:border-line lg:p-5 lg:m-0`}>
               <dt className="whitespace-nowrap text-sm text-ink-faint">{k}</dt>
               <dd className="display mt-0.5 whitespace-nowrap text-xl font-semibold md:text-2xl">{v}</dd>
               {sub && <dd className="text-xs font-normal text-ink-faint">{sub}</dd>}

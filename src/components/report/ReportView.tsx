@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { baht } from "@/lib/money";
 import { listBooths } from "@/server/catalog";
-import { boothStyle } from "@/lib/boothColor";
+import { boothColor, boothStyle } from "@/lib/boothColor";
 import { PageHeader } from "@/components/PageHeader";
 import { addDays, salesReport, todayInShop } from "@/server/reports";
 import { Dashboard, Panel } from "@/components/Dashboard";
@@ -67,24 +67,26 @@ export async function ReportView({ area, searchParams }: { area: ReportArea; sea
   return (
     <PageContainer width="report" style={boothId ? boothStyle(booths.find((b) => b.id === boothId)?.prefix) : undefined}>
       <PageHeader
-        title="สรุปยอดขาย"
+        title={area === "shop" ? "รายงานร้าน" : "รายงานบูธ"}
         hint={<span className="num">{scope} · {period}</span>}
       />
 
-      <nav className="hscroll -mx-4 flex gap-2 overflow-x-auto px-4 py-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0" aria-label="ช่วงเวลา">
-        {chips.map(([k, label]) => (
-          <Link key={k} href={href({ range: k })} aria-pressed={key === k} className="chip shrink-0">{label}</Link>
-        ))}
-        <DatePick action={base} booth={boothId} from={from} to={to} max={today} active={key === "custom"} />
-      </nav>
-      {booths.length > 0 && (
-        <nav className="hscroll -mx-4 mt-2 flex gap-2 overflow-x-auto px-4 py-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0" aria-label="บูธ">
-          <Link href={href({ booth: null })} aria-pressed={!boothId} className="chip shrink-0">ทุกบูธ</Link>
-          {booths.map((b) => (
-            <Link key={b.id} href={href({ booth: b.id })} aria-pressed={boothId === b.id} className="chip shrink-0">{b.name}</Link>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        {booths.length > 0 && (
+          <nav className="hscroll -mx-4 flex max-w-full gap-1 overflow-x-auto px-4 py-1 sm:mx-0 sm:rounded-full sm:bg-paper-deep sm:p-1" aria-label="บูธ">
+            <Link href={href({ booth: null })} aria-pressed={!boothId} className="chip shrink-0 sm:!border-transparent sm:aria-[pressed=false]:!bg-transparent">ทุกบูธ</Link>
+            {booths.map((b) => (
+              <Link key={b.id} href={href({ booth: b.id })} aria-pressed={boothId === b.id} className="chip shrink-0 gap-1.5 sm:!border-transparent sm:aria-[pressed=false]:!bg-transparent"><span className="h-2.5 w-2.5 rounded-sm" style={{ background: boothColor(b.prefix) }} aria-hidden="true" />{b.name}</Link>
+            ))}
+          </nav>
+        )}
+        <nav className="hscroll -mx-4 flex min-w-0 gap-2 overflow-x-auto px-4 py-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0" aria-label="ช่วงเวลา">
+          {chips.map(([k, label]) => (
+            <Link key={k} href={href({ range: k })} aria-pressed={key === k} className="chip shrink-0">{label}</Link>
           ))}
+          <DatePick action={base} booth={boothId} from={from} to={to} max={today} active={key === "custom"} />
         </nav>
-      )}
+      </div>
 
       <div className="mt-5 space-y-3 md:space-y-4">
         <Dashboard r={r} period={period} showTable={area === "shop"} />
@@ -99,7 +101,10 @@ export async function ReportView({ area, searchParams }: { area: ReportArea; sea
         )}
 
         {r.bills > 0 && area === "event" && !boothId && r.byBooth.length > 1 && (
-          <Panel title="แยกตามบูธ">
+          <Panel title="แยกตามบูธ" aside="แต่ละบูธคิดยอดของตัวเอง">
+            <div className="mb-3 flex h-2.5 overflow-hidden rounded-full bg-paper-deep" aria-hidden="true">
+              {r.byBooth.map((b) => <span key={b.boothId ?? "none"} style={{ width: `${(b.total / (r.total || 1)) * 100}%`, background: boothColor(booths.find((x) => x.id === b.boothId)?.prefix ?? "") }} />)}
+            </div>
             <ul className="num divide-y divide-line">
               {r.byBooth.map((b) => (
                 <li key={b.boothId ?? "none"} className="flex items-center gap-3 py-2.5">

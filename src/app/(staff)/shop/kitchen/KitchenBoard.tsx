@@ -115,7 +115,7 @@ export function KitchenBoard({ initial }: { initial: Initial }) {
         {tickets.length === 0 ? (
           <EmptyState icon={<IconCheck />} title="ไม่มีออเดอร์ค้างในครัว" hint="ออเดอร์ใหม่จะขึ้นที่นี่เอง ไม่ต้องรีเฟรช" />
         ) : (
-          <div className="grid items-start gap-3 [grid-template-columns:repeat(auto-fill,minmax(min(100%,19rem),1fr))]">
+          <div className="grid items-start gap-3 [grid-template-columns:repeat(auto-fill,minmax(min(100%,17rem),1fr))]">
             {tickets.map((g) => {
               const oldest = Math.max(...g.items.map((i) => ageMinutes(i.createdAt, now)));
               const late = oldest >= LATE_AFTER_MIN;
