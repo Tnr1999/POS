@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { ItemIcon, CategoryIcon } from "@/components/FoodIcon";
 import { MenuImg } from "@/components/MenuImg";
 import { distinctIconIds } from "@/lib/foodIcon";
-import { IconAll, IconChevronRight, IconPlus, IconSearch } from "@/components/icons";
+import { IconAll, IconPlus, IconSearch } from "@/components/icons";
 import { PageHeader } from "@/components/PageHeader";
 import { Sheet } from "@/components/Sheet";
 import { Badge, EmptyState, PageContainer } from "@/components/ui";
@@ -143,10 +143,10 @@ export function MenuManager({ area, items, categories, booths, canUpload = false
                           </span>
                         </span>
                         <span className="num shrink-0 text-base font-semibold">฿{baht(it.price)}</span>
-                        <IconChevronRight className="shrink-0 text-ink-faint lg:hidden" width={18} height={18} aria-hidden="true" />
+                        
                       </button>
                       <button type="button" role="switch" aria-checked={isOn(it)} aria-label={`เปิดขาย ${it.name}`} onClick={() => flip(it)}
-                        className={`relative mx-3 hidden h-7 w-12 shrink-0 rounded-full transition-colors lg:block ${isOn(it) ? "bg-herb" : "bg-line-strong"}`}>
+                        className={`relative mx-3 h-7 w-12 shrink-0 rounded-full transition-colors ${isOn(it) ? "bg-herb" : "bg-line-strong"}`}>
                         <span className={`absolute left-0.5 top-0.5 h-6 w-6 rounded-full bg-white shadow transition-transform ${isOn(it) ? "translate-x-5" : ""}`} />
                       </button>
                     </li>
