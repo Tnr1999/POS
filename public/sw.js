@@ -14,7 +14,8 @@ const STATIC = `pos-static-${VERSION}`;
 const OFFLINE_URL = "/offline.html";
 const BOOTH = "pos-booth-pages";
 const BOOTH_MAX_AGE_MS = 12 * 3600 * 1000;
-const isBoothPage = (p) => /^\/event\/[0-9a-f-]{36}\/?$/i.test(p);
+// A booth id is any id-like segment (cuid, uuid, ...); the fixed pages under /event are not booths.
+const isBoothPage = (p) => /^\/event\/(?!(?:manage|reports|pick)(?:\/|$))[A-Za-z0-9_-]+\/?$/.test(p);
 
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(STATIC).then((c) => c.add(OFFLINE_URL)).then(() => self.skipWaiting()));

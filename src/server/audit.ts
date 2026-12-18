@@ -4,7 +4,7 @@ import { addDays, dayStart } from "./reports";
 
 /** Who did it. `id` is null for the owner signed in with the shop password; `name` null when nobody is named. */
 export type Actor = { id: string | null; name: string | null };
-export type AuditAction = "VOID" | "REFUND" | "CANCEL_ORDER" | "CANCEL_ITEM" | "DISCOUNT";
+export type AuditAction = "VOID" | "REFUND" | "CANCEL_ORDER" | "CANCEL_ITEM" | "DISCOUNT" | "OFFLINE_REPRICED" | "OFFLINE_OVERSELL" | "OFFLINE_DUP_TICKET" | "OFFLINE_SALE";
 
 /** What a person recognises a bill by: queue label at a booth, the table (or takeaway number) in the restaurant. */
 export async function orderLabel(tx: Tx, orderId: string): Promise<{ label: string; boothId: string | null }> {
@@ -27,11 +27,24 @@ export async function writeAudit(tx: Tx, d: { action: AuditAction; orderId: stri
   });
 }
 
+/**
+ * Remember which slip number an offline sale carried, and say whether another bill of the same booth and day already carried it
+ * (two devices set to the same device number). The memo rows are bookkeeping and are kept out of the audit list; a clash is written as a visible row.
+ */
+export async function noteOfflineTicket(tx: Tx, orderId: string, ticket: string, at: Date, by?: Actor | null): Promise<boolean> {
+  const { boothId } = await orderLabel(tx, orderId);
+  const clash = await tx.auditLog.findFirst({ where: { action: "OFFLINE_SALE", boothId, label: ticket, at: { gte: new Date(at.getTime() - 20 * 3600_000) }, orderId: { not: orderId } }, select: { id: true } });
+  await tx.auditLog.create({ data: { action: "OFFLINE_SALE", orderId, boothId, label: ticket, at } });
+  if (clash) await writeAudit(tx, { action: "OFFLINE_DUP_TICKET", orderId, by, label: ticket, reason: `เลขใบ ${ticket} ซ้ำกับอีกบิล (เครื่องตั้งเลขเครื่องซ้ำ?)` });
+  return !!clash;
+}
+
 /** Sensitive actions inside a date range, newest first. `area`: shop = no booth, event = any booth; `boothId` narrows to one booth. */
 export async function auditBetween(from: string, to: string, boothId?: string, area?: "shop" | "event") {
   return prisma.auditLog.findMany({
     where: {
       at: { gte: dayStart(from), lt: dayStart(addDays(to, 1)) },
+      action: { not: "OFFLINE_SALE" },
       ...(boothId ? { boothId } : area === "shop" ? { boothId: null } : area === "event" ? { boothId: { not: null } } : {}),
     },
     orderBy: { at: "desc" },

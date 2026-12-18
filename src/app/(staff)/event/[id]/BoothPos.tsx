@@ -197,7 +197,7 @@ export function BoothPos({ initial, shop, sellerName }: { initial: Initial; shop
           boothId={data.booth.id}
           deviceNo={offline.deviceNo}
           setDeviceNo={offline.setDeviceNo}
-          lines={lines.map((l) => ({ menuItemId: l.item.id, qty: l.qty, picks: l.picks }))}
+          lines={lines.map((l) => ({ menuItemId: l.item.id, qty: l.qty, picks: l.picks, unit: l.unit }))}
           bill={lines.map((l) => ({ key: l.key, name: l.item.name + (l.label ? ` · ${l.label}` : ""), qty: l.qty, sum: l.unit * l.qty }))}
           subtotal={subtotal}
           shop={shop}
@@ -337,7 +337,7 @@ function DoneScreen({ done, onNext }: { done: Done; onNext: () => void }) {
 function PaySheet({ boothId, deviceNo, setDeviceNo, lines, bill, subtotal, shop, onClose, onSold, onFail, saveOffline }: {
   deviceNo: number | null; setDeviceNo: (n: number) => void;
   saveOffline: (sale: Omit<OfflineSale, "ticket" | "state" | "boothId">, device: number, day: string) => string | null;
-  boothId: string; lines: { menuItemId: string; qty: number; picks: Pick[] }[]; subtotal: number; shop: ShopPay;
+  boothId: string; lines: { menuItemId: string; qty: number; picks: Pick[]; unit: number }[]; subtotal: number; shop: ShopPay;
   bill: { key: string; name: string; qty: number; sum: number }[];
   onClose: () => void; onSold: (r: Done) => Promise<void>; onFail: () => Promise<void>;
 }) {
@@ -509,9 +509,9 @@ function PaySheet({ boothId, deviceNo, setDeviceNo, lines, bill, subtotal, shop,
 
           {error && <p role="alert" className="font-bold text-chili-deep">{error}</p>}
           {tooMuch && <p role="alert" className="text-center text-sm font-semibold text-chili-deep">เงินที่รับมากเกินไป (สูงสุด ฿{baht(MAX_CASH_RECEIVED)}) ตรวจจำนวนเงินอีกครั้ง</p>}
-          {!online && deviceNo === null && (
+          {deviceNo === null && (
             <div role="group" aria-label="เลขเครื่อง" className="rounded-xl bg-mustard-wash p-3 text-center">
-              <p className="text-sm font-semibold">ออฟไลน์: เครื่องนี้คือเครื่องที่เท่าไหร่? <span className="font-normal text-ink-soft">(เลือกครั้งเดียว แต่ละเครื่องใช้เลขไม่ซ้ำกัน)</span></p>
+              <p className="text-sm font-semibold">เครื่องนี้คือเครื่องที่เท่าไหร่? <span className="font-normal text-ink-soft">(เลือกครั้งเดียว ใช้นำหน้าเลขคิวตอนเน็ตหลุด แต่ละเครื่องในบูธต้องใช้เลขไม่ซ้ำกัน)</span></p>
               <div className="mt-2 flex flex-wrap justify-center gap-1.5">
                 {DEVICE_NUMBERS.map((n) => <button key={n} type="button" className="btn h-11 w-11 !p-0 num" onClick={() => setDeviceNo(n)}>{n}</button>)}
               </div>

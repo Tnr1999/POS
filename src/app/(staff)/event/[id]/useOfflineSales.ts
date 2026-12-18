@@ -47,18 +47,18 @@ export function useOfflineSales(boothId: string, onSynced: () => void) {
             ...(s.payments ? { payments: s.payments } : { method: s.method }),
             ...(s.received !== undefined ? { received: s.received } : {}),
             ...(s.discount ? { discount: s.discount } : {}),
-            offline: { at: s.at, expectedTotal: s.total },
+            offline: { at: s.at, expectedTotal: s.total, ticket: s.ticket, ...(s.accept ? { accept: true } : {}) },
           }), 20000);
         } catch {
           break; // no answer: stop and try again later, keeping everything
         }
         q = parseQueue(rawQueue(boothId));
         if (r.ok) {
-          rememberSynced(boothId, { ticket: s.ticket, label: r.queueLabel, total: r.total, at: s.at });
+          rememberSynced(boothId, { ticket: s.ticket, label: r.queueLabel, total: r.total, at: s.at, ...(r.notice ? { notice: r.notice } : {}) });
           saveQueue(boothId, q.filter((x) => x.submissionId !== s.submissionId));
           sent += 1;
         } else {
-          saveQueue(boothId, q.map((x) => (x.submissionId === s.submissionId ? { ...x, state: "held" as const, error: r.error } : x)));
+          saveQueue(boothId, q.map((x) => (x.submissionId === s.submissionId ? { ...x, state: "held" as const, error: r.error, code: "code" in r ? r.code : undefined } : x)));
         }
       }
     } finally {
@@ -86,8 +86,8 @@ export function useOfflineSales(boothId: string, onSynced: () => void) {
     return ok ? ticket : null;
   }, [boothId]);
 
-  const retry = useCallback((submissionId: string) => {
-    saveQueue(boothId, parseQueue(rawQueue(boothId)).map((x) => (x.submissionId === submissionId ? { ...x, state: "pending" as const, error: undefined } : x)));
+  const retry = useCallback((submissionId: string, accept = false) => {
+    saveQueue(boothId, parseQueue(rawQueue(boothId)).map((x) => (x.submissionId === submissionId ? { ...x, state: "pending" as const, error: undefined, code: undefined, ...(accept ? { accept: true } : {}) } : x)));
     void syncOnce();
   }, [boothId, syncOnce]);
 

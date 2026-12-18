@@ -10,7 +10,7 @@ import { DEVICE_NUMBERS } from "@/lib/boothOffline";
 type Props = {
   deviceNo: number | null; onDevice: (n: number) => void;
   online: boolean; syncing: boolean; queue: OfflineSale[]; synced: SyncedSale[];
-  onRetry: (submissionId: string) => void;
+  onRetry: (submissionId: string, accept?: boolean) => void;
 };
 
 /**
@@ -54,7 +54,12 @@ export function OfflineBar({ online, syncing, queue, synced, onRetry, deviceNo, 
                 {s.state === "held" && (
                   <div className="mt-2 rounded-xl bg-chili-wash p-3 text-sm text-chili-deep">
                     <p role="alert">{s.error}</p>
-                    <button type="button" className="btn btn-sm mt-2" onClick={() => onRetry(s.submissionId)}>ลองส่งใหม่</button>
+                    <div className="mt-2 flex flex-wrap gap-2">
+                      <button type="button" className="btn btn-sm" onClick={() => onRetry(s.submissionId)}>ลองส่งใหม่</button>
+                      {s.code === "PRICE_CHANGED" && (
+                        <button type="button" className="btn btn-sm btn-brand" onClick={() => { if (window.confirm(`บันทึกบิล ${s.ticket} ตามที่เก็บเงินจริง ฿${baht(s.total)} ?\nระบบจะจดชื่อคนทำไว้ในประวัติรายการสำคัญ`)) onRetry(s.submissionId, true); }}>บันทึกตามราคาที่เก็บจริง ฿{baht(s.total)}</button>
+                      )}
+                    </div>
                   </div>
                 )}
               </li>
@@ -64,7 +69,7 @@ export function OfflineBar({ online, syncing, queue, synced, onRetry, deviceNo, 
             <div>
               <p className="text-sm font-semibold text-ink-faint">ส่งแล้วล่าสุด</p>
               <ul className="num mt-1 text-sm text-ink-soft">
-                {synced.map((s) => <li key={s.ticket + s.at}>{s.ticket} → เลขในระบบ <strong className="text-ink">{s.label}</strong> · ฿{baht(s.total)}</li>)}
+                {synced.map((s) => <li key={s.ticket + s.at}>{s.ticket} → เลขในระบบ <strong className="text-ink">{s.label}</strong> · ฿{baht(s.total)}{s.notice && <span role="alert" className="block font-semibold text-chili-deep">{s.notice}</span>}</li>)}
               </ul>
             </div>
           )}

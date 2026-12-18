@@ -13,7 +13,7 @@ import { dateTime } from "@/lib/time";
 import type { ReportArea } from "@/server/reports";
 import { Badge, PageContainer } from "@/components/ui";
 
-const AUDIT_LABEL: Record<string, string> = { VOID: "ยกเลิกบิล", REFUND: "คืนเงิน", CANCEL_ORDER: "ยกเลิกออเดอร์", CANCEL_ITEM: "ยกเลิกรายการ", DISCOUNT: "ให้ส่วนลด" };
+const AUDIT_LABEL: Record<string, string> = { VOID: "ยกเลิกบิล", REFUND: "คืนเงิน", CANCEL_ORDER: "ยกเลิกออเดอร์", CANCEL_ITEM: "ยกเลิกรายการ", DISCOUNT: "ให้ส่วนลด", OFFLINE_OVERSELL: "ขายเกินสต็อกตอนออฟไลน์", OFFLINE_REPRICED: "บันทึกบิลออฟไลน์ตามราคาที่เก็บ", OFFLINE_DUP_TICKET: "เลขใบซ้ำ (ออฟไลน์)" };
 
 const ymd = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -134,18 +134,18 @@ export async function ReportView({ area, searchParams }: { area: ReportArea; sea
           </Panel>
         )}
 
-        <Panel title="ประวัติยกเลิกและส่วนลด">
+        <Panel title="ประวัติยกเลิก ส่วนลด และรายการออฟไลน์ที่ต้องตรวจ">
           {audit.length === 0 ? (
-            <p className="text-ink-faint">ไม่มีการยกเลิกหรือให้ส่วนลดในช่วงนี้</p>
+            <p className="text-ink-faint">ไม่มีรายการที่ต้องตรวจในช่วงนี้</p>
           ) : (
             <ul className="num divide-y divide-line">
               {audit.map((a) => (
                 <li key={a.id} className="flex flex-wrap items-baseline gap-x-4 gap-y-0.5 py-2">
                   <span className="min-w-0 flex-1">
-                    <b className="font-semibold">{AUDIT_LABEL[a.action] ?? a.action}</b> · {a.label} · ฿{baht(a.amount ?? 0)}
+                    <b className="font-semibold">{AUDIT_LABEL[a.action] ?? a.action}</b> · {a.label}{a.amount != null ? ` · ฿${baht(a.amount)}` : ""}
                     <span className="block text-sm text-ink-faint">{a.boothId ? `${boothName.get(a.boothId) ?? "บูธที่ลบแล้ว"} · ` : ""}{dateTime(a.at)}</span>
                   </span>
-                  <span className="text-sm text-ink-soft">{a.staffName ? `โดย ${a.staffName}` : "ไม่ระบุผู้ทำ"}{a.reason ? ` · ${a.reason}` : ""}</span>
+                  <span className="text-sm text-ink-soft max-sm:basis-full">{a.staffName ? `โดย ${a.staffName}` : "ไม่ระบุผู้ทำ"}{a.reason ? ` · ${a.reason}` : ""}</span>
                 </li>
               ))}
             </ul>

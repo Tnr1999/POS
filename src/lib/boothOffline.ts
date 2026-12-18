@@ -10,7 +10,7 @@ export type OfflineSale = {
   boothId: string;
   /** device clock, ms: when the customer paid */
   at: number;
-  lines: { menuItemId: string; qty: number; picks: { group: string; choice: string }[] }[];
+  lines: { menuItemId: string; qty: number; picks: { group: string; choice: string }[]; /** unit price charged, satang */ unit?: number }[];
   method?: "CASH" | "PROMPTPAY";
   received?: number;
   discount?: number;
@@ -22,8 +22,12 @@ export type OfflineSale = {
   ticket: string;
   state: "pending" | "held";
   error?: string;
+  /** why the server refused it (PRICE_CHANGED can be saved at the price charged) */
+  code?: string;
+  /** staff chose to book it at the price actually charged */
+  accept?: boolean;
 };
-export type SyncedSale = { ticket: string; label: string; total: number; at: number };
+export type SyncedSale = { ticket: string; label: string; total: number; at: number; notice?: string };
 
 const KEY = (boothId: string) => `pos-offline-sales:${boothId}`;
 const DONE = (boothId: string) => `pos-offline-synced:${boothId}`;

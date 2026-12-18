@@ -3,16 +3,20 @@ import "server-only";
 import type { ItemSource, ItemStatus, OrderType, PayMethod } from "@/generated/prisma/client";
 import { OptionError, readOptions, resolvePicks, type OptionGroup, type Pick } from "@/lib/options";
 import { calcTotals } from "@/lib/totals";
-import { writeAudit, type Actor } from "./audit";
+import { noteOfflineTicket, writeAudit, type Actor } from "./audit";
 import { prisma, type Tx } from "./db";
-import { DomainError } from "./errors";
+import { DomainError, isDomainError } from "./errors";
 import { todayInShop } from "./reports";
 import { getShop } from "./shop";
 
 /** `picks` = chosen menu options (booth items only); see src/lib/options.ts. */
-export type Line = { menuItemId: string; qty: number; note?: string | null; picks?: Pick[] };
+export type Line = { menuItemId: string; qty: number; note?: string | null; picks?: Pick[]; /** only for an offline sale being saved at the price actually charged */ unit?: number };
 
 export type PlaceInput = {
+  /** Offline sale being booked at the prices the device charged (each line's `unit`). */
+  chargedPrices?: boolean;
+  /** Filled in for an offline sale: what the stock could not cover. */
+  shortfalls?: { name: string; qty: number }[];
   /** Add to this existing OPEN order... */
   orderId?: string;
   /** ...or to the OPEN order of this table (created if there is none)... */
@@ -51,7 +55,8 @@ function cleanLines(lines: Line[]): Line[] {
     }
     const note = l.note?.trim().slice(0, 120) || null;
     const picks = (l.picks ?? []).slice(0, 20).map((p) => ({ group: String(p.group).slice(0, 40), choice: String(p.choice).slice(0, 40) }));
-    return { menuItemId: l.menuItemId, qty: l.qty, note, picks };
+    const unit = Number.isInteger(l.unit) && l.unit! >= 0 && l.unit! <= 100_000_000 ? l.unit : undefined;
+    return { menuItemId: l.menuItemId, qty: l.qty, note, picks, ...(unit !== undefined ? { unit } : {}) };
   });
 }
 
@@ -136,6 +141,7 @@ export async function placeInTx(tx: Tx, input: PlaceInput, lines: Line[]): Promi
         const took = Math.min(Math.max(row?.stock ?? 0, 0), qty);
         if (took > 0) await tx.menuItem.update({ where: { id }, data: { stock: { decrement: took } } });
         await moveStock(tx, id, -took, "SALE", orderId, took < qty ? `ขายตอนออฟไลน์ เกินสต็อก ${qty - took} ชิ้น` : "ขายตอนออฟไลน์");
+        if (took < qty) input.shortfalls?.push({ name: mi.name, qty: qty - took });
       } else {
         const taken = await tx.menuItem.updateMany({ where: { id, stock: { gte: qty } }, data: { stock: { decrement: qty } } });
         if (taken.count === 0) throw new DomainError("SOLD_OUT", `${mi.name} หมดแล้ว`, { menuItemId: id });
@@ -150,7 +156,7 @@ export async function placeInTx(tx: Tx, input: PlaceInput, lines: Line[]): Promi
     const s = snapshot.get(l.menuItemId)!;
     try {
       const o = resolvePicks(s.options, input.boothId ? (l.picks ?? []) : []);
-      return { price: Math.max(0, s.price + o.delta), note: [o.label, l.note].filter(Boolean).join(" · ").slice(0, 200) || null };
+      return { price: input.chargedPrices && l.unit !== undefined ? l.unit : Math.max(0, s.price + o.delta), note: [o.label, l.note].filter(Boolean).join(" · ").slice(0, 200) || null };
     } catch (e) {
       if (e instanceof OptionError) throw new DomainError("INVALID", `${s.name}: ${e.message}`, { menuItemId: l.menuItemId });
       throw e;
@@ -390,9 +396,9 @@ export type BoothSaleInput = {
   /** Who to name in the audit trail (a discount); falls back to soldBy. */
   by?: Actor | null;
   /** Set when the sale was made offline and is only now arriving. `expectedTotal` is what the device charged (satang). */
-  offline?: { at: number; expectedTotal: number };
+  offline?: { at: number; expectedTotal: number; /** the number on the customer's slip */ ticket?: string; /** book it at the prices charged even though the menu changed */ accept?: boolean };
 };
-export type BoothSaleResult = PayResult & { queueNo: number; queueLabel: string; duplicate: boolean };
+export type BoothSaleResult = PayResult & { queueNo: number; queueLabel: string; duplicate: boolean; /** something the cashier should know about this sale (offline) */ notice?: string };
 
 async function saleOf(orderId: string, duplicate: boolean): Promise<BoothSaleResult> {
   const o = await prisma.order.findUniqueOrThrow({
@@ -424,19 +430,46 @@ export async function boothSale(input: BoothSaleInput): Promise<BoothSaleResult>
   if (again) return again;
 
   try {
+    let notice: string | undefined;
     const orderId = await prisma.$transaction(async (tx) => {
       const at = input.offline ? soldAt(input.offline.at) : undefined;
+      const shortfalls: { name: string; qty: number }[] = [];
       const id = await placeInTx(
         tx,
-        { boothId: input.boothId, type: "TAKEAWAY", lines, source: "STAFF", submissionId: input.submissionId, itemStatus: "SERVED", soldBy: input.soldBy, lenient: !!input.offline, at },
+        { boothId: input.boothId, type: "TAKEAWAY", lines, source: "STAFF", submissionId: input.submissionId, itemStatus: "SERVED", soldBy: input.soldBy, lenient: !!input.offline, at, chargedPrices: !!input.offline?.accept, shortfalls },
         lines,
       );
-      const paid = await payInTx(tx, id, { method: input.method, discount: input.discount, received: input.received, payments: input.payments, by: input.by ?? input.soldBy ?? null, paidAt: at });
-      // The device charged the customer at the prices it had. If the menu changed since, do not quietly book a different amount.
-      if (input.offline && paid.total !== input.offline.expectedTotal) throw new DomainError("INVALID", "ราคาเมนูเปลี่ยนระหว่างที่ออฟไลน์ ยอดไม่ตรงกับที่เก็บจากลูกค้า ตรวจรายการนี้");
+      let paid;
+      try {
+        paid = await payInTx(tx, id, { method: input.method, discount: input.discount, received: input.received, payments: input.payments, by: input.by ?? input.soldBy ?? null, paidAt: at });
+      } catch (e) {
+        // The device's own amounts were right for the prices it had. If they no longer fit, the menu price changed: say so instead of "underpaid".
+        if (input.offline && !input.offline.accept && isDomainError(e) && (e.code === "UNDERPAID" || e.code === "INVALID")) throw new DomainError("PRICE_CHANGED", "ราคาเมนูเปลี่ยนระหว่างที่ออฟไลน์ ยอดไม่ตรงกับที่เก็บจากลูกค้า ตรวจรายการนี้");
+        throw e;
+      }
+      if (input.offline) {
+        const off = input.offline;
+        const actor = input.by ?? input.soldBy ?? null;
+        if (paid.total !== off.expectedTotal) {
+          // The device charged the customer at the prices it had. If the menu changed since, do not quietly book a different amount:
+          // staff must look at it (and may then accept the amount actually charged, which is logged).
+          if (!off.accept) throw new DomainError("PRICE_CHANGED", "ราคาเมนูเปลี่ยนระหว่างที่ออฟไลน์ ยอดไม่ตรงกับที่เก็บจากลูกค้า ตรวจรายการนี้");
+          await writeAudit(tx, { action: "OFFLINE_REPRICED", orderId: id, by: actor, amount: paid.total, reason: `ขายออฟไลน์ตามราคาที่เก็บจริง (ราคาเมนูตอนนี้ต่างไป ยอดควรเป็น ฿${(off.expectedTotal / 100).toLocaleString("en-US")})` });
+        } else if (off.accept) {
+          await writeAudit(tx, { action: "OFFLINE_REPRICED", orderId: id, by: actor, amount: paid.total, reason: "บันทึกบิลออฟไลน์ตามที่เก็บจริง" });
+        }
+        for (const sh of shortfalls) {
+          await writeAudit(tx, { action: "OFFLINE_OVERSELL", orderId: id, by: actor, label: sh.name, amount: null, reason: `ขายออฟไลน์เกินสต็อก ${sh.qty} ชิ้น (สต็อกในระบบไม่พอ ตรวจนับของจริง)` });
+        }
+        if (shortfalls.length) notice = `ขายเกินสต็อก: ${shortfalls.map((x) => `${x.name} ${x.qty} ชิ้น`).join(", ")} ตรวจนับของ`;
+        if (off.ticket && (await noteOfflineTicket(tx, id, off.ticket, at ?? new Date(), actor))) {
+          notice = `เลขใบ ${off.ticket} ซ้ำกับอีกบิล: มีเครื่องตั้งเลขเครื่องซ้ำกันหรือไม่?` + (notice ? ` · ${notice}` : "");
+        }
+      }
       return id;
     });
-    return saleOf(orderId, false);
+    const sale = await saleOf(orderId, false);
+    return notice ? { ...sale, notice } : sale;
   } catch (e) {
     if (isUniqueViolation(e)) {
       const hit = await prior();

@@ -12,7 +12,7 @@ describe("booth offline sync", () => {
     const { boothSale } = await svc();
     const { beerBooth, beer } = await seedBooths();
     const live = await boothSale({ boothId: beerBooth.id, lines: [{ menuItemId: beer.id, qty: 1 }], method: "CASH", submissionId: sid() });
-    const at = Date.now() - 20 * 60_000;
+    const at = Date.now() - 1000;
     const input = { boothId: beerBooth.id, lines: [{ menuItemId: beer.id, qty: 1 }], method: "CASH" as const, submissionId: sid(), offline: { at, expectedTotal: beer.price } };
     const a = await boothSale(input);
     const again = await boothSale(input); // the first answer was lost: the device sends it again
@@ -47,7 +47,7 @@ describe("booth offline sync", () => {
   it("refuses to re-price a sale when the menu price changed while offline", async () => {
     const { boothSale } = await svc();
     const { beerBooth, beer } = await seedBooths();
-    await expect(boothSale({ boothId: beerBooth.id, lines: [{ menuItemId: beer.id, qty: 1 }], method: "CASH", submissionId: sid(), offline: { at: Date.now(), expectedTotal: beer.price + 500 } })).rejects.toMatchObject({ code: "INVALID" });
+    await expect(boothSale({ boothId: beerBooth.id, lines: [{ menuItemId: beer.id, qty: 1 }], method: "CASH", submissionId: sid(), offline: { at: Date.now(), expectedTotal: beer.price + 500 } })).rejects.toMatchObject({ code: "PRICE_CHANGED" });
     const prisma = await db();
     expect(await prisma.order.count()).toBe(0);
   });
@@ -105,5 +105,51 @@ describe("cash limit and report counts", () => {
     expect(r.byMethod.find((m) => m.method === "CASH")?.count).toBe(1);
     expect(r.byMethod.find((m) => m.method === "PROMPTPAY")?.count).toBe(1);
     expect(r.byMethod.reduce((s, m) => s + m.total, 0)).toBe(beer.price * 3);
+  });
+});
+
+describe("offline sales the owner must see", () => {
+  const off = (extra: object = {}) => ({ at: Date.now() - 1000, expectedTotal: 0, ...extra });
+
+  it("books a sale at the price actually charged when the menu changed, and logs it", async () => {
+    const { boothSale } = await svc();
+    const { beerBooth, beer } = await seedBooths();
+    const prisma = await db();
+    await prisma.menuItem.update({ where: { id: beer.id }, data: { price: beer.price + 1000 } }); // 80 -> 90 while the device was offline
+    const input = { boothId: beerBooth.id, method: "CASH" as const, received: beer.price, submissionId: sid(), lines: [{ menuItemId: beer.id, qty: 1, unit: beer.price }] };
+    await expect(boothSale({ ...input, offline: off({ expectedTotal: beer.price }) })).rejects.toMatchObject({ code: "PRICE_CHANGED" });
+    expect(await prisma.order.count()).toBe(0);
+    const r = await boothSale({ ...input, offline: off({ expectedTotal: beer.price, accept: true }) });
+    expect(r.total).toBe(beer.price);
+    const log = await prisma.auditLog.findFirstOrThrow({ where: { action: "OFFLINE_REPRICED" } });
+    expect(log.amount).toBe(beer.price);
+    expect(log.orderId).toBe(r.orderId);
+  });
+
+  it("writes an audit row for stock that ran out while offline, and tells the cashier", async () => {
+    const { boothSale } = await svc();
+    const { beerBooth, beer } = await seedBooths(); // stock 5
+    const r = await boothSale({ boothId: beerBooth.id, method: "CASH", submissionId: sid(), lines: [{ menuItemId: beer.id, qty: 7 }], offline: off({ expectedTotal: beer.price * 7 }) });
+    expect(r.notice).toContain("ขายเกินสต็อก");
+    const prisma = await db();
+    const rows = await prisma.auditLog.findMany({ where: { action: "OFFLINE_OVERSELL" } });
+    expect(rows).toHaveLength(1);
+    expect(rows[0].reason).toContain("2 ชิ้น");
+    const { auditBetween } = await import("@/server/audit");
+    const day = new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 10);
+    expect((await auditBetween(day, day, undefined, "event")).some((a) => a.action === "OFFLINE_OVERSELL")).toBe(true);
+  });
+
+  it("flags two bills that carry the same slip number, and keeps memo rows out of the list", async () => {
+    const { boothSale } = await svc();
+    const { beerBooth, beer } = await seedBooths();
+    const mk = (ticket: string) => boothSale({ boothId: beerBooth.id, method: "CASH", submissionId: sid(), lines: [{ menuItemId: beer.id, qty: 1 }], offline: off({ expectedTotal: beer.price, ticket }) });
+    expect((await mk("1-01")).notice).toBeUndefined();
+    expect((await mk("2-01")).notice).toBeUndefined();
+    expect((await mk("1-01")).notice).toContain("1-01");
+    const { auditBetween } = await import("@/server/audit");
+    const day = new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 10);
+    const list = await auditBetween(day, day, undefined, "event");
+    expect(list.map((a) => a.action)).toEqual(["OFFLINE_DUP_TICKET"]);
   });
 });
