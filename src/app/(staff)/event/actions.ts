@@ -24,20 +24,24 @@ const sale = z.object({
     menuItemId: z.string().min(1).max(40),
     qty: z.number().int().min(1).max(99),
     picks: z.array(z.object({ group: z.string().max(40), choice: z.string().max(40) })).max(20).optional(),
+    /** offline only: the unit price the device charged */
+    unit: z.number().int().min(0).max(100_000_000).optional(),
   })).min(1).max(40),
+  /** a sale made offline and sent later */
+  offline: z.object({ at: z.number().int(), expectedTotal: z.number().int().min(0).max(1_000_000_000), ticket: z.string().max(12).optional(), accept: z.boolean().optional() }).optional(),
 }).refine((v) => v.method || v.payments, "method");
 
-export async function boothSaleAction(input: unknown): Promise<Result<{ orderId: string; queueLabel: string; total: number; change: number; duplicate: boolean }>> {
+export async function boothSaleAction(input: unknown): Promise<Result<{ orderId: string; queueLabel: string; total: number; change: number; duplicate: boolean; notice?: string }> | { ok: false; error: string; code: string }> {
   await requireRole("STAFF", "EVENT");
   const p = sale.safeParse(input);
   if (!p.success) return { ok: false, error: "ข้อมูลไม่ถูกต้อง" };
   try {
     const who = await whoForAction();
     const r = await boothSale({ ...p.data, soldBy: who, by: await auditActor() });
-    return { ok: true, orderId: r.orderId, queueLabel: r.queueLabel, total: r.total, change: r.change, duplicate: r.duplicate };
+    return { ok: true, orderId: r.orderId, queueLabel: r.queueLabel, total: r.total, change: r.change, duplicate: r.duplicate, ...(r.notice ? { notice: r.notice } : {}) };
   } catch (e) {
     if (!isDomainError(e)) console.error("booth sale failed", e);
-    return { ok: false, error: explain(e) };
+    return { ok: false, error: explain(e), ...(isDomainError(e) ? { code: e.code } : {}) } as { ok: false; error: string; code: string };
   }
 }
 

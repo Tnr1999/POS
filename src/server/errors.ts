@@ -14,6 +14,7 @@ export class DomainError extends Error {
       | "BAD_AMOUNT"
       | "NOT_FOUND"
       | "NEED_PIN"
+      | "PRICE_CHANGED"
       | "INVALID",
     message: string,
     public detail?: Record<string, unknown>,

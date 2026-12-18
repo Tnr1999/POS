@@ -37,10 +37,22 @@ export async function salesReport(from: string, to: string, boothId?: string, ar
   // The raw queries below take the same filter. `IS NOT DISTINCT FROM` with a null parameter means "any booth".
   const booth = boothId ?? null;
 
-  const [sum, byMethod, byBooth, cashByBooth, series, top, sold, recent] = await Promise.all([
+  const [sum, byMethod, splitRows, byBooth, cashByBooth, series, top, sold, recent] = await Promise.all([
     prisma.order.aggregate({ where, _sum: { total: true, discount: true, serviceAmount: true }, _count: true }),
     // Money by method comes from the payments, so a bill paid half cash / half transfer counts in both.
-    prisma.payment.groupBy({ by: ["method"], where: { order: where }, _sum: { amount: true }, _count: true }),
+    // Bill counts count a split bill once, under "split", not once per method.
+    prisma.$queryRaw<{ method: "CASH" | "PROMPTPAY" | "CARD"; amount: bigint; bills: bigint }[]>`
+      SELECT p."method", COALESCE(SUM(p."amount"), 0) AS amount,
+             COUNT(*) FILTER (WHERE n.parts = 1) AS bills
+      FROM "Payment" p
+      JOIN "Order" o ON o.id = p."orderId"
+      JOIN (SELECT "orderId", COUNT(*) AS parts FROM "Payment" GROUP BY "orderId") n ON n."orderId" = o.id
+      WHERE o.status = 'PAID' AND o."paidAt" >= ${gte} AND o."paidAt" < ${lt} AND (${booth}::text IS NULL OR o."boothId" = ${booth}) AND (${ar}::text IS NULL OR (${ar}::text = 'shop' AND o."boothId" IS NULL) OR (${ar}::text = 'event' AND o."boothId" IS NOT NULL))
+      GROUP BY p."method"`,
+    prisma.$queryRaw<{ n: bigint }[]>`
+      SELECT COUNT(*) AS n FROM "Order" o
+      WHERE o.status = 'PAID' AND o."paidAt" >= ${gte} AND o."paidAt" < ${lt} AND (${booth}::text IS NULL OR o."boothId" = ${booth}) AND (${ar}::text IS NULL OR (${ar}::text = 'shop' AND o."boothId" IS NULL) OR (${ar}::text = 'event' AND o."boothId" IS NOT NULL))
+        AND (SELECT COUNT(*) FROM "Payment" p WHERE p."orderId" = o.id) > 1`,
     prisma.order.groupBy({ by: ["boothId"], where: { status: "PAID", paidAt: { gte, lt }, ...areaWhere }, _sum: { total: true }, _count: true }),
     prisma.$queryRaw<{ boothId: string | null; cash: bigint }[]>`
       SELECT o."boothId", COALESCE(SUM(p."amount"), 0) AS cash
@@ -89,7 +101,9 @@ export async function salesReport(from: string, to: string, boothId?: string, ar
     average: bills ? Math.round(total / bills) : 0,
     discount: sum._sum.discount ?? 0,
     service: sum._sum.serviceAmount ?? 0,
-    byMethod: byMethod.map((m) => ({ method: m.method, count: m._count, total: m._sum.amount ?? 0 })),
+    /** `count` = bills paid ONLY this way; bills paid in several ways are counted once in `splitBills`, their money sits in each method. */
+    byMethod: byMethod.map((m) => ({ method: m.method, count: Number(m.bills), total: Number(m.amount) })),
+    splitBills: Number(splitRows[0]?.n ?? 0),
     /** Per booth (null = non-booth sales), with the cash part separated for drawer counting. */
     byBooth: byBooth.map((r) => ({ boothId: r.boothId, bills: r._count, total: r._sum.total ?? 0, cash: cashByBooth.get(r.boothId) ?? 0 })),
     series: series.map((s) => ({ label: s.label, count: Number(s.count), total: Number(s.total) })),
