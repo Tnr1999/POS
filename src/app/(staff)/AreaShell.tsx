@@ -70,16 +70,18 @@ function useServeCount(on: boolean) {
 /** Placeholder names that tell nobody anything: the rail leaves the line out instead of showing them. */
 const isPlaceholderName = (n: string) => ["", "shop name", "ร้านของฉัน"].includes(n.trim().toLowerCase());
 
-export function AreaShell({ area, role, shopName, userName, switchable = false, lowStock = 0, children }: { area: Area; role: Role; shopName: string; userName?: string | null; switchable?: boolean; lowStock?: number; children: React.ReactNode }) {
+export function AreaShell({ area, role, shopName, userName, switchable = false, lowStock = 0, kitchenOnly = false, children }: { area: Area; role: Role; shopName: string; userName?: string | null; switchable?: boolean; lowStock?: number; /** the kitchen role: one screen, the queue */ kitchenOnly?: boolean; children: React.ReactNode }) {
   const path = usePathname();
-  const serveCount = useServeCount(area === "shop");
+  const serveCount = useServeCount(area === "shop" && !kitchenOnly);
   const showShopName = !isPlaceholderName(shopName);
   const owner = role === "OWNER";
   // "สรุป" opens the booth this device sold at last; with none remembered it goes to the booth picker.
   const last = useLastBooth();
   const boothHref = last ? `/event/${last.id}/summary` : "/event";
 
-  const items = navFor(area, boothHref).filter((i) => owner || !i.owner);
+  const items: Item[] = kitchenOnly
+    ? [{ href: "/shop/kitchen", label: "คิวครัว", icon: <IconPot />, active: (p) => p.startsWith("/shop/kitchen") }]
+    : navFor(area, boothHref).filter((i) => owner || !i.owner);
   const badge = area === "event" ? <IconTent width={24} height={24} /> : <IconPot width={24} height={24} />;
   const other = area === "shop" ? "event" : "shop";
   const otherArea = switchable ? { href: `/${other}`, label: `สลับไป${AREA_NAME[other]}` } : null;

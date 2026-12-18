@@ -7,8 +7,8 @@
  */
 
 export type Role = "OWNER" | "STAFF";
-/** Where a signed-in person may work. Owners always have ALL. */
-export type Area = "ALL" | "SHOP" | "EVENT";
+/** Where a signed-in person may work. Owners always have ALL. KITCHEN = the shop, kitchen queue only (no till, no bills). */
+export type Area = "ALL" | "SHOP" | "EVENT" | "KITCHEN";
 export type Session = { role: Role; area: Area; staffId: string | null; name: string | null };
 export const SESSION_COOKIE = "pos_session";
 export const SESSION_TTL_SECONDS = 60 * 60 * 24 * 7; // a week on a shared tablet
@@ -88,7 +88,7 @@ export async function verifySessionFull(
     const { r, e, a, i, n } = JSON.parse(new TextDecoder().decode(payload)) as Record<string, unknown>;
     if (typeof e !== "number" || e * 1000 < now) return null;
     if (r !== "OWNER" && r !== "STAFF") return null;
-    const area: Area = r === "OWNER" ? "ALL" : a === "SHOP" || a === "EVENT" ? a : "ALL";
+    const area: Area = r === "OWNER" ? "ALL" : a === "SHOP" || a === "EVENT" || a === "KITCHEN" ? a : "ALL";
     return { role: r, area, staffId: typeof i === "string" ? i : null, name: typeof n === "string" ? n : null };
   } catch {
     return null;
@@ -101,7 +101,12 @@ export async function verifySession(token: string | undefined, secret = authSecr
 
 /** May this session work in `area`? (ALL-area people, and owners, may work anywhere.) */
 export function canWorkIn(have: Area, area: "SHOP" | "EVENT"): boolean {
-  return have === "ALL" || have === area;
+  return have === "ALL" || have === area || (have === "KITCHEN" && area === "SHOP");
+}
+
+/** Pages and feeds a kitchen-only person may open (everything else of the shop sends them back to the queue). */
+export function kitchenMayOpen(pathname: string): boolean {
+  return pathname === "/shop/kitchen" || pathname.startsWith("/shop/kitchen/") || pathname === "/api/live/kitchen";
 }
 
 /** Which area a path belongs to, if any - used by the proxy to keep people out of the side they don't have. */

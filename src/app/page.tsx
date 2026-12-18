@@ -33,6 +33,7 @@ export default async function Home() {
   if (!session) redirect("/login");
   const role = session.role;
   // Someone allowed into only one side goes straight there.
+  if (session.area === "KITCHEN") redirect("/shop/kitchen");
   if (session.area === "SHOP") redirect("/shop");
   if (session.area === "EVENT") redirect("/event");
   const [shop, s] = await Promise.all([getShop(), stats().catch(() => null)]);

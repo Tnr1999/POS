@@ -3,7 +3,7 @@
 import { z } from "zod";
 import { explain, isDomainError } from "@/server/errors";
 import { cancelItem, cancelOrder, payOrder, placeOrder, stepItem } from "@/server/orders";
-import { requireRole } from "@/server/session";
+import { denyKitchen, requireRole } from "@/server/session";
 
 export type Result<T = object> = ({ ok: true } & T) | { ok: false; error: string };
 
@@ -32,6 +32,7 @@ const addInput = z.object({
 
 export async function addItemsAction(input: unknown): Promise<Result<{ orderId: string }>> {
   await requireRole("STAFF", "SHOP");
+  await denyKitchen();
   const p = addInput.safeParse(input);
   if (!p.success) return { ok: false, error: "ข้อมูลไม่ถูกต้อง" };
   return guarded(async () => {
@@ -52,11 +53,13 @@ export async function stepItemAction(itemId: string, from: string, dir: "forward
 
 export async function cancelItemAction(itemId: string): Promise<Result<{ changed: boolean }>> {
   await requireRole("STAFF", "SHOP");
+  await denyKitchen();
   return guarded(async () => ({ changed: await cancelItem(String(itemId)) }));
 }
 
 export async function cancelOrderAction(orderId: string): Promise<Result<{ changed: boolean }>> {
   await requireRole("STAFF", "SHOP");
+  await denyKitchen();
   return guarded(async () => ({ changed: await cancelOrder(String(orderId)) }));
 }
 
@@ -69,6 +72,7 @@ const payInput = z.object({
 
 export async function payOrderAction(input: unknown): Promise<Result<{ orderId: string; total: number; change: number }>> {
   await requireRole("STAFF", "SHOP");
+  await denyKitchen();
   const p = payInput.safeParse(input);
   if (!p.success) return { ok: false, error: "ข้อมูลไม่ถูกต้อง" };
   return guarded(async () => {

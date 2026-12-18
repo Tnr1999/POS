@@ -11,6 +11,7 @@ type Person = { id: string; name: string; active: boolean; role: string; area: s
 const ACCESS = [
   { role: "STAFF", area: "EVENT", label: "พนักงาน — เฉพาะออกบูธ" },
   { role: "STAFF", area: "SHOP", label: "พนักงาน — เฉพาะร้านอาหาร" },
+  { role: "STAFF", area: "KITCHEN", label: "พนักงานครัว — เห็นเฉพาะคิวครัว" },
   { role: "STAFF", area: "ALL", label: "พนักงาน — ทั้งสองฝั่ง" },
   { role: "OWNER", area: "ALL", label: "เจ้าของ — ทุกอย่าง รวมรายงานและตั้งค่า" },
 ] as const;
@@ -55,7 +56,7 @@ export function AddStaffForm() {
   );
 }
 
-const SHORT = (role: string, area: string) => (role === "OWNER" ? "เจ้าของ" : area === "EVENT" ? "ออกบูธ" : area === "SHOP" ? "ร้านอาหาร" : "ทั้งสองฝั่ง");
+const SHORT = (role: string, area: string) => (role === "OWNER" ? "เจ้าของ" : area === "EVENT" ? "ออกบูธ" : area === "SHOP" ? "ร้านอาหาร" : area === "KITCHEN" ? "ครัว" : "ทั้งสองฝั่ง");
 
 /** One line per person; everything else (side, PIN, switch off, delete) lives in the sheet behind "จัดการ". */
 export function StaffRow({ p }: { p: Person }) {

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { listMenu } from "@/server/catalog";
 import { boardData, liveVersion } from "@/server/live";
+import { denyKitchen } from "@/server/session";
 import { getShop } from "@/server/shop";
 import { FloorHome } from "./FloorHome";
 import { SellScreen } from "./SellScreen";
@@ -13,6 +14,7 @@ export const dynamic = "force-dynamic";
  * pointed at that table / bill / a new takeaway bill.
  */
 export default async function ShopHome({ searchParams }: { searchParams: Promise<{ table?: string; order?: string; takeaway?: string }> }) {
+  await denyKitchen();
   const sp = await searchParams;
   const [v, board] = await Promise.all([liveVersion(), boardData()]);
   const initial = { v, ...board };
