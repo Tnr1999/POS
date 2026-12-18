@@ -34,7 +34,7 @@ export function Dashboard({ r, period, showTable = false }: { r: Report; period:
         </div>
         <dl className="num mt-4 grid grid-cols-2 border-t border-line pt-3 lg:contents">
           {([["บิลที่จ่ายแล้ว", String(r.bills), ""], ["ชิ้นที่ขาย", String(r.itemsSold), ""], ["ส่วนลดที่ให้", `฿${baht(r.discount)}`, r.service > 0 ? `ค่าบริการ ฿${baht(r.service)}` : ""]] as const).map(([k, v, sub], i) => (
-            <div key={k} className={`${i === 0 ? "pr-3" : i === 1 ? "border-l border-line px-3" : "col-span-2 mt-3 border-t border-line pt-3"} lg:self-stretch lg:border-l lg:border-t-0 lg:border-line lg:p-5 lg:m-0`}>
+            <div key={k} className={`${i === 0 ? "pr-3" : i === 1 ? "border-l border-line px-3" : "col-span-2 mt-3 border-t border-line pt-3 lg:col-span-1 lg:mt-0"} lg:self-stretch lg:border-l lg:border-t-0 lg:border-line lg:p-5 lg:m-0`}>
               <dt className="whitespace-nowrap text-sm text-ink-faint">{k}</dt>
               <dd className="display mt-0.5 whitespace-nowrap text-xl font-semibold md:text-2xl">{v}</dd>
               {sub && <dd className="text-xs font-normal text-ink-faint">{sub}</dd>}
