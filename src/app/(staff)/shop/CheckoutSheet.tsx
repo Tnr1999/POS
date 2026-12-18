@@ -30,13 +30,14 @@ export function cashShortcuts(total: number): number[] {
 }
 
 
-const NOTES: { v: number; cls: string }[] = [
-  { v: 2000, cls: "!bg-[#e3f1e4] !text-[#1f5a2a] !border-[#9ccaa1]" },
-  { v: 5000, cls: "!bg-[#e0f0fa] !text-[#175a80] !border-[#97c7e3]" },
-  { v: 10000, cls: "!bg-[#fbe3e0] !text-[#8a2a22] !border-[#e0a49d]" },
-  { v: 50000, cls: "!bg-[#f1e4f7] !text-[#5e2a7a] !border-[#c9a5dc]" },
-  { v: 100000, cls: "!bg-[#efe8d4] !text-[#6b5516] !border-[#d1c28f]" },
+const NOTES: { v: number; bg: string }[] = [
+  { v: 2000, bg: "#4a6b32" },
+  { v: 5000, bg: "#3b5f8a" },
+  { v: 10000, bg: "#c0392b" },
+  { v: 50000, bg: "#6c3f8f" },
+  { v: 100000, bg: "#7d6a55" },
 ];
+const NOTE_BG = { exact: "#5c4f43" };
 
 /** "ทอนเป็น …": which notes/coins to hand back. */
 function ChangeBreakdown({ change }: { change: number }) {
@@ -59,7 +60,7 @@ function ChangeBreakdown({ change }: { change: number }) {
  * bill) we say so and block payment rather than charge a different amount than
  * the one on screen.
  */
-export function CheckoutSheet({ order, latest, shop, onClose, onPaid }: { order: BoardOrder; latest: BoardOrder | null; shop: ShopPay; onClose: () => void; onPaid: () => Promise<void> }) {
+export function CheckoutSheet({ order, latest, shop, onClose, onPaid, doneLabel = "เสร็จสิ้น" }: { order: BoardOrder; latest: BoardOrder | null; shop: ShopPay; onClose: () => void; onPaid: () => Promise<void>; doneLabel?: string }) {
   const [method, setMethod] = useState<Method>("CASH");
   const [discountText, setDiscountText] = useState("");
   const [receivedText, setReceivedText] = useState("");
@@ -122,158 +123,119 @@ export function CheckoutSheet({ order, latest, shop, onClose, onPaid }: { order:
           <a className="btn btn-lg flex-1" href={`/receipt/${done.orderId}?print=1`} target="_blank" rel="noopener">
             <IconPrint width={20} height={20} /> พิมพ์ใบเสร็จ
           </a>
-          <button className="btn btn-brand btn-lg flex-1" onClick={onClose} autoFocus>เสร็จสิ้น</button>
+          <button className="btn btn-brand btn-lg flex-1" onClick={onClose} autoFocus>{doneLabel}</button>
         </div>
       </Sheet>
     );
   }
 
   const lineCount = order.items.reduce((n, i) => n + i.qty, 0);
+  const notes: { label: string; sub: string; bg: string; add: () => void }[] = [
+    { label: "พอดี", sub: "ไม่ต้องทอน", bg: NOTE_BG.exact, add: () => setReceivedText(String(t.total / 100)) },
+    ...NOTES.map((n) => ({ label: String(n.v / 100), sub: "แบงก์", bg: n.bg, add: () => setReceivedText(String(((received ?? 0) + n.v) / 100)) })),
+  ];
+  const recvBaht = received === null ? null : received;
   return (
-    <Sheet
-      open
-      page
-      onClose={() => !pending && onClose()}
-      title={`คิดเงิน · ${title}`}
-      footer={
-        <div className="space-y-2 lg:ml-auto lg:max-w-[28rem]">
-          {error && <p role="alert" className="font-bold text-chili-deep">{error}</p>}
-          <div className="flex items-stretch gap-3">
-            {method === "CASH" && (
-              <p className="hidden min-w-[6.5rem] max-w-[9rem] flex-col justify-center leading-tight tight:flex" aria-live="polite">
-                {received === null ? (
-                  <span className="text-sm text-ink-soft">ไม่กรอก = รับพอดี</span>
-                ) : change >= 0 ? (
-                  <><span className="text-sm text-ink-soft">เงินทอน</span><span className="num display text-2xl text-herb">฿{baht(change)}</span></>
-                ) : (
-                  <span className="font-bold text-chili-deep">ขาดอีก ฿{baht(-change)}</span>
-                )}
-              </p>
-            )}
-            <button className="btn btn-brand btn-lg min-w-0 flex-1 short:!min-h-11 tight:!min-h-12" onClick={confirm} disabled={pending || short || changed}>
-              {pending ? "กำลังบันทึก…" : `ยืนยันรับเงิน ฿${baht(t.total)}`}
-            </button>
-          </div>
-        </div>
-      }
-    >
+    <Sheet open page onClose={() => !pending && onClose()} title={`เก็บเงิน · ${title}`}>
       {changed && (
-        <p role="alert" className="mb-3 rounded-md border border-chili bg-chili-wash px-3 py-2 font-bold text-chili-deep">
+        <p role="alert" className="mx-auto mb-3 max-w-[56rem] rounded-xl border border-chili bg-chili-wash px-3 py-2 font-bold text-chili-deep">
           {latest === null ? "บิลนี้ถูกปิดหรือยกเลิกไปแล้ว (อาจมีเครื่องอื่นจัดการไว้)" : "บิลนี้มีรายการเปลี่ยนไปหลังเปิดหน้านี้ — ปิดแล้วกดคิดเงินใหม่เพื่อให้ยอดถูกต้อง"}
         </p>
       )}
-      <div className="mx-auto grid max-w-6xl gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,28rem)] lg:gap-8 short:max-lg:grid-cols-2 short:max-lg:gap-x-4 short:max-lg:gap-y-1.5">
-        {/* recap */}
-        <section aria-label="รายการในบิล" className="min-w-0 lg:border-r lg:border-line lg:pr-8 short:max-lg:row-start-1">
-          <div className="flex items-center justify-between gap-3 max-lg:hidden">
-            <h3 className="text-lg tight:text-base">{title} · บิล #{order.no}</h3>
-            <button type="button" className="btn btn-sm btn-quiet lg:!hidden" aria-expanded={recapOpen} onClick={() => setRecapOpen((o) => !o)}>
-              {recapOpen ? "ซ่อนรายการ" : `ดูรายการ (${lineCount})`}
-            </button>
-          </div>
-          <ul className={`mt-2 divide-y divide-line ${recapOpen ? "" : "max-lg:hidden"}`}>
-            {order.items.map((i) => (
-              <li key={i.id} className="flex items-baseline gap-3 py-2">
-                <span className="num w-8 shrink-0 text-ink-faint">{i.qty}×</span>
-                <span className="min-w-0 flex-1 break-words">{i.name}</span>
-                <span className="num shrink-0 font-semibold">฿{baht(i.price * i.qty)}</span>
-              </li>
-            ))}
-          </ul>
-          <dl className={`num mt-2 space-y-1 border-t border-line pt-2 text-sm text-ink-soft ${t.discount > 0 || t.serviceAmount > 0 ? "" : "max-lg:hidden"}`}>
-            <div className="flex justify-between"><dt>รายการ</dt><dd>฿{baht(t.subtotal)}</dd></div>
-            {t.discount > 0 && <div className="flex justify-between"><dt>ส่วนลด</dt><dd>−฿{baht(t.discount)}</dd></div>}
-            {t.serviceAmount > 0 && <div className="flex justify-between"><dt>ค่าบริการ {shop.serviceBp / 100}%</dt><dd>฿{baht(t.serviceAmount)}</dd></div>}
-          </dl>
-          <div className="mt-2 flex items-baseline justify-between border-t border-line pt-2 short:mt-0 short:pt-1">
-            <span className="font-semibold">ยอดที่ต้องจ่าย</span>
-            <span className="num display text-4xl font-bold leading-none tight:text-3xl short:text-2xl">฿{baht(t.total)}</span>
-          </div>
-          <div className="mt-2 flex items-center justify-between gap-2 tight:mt-1 short:mt-0">
-            <button type="button" className="btn btn-sm btn-quiet lg:!hidden" aria-expanded={recapOpen} onClick={() => setRecapOpen((o) => !o)}>{recapOpen ? "ซ่อนรายการ" : `ดูรายการ (${lineCount})`}</button>
-            <button type="button" className="btn btn-sm btn-quiet ml-auto" aria-expanded={discountOpen} onClick={() => { setDiscountOpen((o) => !o); setFocused(discountOpen ? "received" : "discount"); }}>
+      <div className="mx-auto grid max-w-[56rem] gap-4 lg:grid-cols-[minmax(18.75rem,25rem)_minmax(0,28.75rem)] lg:items-start lg:justify-center lg:gap-5">
+        {/* the bill: collapsed under the pay card on a phone, always open beside it on a wide screen */}
+        <section aria-label="รายการในบิล" className="card min-w-0 px-4 pb-3 pt-1 max-lg:order-2 lg:order-1">
+          <button type="button" className="flex min-h-12 w-full items-center justify-between text-left font-semibold lg:pointer-events-none" aria-expanded={recapOpen} onClick={() => setRecapOpen((o) => !o)}>
+            <span>รายการในบิล <span className="num font-medium text-ink-faint">{lineCount} รายการ · #{order.no}</span></span>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className={`text-ink-faint transition-transform lg:hidden ${recapOpen ? "rotate-180" : ""}`}><path d="m6 9 6 6 6-6" /></svg>
+          </button>
+          <div className={recapOpen ? "" : "max-lg:hidden"}>
+            <ul className="divide-y divide-line">
+              {order.items.map((i) => (
+                <li key={i.id} className="flex items-baseline gap-3 py-2.5 text-sm">
+                  <span className="num w-7 shrink-0 text-ink-faint">{i.qty}×</span>
+                  <span className="min-w-0 flex-1 break-words leading-[1.5]">{i.name}</span>
+                  <span className="num shrink-0">฿{baht(i.price * i.qty)}</span>
+                </li>
+              ))}
+            </ul>
+            <dl className="num mt-2 space-y-1 border-t border-line pt-2 text-sm text-ink-soft">
+              <div className="flex justify-between"><dt>รวมรายการ</dt><dd>฿{baht(t.subtotal)}</dd></div>
+              {t.discount > 0 && <div className="flex justify-between"><dt>ส่วนลด</dt><dd>−฿{baht(t.discount)}</dd></div>}
+              {t.serviceAmount > 0 && <div className="flex justify-between"><dt>ค่าบริการ {shop.serviceBp / 100}%</dt><dd>฿{baht(t.serviceAmount)}</dd></div>}
+            </dl>
+            <button type="button" className="btn btn-sm btn-quiet mt-1 !px-1 !text-accent-deep" aria-expanded={discountOpen} onClick={() => { setDiscountOpen((o) => !o); setFocused(discountOpen ? "received" : "discount"); }}>
               {discountOpen ? "ซ่อนส่วนลด" : t.discount > 0 ? "แก้ส่วนลด" : "ใส่ส่วนลด"}
             </button>
+            {typedDiscount > t.subtotal && <p role="alert" className="mt-1 text-sm font-semibold text-chili-deep">ส่วนลดเกินยอดรายการ ระบบหักให้สูงสุด ฿{baht(t.subtotal)}</p>}
+            {discountOpen && (
+              <div className="mt-1 flex items-center justify-end rounded-xl bg-paper-deep p-1.5">
+                <label className="flex items-center gap-2 text-sm" htmlFor="discount">
+                  ส่วนลด (บาท)
+                  <input id="discount" className={`field num !min-h-11 !w-28 text-right${activeRing("discount")}`} inputMode="none" onFocus={() => setFocused("discount")} placeholder="0" value={discountText} onChange={(e) => setDiscountText(e.target.value)} aria-invalid={parseBaht(discountText || "0") === null} />
+                </label>
+              </div>
+            )}
           </div>
-          {typedDiscount > t.subtotal && <p role="alert" className="mt-1 text-sm font-semibold text-chili-deep">ส่วนลดเกินยอดรายการ ระบบหักให้สูงสุด ฿{baht(t.subtotal)}</p>}
-          {t.total === 0 && <p role="alert" className="mt-1 text-sm font-semibold text-chili-deep">ยอดสุทธิ ฿0 — เท่ากับไม่คิดเงิน ตรวจให้แน่ใจก่อนกดยืนยัน</p>}
-          {discountOpen && (
-            <div className="mt-1 flex items-center justify-end rounded-xl bg-paper-deep p-1.5 tight:p-0.5">
-              <label className="flex items-center gap-2 text-sm" htmlFor="discount">
-                ส่วนลด (บาท)
-                <input id="discount" className={`field num !min-h-11 !w-28 text-right${activeRing("discount")}`} inputMode="none" onFocus={() => setFocused("discount")} placeholder="0" value={discountText} onChange={(e) => setDiscountText(e.target.value)} aria-invalid={parseBaht(discountText || "0") === null} />
-              </label>
-            </div>
-          )}
         </section>
 
         {/* pay */}
-        <section aria-label="ชำระเงิน" className="min-w-0 short:max-lg:contents">
-          <fieldset>
-            <legend className="label sr-only">วิธีชำระเงิน</legend>
-            <div className="grid grid-cols-2 gap-2">
-              {METHODS.map((m) => (
-                <label key={m.id} className={`btn !min-h-12 tight:!min-h-11 short:!min-h-10 cursor-pointer text-center has-[:focus-visible]:outline has-[:focus-visible]:outline-[3px] has-[:focus-visible]:outline-[var(--color-focus)] ${method === m.id ? "btn-brand" : ""}`}>
-                  <input type="radio" name="method" value={m.id} checked={method === m.id} onChange={() => setMethod(m.id)} className="sr-only" />
-                  {m.label}
-                </label>
-              ))}
-            </div>
-          </fieldset>
+        <section aria-label="ชำระเงิน" className="card flex min-w-0 flex-col gap-2.5 p-4 max-lg:order-1 lg:order-2">
+          <div className="text-center">
+            <span className="text-sm text-ink-soft">ยอดที่ต้องชำระ</span>
+            <b className="num block text-[2.75rem] font-semibold leading-[1.15]">฿{baht(t.total)}</b>
+          </div>
+          {t.total === 0 && <p role="alert" className="text-center text-sm font-semibold text-chili-deep">ยอดสุทธิ ฿0 — เท่ากับไม่คิดเงิน ตรวจให้แน่ใจก่อนกดยืนยัน</p>}
+          <div className="seg !flex w-full" role="group" aria-label="วิธีชำระ">
+            {METHODS.map((m) => (
+              <button key={m.id} type="button" aria-pressed={method === m.id} className="h-11 flex-1 justify-center" onClick={() => setMethod(m.id)}>{m.label}</button>
+            ))}
+          </div>
 
           {method === "CASH" && (
-            <div className="mt-3 space-y-3 tight:mt-1.5 tight:space-y-1.5 short:max-lg:contents">
-              <div className="short:max-lg:row-start-3">
-                <label htmlFor="received" className="label short:max-lg:sr-only">รับเงินมา (บาท)</label>
-                <input id="received" className={`field num !min-h-14 text-right text-3xl font-bold tight:!min-h-11 short:!min-h-10 tight:text-2xl placeholder:font-normal placeholder:text-ink-faint/50${activeRing("received")}`} inputMode="none" onFocus={() => setFocused("received")} placeholder="ไม่กรอก = รับพอดี" value={receivedText} onChange={(e) => setReceivedText(e.target.value)} />
-              </div>
-              <div role="group" aria-label="รับเป็นแบงก์" className={`grid grid-cols-5 gap-1.5 short:max-lg:row-start-4 ${discountOpen ? "tight:hidden" : ""}`}>
-                {NOTES.map((n) => (
-                  <button key={n.v} type="button" className={`num btn !min-h-12 !px-0 border font-bold tight:!min-h-10 ${n.cls}`} onClick={() => setReceivedText(String(((received ?? 0) + n.v) / 100))} aria-label={`เพิ่ม ${n.v / 100} บาท`}>
-                    {n.v / 100}
+            <>
+              <div role="group" aria-label="รับเป็นแบงก์" className="grid grid-cols-3 gap-2">
+                {notes.map((n) => (
+                  <button key={n.label} type="button" className="num flex h-[3.25rem] flex-col items-center justify-center rounded-xl text-base font-bold leading-[1.2] text-white" style={{ background: n.bg }} onClick={n.add} aria-label={n.label === "พอดี" ? "รับพอดี" : `เพิ่ม ${n.label} บาท`}>
+                    {n.label}<small className="text-[0.6875rem] font-medium opacity-85">{n.sub}</small>
                   </button>
                 ))}
               </div>
-              <div className="grid grid-cols-[1fr_auto] gap-2 tight:hidden">
-                <div className="grid grid-cols-3 gap-2">
-                  {cashShortcuts(t.total).slice(0, 3).map((v) => (
-                    <button key={v} type="button" className="btn num !min-h-11 font-semibold" onClick={() => setReceivedText(String(v / 100))}>{v === t.total ? "พอดี" : `฿${baht(v)}`}</button>
-                  ))}
+              <div className="flex items-center justify-between gap-2 rounded-2xl bg-paper px-3.5 py-1.5">
+                <label htmlFor="received" className="text-sm text-ink-soft">รับมา</label>
+                <input id="received" className={`field num !min-h-11 !flex-1 !border-0 !bg-transparent text-right text-[1.625rem] font-semibold placeholder:text-base placeholder:font-normal placeholder:text-ink-faint${activeRing("received")}`} inputMode="none" onFocus={() => setFocused("received")} placeholder="ไม่กรอก = รับพอดี" value={receivedText} onChange={(e) => setReceivedText(e.target.value)} />
+                <button type="button" className="min-h-11 px-1.5 text-[0.8125rem] font-semibold text-accent-deep" onClick={() => setReceivedText("")}>ล้าง</button>
+              </div>
+              <div className="[&_button]:!min-h-11 [&_button]:!rounded-xl [&_button]:!border-0 [&_button]:!bg-paper [&_.grid]:!gap-1.5 [&_.grid]:!mt-0"><Keypad value={target === "discount" ? discountText : receivedText} onChange={target === "discount" ? setDiscountText : setReceivedText} allowDot={target === "discount"} /></div>
+              <div aria-live="polite" className="px-1">
+                <div className="flex items-baseline justify-between">
+                  <span className="text-sm text-ink-soft">{change >= 0 ? "เงินทอน" : "ยังขาดอีก"}</span>
+                  <b className={`num text-[1.375rem] font-semibold ${recvBaht !== null && change < 0 ? "text-chili-deep" : change > 0 ? "text-herb" : ""}`}>฿{baht(recvBaht === null ? 0 : Math.abs(change))}</b>
                 </div>
-                <button type="button" className="btn btn-quiet !min-h-11" onClick={() => setReceivedText("")}>ล้าง</button>
+                {recvBaht !== null && change > 0 && <ChangeBreakdown change={change} />}
               </div>
-              <div className="short:max-lg:col-start-2 short:max-lg:row-span-4 short:max-lg:row-start-1 tight:[&_button]:!min-h-10 tight:[&_button]:!text-xl tight:[&_.grid]:gap-1"><Keypad value={target === "discount" ? discountText : receivedText} onChange={target === "discount" ? setDiscountText : setReceivedText} allowDot={target === "discount"} /></div>
-              <div aria-live="polite" className="rounded-xl bg-paper-deep px-4 py-3 text-center tight:hidden">
-                {received === null ? (
-                  <span className="text-ink-soft">ไม่กรอก = รับพอดี</span>
-                ) : change >= 0 ? (
-                  <>
-                    <span className="text-ink-soft">เงินทอน </span>
-                    <span className="num display text-3xl text-herb">฿{baht(change)}</span>
-                    <ChangeBreakdown change={change} />
-                  </>
-                ) : (
-                  <span className="font-bold text-chili-deep">ยังขาดอีก ฿{baht(-change)}</span>
-                )}
-              </div>
-            </div>
+            </>
           )}
 
           {method === "PROMPTPAY" && (
-            <div className="mt-5 text-center">
+            <div className="py-1.5 text-center">
               {payload ? (
                 <>
-                  <div className="mx-auto w-fit rounded-lg border border-line bg-white p-3">
+                  <div className="mx-auto w-fit rounded-2xl bg-white p-3.5 shadow-[0_0_0_1px_var(--color-line)]">
                     <QrSvg text={payload} label={`QR พร้อมเพย์ ยอด ${baht(t.total)} บาท`} className="h-56 w-56 [&>svg]:h-full [&>svg]:w-full" />
                   </div>
-                  <p className="mt-2 num display text-xl">฿{baht(t.total)}</p>
-                  <p className="text-sm text-ink-faint">ให้ลูกค้าสแกนจ่าย เมื่อเงินเข้าแล้วกดยืนยัน</p>
+                  <p className="mt-2 text-sm text-ink-soft">ให้ลูกค้าสแกนจ่าย <b className="num text-ink">฿{baht(t.total)}</b><br />เข้าบัญชีพร้อมเพย์ของร้าน</p>
                 </>
               ) : (
-                <p className="rounded-md bg-mustard-wash px-3 py-2 text-sm">ยังไม่ได้ตั้งเลขพร้อมเพย์ที่ “ตั้งค่าร้าน” — รับโอนด้วยวิธีอื่นแล้วกดยืนยันได้เลย</p>
+                <p className="rounded-xl bg-mustard-wash px-3 py-2 text-sm">ยังไม่ได้ตั้งเลขพร้อมเพย์ที่ “ตั้งค่าร้าน” — รับโอนด้วยวิธีอื่นแล้วกดยืนยันได้เลย</p>
               )}
             </div>
           )}
+
+          {error && <p role="alert" className="font-bold text-chili-deep">{error}</p>}
+          <button className="btn btn-brand btn-lg !min-h-[3.75rem] w-full" onClick={confirm} disabled={pending || short || changed}>
+            {pending ? "กำลังบันทึก…" : method === "PROMPTPAY" ? "ได้รับเงินแล้ว" : `ยืนยันรับเงิน ฿${baht(t.total)}`}
+          </button>
         </section>
       </div>
     </Sheet>

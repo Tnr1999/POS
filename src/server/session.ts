@@ -35,6 +35,12 @@ export async function requireRole(need: Role, area?: "SHOP" | "EVENT"): Promise<
   return s.role;
 }
 
+/** The till, bills and payments are not for the kitchen-only role (it may only move dishes along). */
+export async function denyKitchen(): Promise<void> {
+  const s = await currentSession();
+  if (s?.area === "KITCHEN") redirect("/shop/kitchen");
+}
+
 /** For route handlers: no redirects, just a yes/no. */
 export async function hasRole(need: Role, area?: "SHOP" | "EVENT"): Promise<boolean> {
   const s = await currentSession();

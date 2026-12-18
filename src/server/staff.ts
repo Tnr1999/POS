@@ -5,15 +5,15 @@ import { prisma } from "./db";
 import { DomainError } from "./errors";
 
 export type Who = { id: string; name: string };
-export type Access = { role: "OWNER" | "STAFF"; area: "ALL" | "SHOP" | "EVENT" };
+export type Access = { role: "OWNER" | "STAFF"; area: "ALL" | "SHOP" | "EVENT" | "KITCHEN" };
 export type Person = Who & Access;
 
 const asRole = (r: string): Access["role"] => (r === "OWNER" ? "OWNER" : "STAFF");
-const asArea = (a: string): Access["area"] => (a === "SHOP" || a === "EVENT" ? a : "ALL");
+const asArea = (a: string): Access["area"] => (a === "SHOP" || a === "EVENT" || a === "KITCHEN" ? a : "ALL");
 
 function cleanAccess(role: string, area: string): Access {
   if (role !== "OWNER" && role !== "STAFF") throw new DomainError("INVALID", "เลือกสิทธิ์ให้ถูกต้อง");
-  if (area !== "ALL" && area !== "SHOP" && area !== "EVENT") throw new DomainError("INVALID", "เลือกพื้นที่ให้ถูกต้อง");
+  if (area !== "ALL" && area !== "SHOP" && area !== "EVENT" && area !== "KITCHEN") throw new DomainError("INVALID", "เลือกพื้นที่ให้ถูกต้อง");
   return { role, area: role === "OWNER" ? "ALL" : area };
 }
 

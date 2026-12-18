@@ -106,7 +106,7 @@ export function BoothPos({ initial, shop, sellerName }: { initial: Initial; shop
         <section className="min-w-0 px-4 pb-[calc(var(--nav-h)+6rem)] pt-3 lg:px-6 lg:pb-8 short:pb-24 short:pt-2">
           <header>
             <div className="flex items-center gap-2">
-              <h1 className="min-w-0 truncate text-xl font-semibold leading-tight lg:text-2xl">{data.booth.name}</h1>
+              <h1 className="min-w-0 truncate text-xl font-semibold leading-[1.45] lg:text-2xl">{data.booth.name}</h1>
               <Link href="/event?pick=1" className="btn btn-sm shrink-0 !px-3" aria-label={`บูธ ${data.booth.name} เปลี่ยนบูธ`}><span className="bg-booth num grid h-6 min-w-6 place-items-center rounded px-1 text-sm font-bold" aria-hidden="true">{data.booth.prefix}</span>เปลี่ยน ▾</Link>
               <p className="ml-auto shrink-0 text-right leading-tight lg:hidden"><span className="block text-xs text-ink-soft">คิวถัดไป</span><span className="num display block text-2xl font-bold">{data.nextQueue}</span></p>
             </div>

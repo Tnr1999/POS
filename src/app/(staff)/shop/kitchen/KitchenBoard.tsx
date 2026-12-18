@@ -141,7 +141,7 @@ export function KitchenBoard({ initial }: { initial: Initial }) {
                         return (
                           <article key={g.orderId} className={`ticket overflow-hidden ${late ? "ticket-urgent" : ""}`} aria-label={`ออเดอร์ ${g.title}`}>
                             <header className="flex items-center justify-between gap-2 px-4 pt-4">
-                              <h2 className="display truncate text-2xl leading-none">{g.title}</h2>
+                              <h2 className="display truncate text-2xl leading-[1.45]">{g.title}</h2>
                               <span className="flex shrink-0 items-center gap-1.5">{late && <Badge tone="danger">ช้าแล้ว</Badge>}<span className="num text-sm text-ink-soft">{oldest < 1 ? "เพิ่งสั่ง" : ageText(oldest)}</span></span>
                             </header>
                             <ul className="mt-2 divide-y divide-line px-2 pb-1">

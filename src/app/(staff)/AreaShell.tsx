@@ -19,9 +19,8 @@ const AREA_NAME = { shop: "ร้านอาหาร", event: "ออกบู
 function navFor(area: Area, boothHref: string): Item[] {
   if (area === "shop") {
     return [
-      { href: "/shop", label: "ขาย", icon: <IconBag />, active: (p) => p === "/shop" },
-      { href: "/shop/bills", label: "บิล/โต๊ะ", icon: <IconBoard />, serve: true, active: (p) => p.startsWith("/shop/bills") },
-      { href: "/shop/kitchen", label: "ครัว", icon: <IconPot />, active: (p) => p.startsWith("/shop/kitchen") },
+      { href: "/shop", label: "โต๊ะ", icon: <IconBoard />, serve: true, active: (p) => p === "/shop" || p.startsWith("/shop/bills") },
+      { href: "/shop/kitchen", label: "ครัว", icon: <IconPot />, owner: true, active: (p) => p.startsWith("/shop/kitchen") },
       { href: "/shop/reports", label: "รายงาน", icon: <IconChart />, owner: true, active: (p) => p.startsWith("/shop/reports") },
       { href: "/shop/stock", label: "สต็อก", icon: <IconBox />, owner: true, stock: true, active: (p) => p.startsWith("/shop/stock") },
       { href: "/shop/manage", label: "จัดการ", icon: <IconGear />, owner: true, active: (p) => MANAGE.test(p) },
@@ -71,30 +70,32 @@ function useServeCount(on: boolean) {
 /** Placeholder names that tell nobody anything: the rail leaves the line out instead of showing them. */
 const isPlaceholderName = (n: string) => ["", "shop name", "ร้านของฉัน"].includes(n.trim().toLowerCase());
 
-export function AreaShell({ area, role, shopName, userName, switchable = false, lowStock = 0, children }: { area: Area; role: Role; shopName: string; userName?: string | null; switchable?: boolean; lowStock?: number; children: React.ReactNode }) {
+export function AreaShell({ area, role, shopName, userName, switchable = false, lowStock = 0, kitchenOnly = false, children }: { area: Area; role: Role; shopName: string; userName?: string | null; switchable?: boolean; lowStock?: number; /** the kitchen role: one screen, the queue */ kitchenOnly?: boolean; children: React.ReactNode }) {
   const path = usePathname();
-  const serveCount = useServeCount(area === "shop");
+  const serveCount = useServeCount(area === "shop" && !kitchenOnly);
   const showShopName = !isPlaceholderName(shopName);
   const owner = role === "OWNER";
   // "สรุป" opens the booth this device sold at last; with none remembered it goes to the booth picker.
   const last = useLastBooth();
   const boothHref = last ? `/event/${last.id}/summary` : "/event";
 
-  const items = navFor(area, boothHref).filter((i) => owner || !i.owner);
+  const items: Item[] = kitchenOnly
+    ? [{ href: "/shop/kitchen", label: "คิวครัว", icon: <IconPot />, active: (p) => p.startsWith("/shop/kitchen") }]
+    : navFor(area, boothHref).filter((i) => owner || !i.owner);
   const badge = area === "event" ? <IconTent width={24} height={24} /> : <IconPot width={24} height={24} />;
   const other = area === "shop" ? "event" : "shop";
   const otherArea = switchable ? { href: `/${other}`, label: `สลับไป${AREA_NAME[other]}` } : null;
   const me = userName || (owner ? "เจ้าของ" : "พนักงาน");
 
   return (
-    <div data-area={area} className="min-h-dvh short:grid short:max-lg:grid-cols-[4rem_1fr] lg:grid lg:grid-cols-[5.5rem_1fr] print:block">
+    <div data-area={area} className="min-h-dvh short:grid short:max-lg:grid-cols-[4rem_1fr] lg:grid lg:grid-cols-[5.25rem_1fr] min-[1700px]:grid-cols-[5.5rem_1fr] print:block">
       <a href="#main" className="skip-link no-print">ข้ามไปเนื้อหา</a>
 
       {/* tablet / desktop rail */}
       <aside className="no-print sticky top-0 z-30 hidden h-dvh flex-col items-center overflow-y-auto border-r border-line bg-rail px-2 py-4 text-ink lg:flex lowh:py-2 short:flex short:px-1 short:py-2" aria-label={`${shopName} · ${AREA_NAME[area]}`}>
         <div className="mb-3 flex w-full flex-col items-center gap-1 text-center lowh:mb-2 short:mb-2 short:max-lg:hidden">
           <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-sun text-onsun lowh:h-10 lowh:w-10" aria-hidden="true">{badge}</span>
-          <span className="whitespace-nowrap text-[0.75rem] font-semibold leading-tight short:max-lg:sr-only"><span className="block whitespace-nowrap">{AREA_NAME[area]}</span>{showShopName && <span className="hidden truncate text-xs font-normal text-ink-faint">{shopName}</span>}</span>
+          <span className="whitespace-nowrap text-[0.75rem] font-semibold leading-[1.45] short:max-lg:sr-only"><span className="block whitespace-nowrap">{AREA_NAME[area]}</span>{showShopName && <span className="hidden truncate text-xs font-normal text-ink-faint">{shopName}</span>}</span>
         </div>
         {otherArea && (
           <Link href={otherArea.href} className="mb-3 flex min-h-11 lowh:mb-2 short:max-lg:hidden w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-line px-1 text-[0.6875rem] font-medium text-ink-soft hover:border-brand hover:text-ink" aria-label={otherArea.label}>

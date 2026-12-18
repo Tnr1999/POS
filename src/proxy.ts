@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { SESSION_COOKIE, areaOfPath, canAccess, canWorkIn, verifySessionFull } from "@/lib/auth";
+import { SESSION_COOKIE, areaOfPath, canAccess, canWorkIn, kitchenMayOpen, verifySessionFull } from "@/lib/auth";
 
 /**
  * First gate: bounce visitors without a valid session before any page code
@@ -16,6 +16,15 @@ export async function proxy(req: NextRequest) {
 
   // Someone allowed into only one side (shop or booth) is turned away from the other.
   const wrongSide = !!session && !!area && !canWorkIn(session.area, area);
+
+  // A kitchen-only person sees the kitchen queue and nothing else of the shop.
+  if (session?.area === "KITCHEN" && area === "SHOP" && !kitchenMayOpen(pathname) && !pathname.startsWith("/api/")) {
+    const url = req.nextUrl.clone();
+    url.pathname = "/shop/kitchen";
+    url.search = "";
+    return NextResponse.redirect(url);
+  }
+  if (session?.area === "KITCHEN" && pathname.startsWith("/api/") && !kitchenMayOpen(pathname)) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
 
   if (!canAccess(role, ownerOnly ? "OWNER" : "STAFF") || wrongSide) {
     if (pathname.startsWith("/api/")) return NextResponse.json({ error: "unauthorized" }, { status: 401 });

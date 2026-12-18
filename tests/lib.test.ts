@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { baht, parseBaht, satangToInput } from "@/lib/money";
 import { calcTotals } from "@/lib/totals";
 import { crc16, normalizePromptPayId, promptPayPayload } from "@/lib/promptpay";
-import { areaOfPath, canAccess, canWorkIn, passwordMatches, signSession, verifySession, verifySessionFull } from "@/lib/auth";
+import { areaOfPath, canAccess, canWorkIn, kitchenMayOpen, passwordMatches, signSession, verifySession, verifySessionFull } from "@/lib/auth";
 import { hit } from "@/lib/rateLimit";
 import { distinctIconIds } from "@/lib/foodIcon";
 
@@ -231,5 +231,18 @@ describe("category pill icons", () => {
     expect(ids.has("d")).toBe(true);
     expect(ids.has("e")).toBe(true);
     for (const x of ["a", "b", "c"]) expect(ids.has(x)).toBe(false);
+  });
+});
+
+describe("kitchen-only role", () => {
+  it("works in the shop but not the booths, and may open only the queue", async () => {
+    expect(canWorkIn("KITCHEN", "SHOP")).toBe(true);
+    expect(canWorkIn("KITCHEN", "EVENT")).toBe(false);
+    expect(kitchenMayOpen("/shop/kitchen")).toBe(true);
+    expect(kitchenMayOpen("/api/live/kitchen")).toBe(true);
+    expect(kitchenMayOpen("/shop")).toBe(false);
+    expect(kitchenMayOpen("/api/live/pos")).toBe(false);
+    const t = await signSession("STAFF", "s".repeat(32), 1_000_000, { id: "k1", name: "ครัว", area: "KITCHEN" });
+    expect(await verifySessionFull(t, "s".repeat(32), 1_000_000)).toEqual({ role: "STAFF", area: "KITCHEN", staffId: "k1", name: "ครัว" });
   });
 });

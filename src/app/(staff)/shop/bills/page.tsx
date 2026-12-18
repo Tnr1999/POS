@@ -1,17 +1,6 @@
-import type { Metadata } from "next";
-import { boardData, liveVersion } from "@/server/live";
-import { getShop } from "@/server/shop";
-import { PosBoard } from "../PosBoard";
+import { redirect } from "next/navigation";
 
-export const metadata: Metadata = { title: "บิลและโต๊ะ" };
-export const dynamic = "force-dynamic";
-
-export default async function PosPage() {
-  const [v, board, shop] = await Promise.all([liveVersion(), boardData(), getShop()]);
-  return (
-    <PosBoard
-      initial={{ v, ...board }}
-      shop={{ serviceBp: shop.serviceBp, promptPayId: shop.promptPayId }}
-    />
-  );
+/** The bills page became the floor plan on /shop. */
+export default function BillsRedirect(): never {
+  redirect("/shop");
 }

@@ -17,8 +17,8 @@
  *   overlay  dialog.sheet  (the only thing with a drop shadow)
  *
  * Scale: spacing 4/8/12/16/24/32/48 (Tailwind 1/2/3/4/6/8/12); type 12/14/16/18/24/32 + --text-hero;
- * weights 400 body, 500 label, 600 heading; radii --r-ctl 6 (controls, tags), --r-card 8 (surfaces),
- * --r-sheet 12 (sheets), 999 (category pills). See DESIGN.md.
+ * weights 400 body, 500 label, 600 heading; radii --r-ctl 12 (controls), --r-card 16 (surfaces),
+ * --r-sheet 20 (sheets), 8 (tags), 999 (pills). See DESIGN.md.
  */
 @custom-variant short (@media (max-height: 499px) and (orientation: landscape));
 @custom-variant lowh (@media (max-height: 699px));
@@ -31,56 +31,56 @@
 @theme {
   --breakpoint-2xl: 90rem;
   --breakpoint-3xl: 100rem;
-  --color-paper: #f3eee5;
-  --color-paper-deep: #e8e0d3;
-  --color-slip: #fffdf8;
-  --color-ink: #2b2219;
-  --color-ink-soft: #5b4c3f;
-  --color-ink-faint: #6f6155;
-  --color-line: #e4dacb;
+  --color-paper: #f2ece2;
+  --color-paper-deep: #e8e0d2;
+  --color-slip: #fcfaf6;
+  --color-ink: #2f2720;
+  --color-ink-soft: #5c4f43;
+  --color-ink-faint: #6b5d4f;
+  --color-line: #e0d6c6;
   /* control outlines (text fields): 3:1 against white so they read as controls */
   --color-bd: #8c7c69;
   /* quiet outline for secondary buttons and cards, whose labels already say what they are */
-  --color-edge: #cfc2ae;
-  --color-line-strong: #cfc2ae;
-  --color-brand: #b04a24;
-  --color-brand-deep: #8a3818;
-  --color-brand-wash: #f7e3d8;
+  --color-edge: #cdbfa9;
+  --color-line-strong: #cdbfa9;
+  --color-brand: #a24e2d;
+  --color-brand-deep: #8c4426;
+  --color-brand-wash: #f3e2d6;
   --color-onbrand: #ffffff;
   /* selected category / highlighted tile */
-  --color-sun: #e0a93b;
-  --color-sun-wash: #f8ebcb;
+  --color-sun: #e2b451;
+  --color-sun-wash: #f5e6bf;
   --color-onsun: #3b2a06;
   /* small counters (quantity badges) */
-  --color-accent: #b04a24;
-  --color-accent-deep: #8a3818;
-  --color-accent-wash: #f7e3d8;
-  --color-focus: #2f5d8a;
-  --color-rail: #fbf7ef;
-  --color-booth: #4b6a2e;
-  --color-ok: #4b6a2e;
-  --color-chili: #a8232f;
-  --color-chili-deep: #8e1b26;
-  --color-chili-wash: #f8dedc;
-  --color-mustard: #8a5a00;
-  --color-mustard-wash: #f8ebcb;
-  --color-herb: #4b6a2e;
-  --color-herb-wash: #e3ead0;
+  --color-accent: #a24e2d;
+  --color-accent-deep: #7a381f;
+  --color-accent-wash: #f3e2d6;
+  --color-focus: #3d6264;
+  --color-rail: #fcfaf6;
+  --color-booth: #56653a;
+  --color-ok: #56653a;
+  --color-chili: #962c23;
+  --color-chili-deep: #7a221b;
+  --color-chili-wash: #f5dcd5;
+  --color-mustard: #6e500e;
+  --color-mustard-wash: #f5e6bf;
+  --color-herb: #56653a;
+  --color-herb-wash: #e5e9d3;
 
   --font-display: "IBM Plex Sans Thai", ui-sans-serif, system-ui, sans-serif;
   --font-sans: "IBM Plex Sans Thai", ui-sans-serif, system-ui, sans-serif;
 
-  --color-info: #2f5d8a;
-  --color-info-wash: #dce7f1;
+  --color-info: #3d6264;
+  --color-info-wash: #dce6e5;
 
   /* corners: 6 controls/tags, 8 cards/tickets, 12 sheets (rounded-xl and up all map here so nothing balloons) */
   --radius-xs: 4px;
   --radius-sm: 4px;
-  --radius-md: 6px;
-  --radius-lg: 8px;
-  --radius-xl: 8px;
-  --radius-2xl: 8px;
-  --radius-3xl: 12px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+  --radius-2xl: 16px;
+  --radius-3xl: 20px;
 }
 
 :root[data-theme="dark"] {
@@ -120,7 +120,7 @@
   --color-info-wash: #1b2b3b;
 }
 
-:root { --bw: 1px; --r-card: 8px; --r-ctl: 6px; --r-sheet: 12px; --shadow-overlay: 0 24px 48px -16px rgb(27 29 42 / .35); --text-hero: 3rem; }
+:root { --bw: 1px; --r-card: 16px; --r-ctl: 12px; --r-sheet: 20px; --shadow-overlay: 0 24px 48px -16px rgb(27 29 42 / .35); --text-hero: 3rem; }
 :root[data-theme="dark"] { --shadow-overlay: 0 24px 48px -16px rgb(0 0 0 / .7); }
 
 html {
@@ -146,7 +146,7 @@ body { min-height: 100dvh; overscroll-behavior-y: none; -webkit-tap-highlight-co
 button, a, label[for], summary { touch-action: manipulation; }
 button { cursor: pointer; }
 button:disabled { cursor: not-allowed; }
-h1, h2, h3 { font-family: var(--font-display); font-weight: 600; line-height: 1.25; letter-spacing: 0; text-wrap: balance; }
+h1, h2, h3 { font-family: var(--font-display); font-weight: 600; line-height: 1.4; letter-spacing: 0; text-wrap: balance; }
 .num { font-variant-numeric: tabular-nums; font-feature-settings: "tnum"; }
 .display { font-family: var(--font-display); font-weight: 600; }
 
@@ -166,9 +166,9 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 600; line-height: 1.
 /* ---------- buttons ---------- */
 .btn {
   display: inline-flex; align-items: center; justify-content: center; gap: .5rem;
-  min-height: 3rem; padding: 0 1.125rem; border-radius: var(--r-ctl);
-  border: var(--bw) solid var(--color-edge); background: var(--color-slip); color: var(--color-ink);
-  font-family: var(--font-display); font-weight: 600; font-size: 1rem; line-height: 1;
+  min-height: 3rem; padding: 0 1.25rem; border-radius: var(--r-ctl);
+  border: 1.5px solid var(--color-edge); background: var(--color-slip); color: var(--color-ink);
+  font-family: var(--font-display); font-weight: 600; font-size: 1rem; line-height: 1.45;
   white-space: nowrap; user-select: none;
   transition: background-color .15s ease-out, color .15s ease-out, border-color .15s ease-out, transform .1s ease-out;
 }
@@ -193,12 +193,12 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 600; line-height: 1.
 .btn-danger { color: var(--color-chili-deep); border-color: var(--color-chili); background: transparent; }
 .btn-danger-solid { background: var(--color-chili-deep); border-color: var(--color-chili-deep); color: #fff; }
 .btn-quiet { border-color: transparent; background: transparent; }
-.btn-lg { min-height: 3.5rem; padding: 0 1.25rem; font-size: 1.0625rem; }
+.btn-lg { min-height: 3.5rem; padding: 0 1.25rem; font-size: 1.0625rem; border-radius: 14px; }
 .btn-sm { min-height: 2.75rem; padding: 0 .875rem; font-size: .9375rem; }
 
 /* ---------- fields ---------- */
 .field {
-  width: 100%; min-height: 3rem; padding: .7rem .875rem .55rem; line-height: 1.35;
+  width: 100%; min-height: 3rem; padding: .7rem .875rem .55rem; line-height: 1.45;
   background: var(--color-slip); border: var(--bw) solid var(--color-bd); border-radius: var(--r-ctl);
   transition: border-color .15s ease-out, box-shadow .15s ease-out;
 }
@@ -228,7 +228,7 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 600; line-height: 1.
 .tbl .r { text-align: right; }
 
 /* status badges: tint + dark text, never colour alone (always carries a word) */
-.badge { display: inline-flex; align-items: center; gap: .25rem; min-height: 1.5rem; padding: 0 .5rem; border-radius: 6px; font-size: .8125rem; font-weight: 600; line-height: 1; white-space: nowrap; background: var(--color-paper-deep); color: var(--color-ink-soft); }
+.badge { display: inline-flex; align-items: center; gap: .25rem; min-height: 1.5rem; padding: 0 .5rem; border-radius: 8px; font-size: .8125rem; font-weight: 600; line-height: 1.45; white-space: nowrap; background: var(--color-paper-deep); color: var(--color-ink-soft); }
 .badge-ok { background: var(--color-herb-wash); color: var(--color-herb); }
 .badge-warn { background: var(--color-mustard-wash); color: var(--color-mustard); }
 .badge-danger { background: var(--color-chili-wash); color: var(--color-chili-deep); }
@@ -252,13 +252,13 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 600; line-height: 1.
 
 /* ---------- chips / segmented toggle ---------- */
 .chip {
-  display: inline-flex; align-items: center; gap: .375rem; min-height: 2.75rem; padding: 0 1rem; border-radius: 999px;
-  background: var(--color-slip); border: var(--bw) solid var(--color-edge); color: var(--color-ink);
+  display: inline-flex; align-items: center; gap: .375rem; min-height: 2.5rem; padding: 0 1rem; border-radius: 999px;
+  background: var(--color-slip); border: var(--bw) solid var(--color-line); color: var(--color-ink-soft);
   font-weight: 500; white-space: nowrap; transition: background-color .15s ease-out, color .15s ease-out;
 }
-.chip[aria-pressed="true"], .chip[aria-selected="true"] { background: var(--color-sun); border-color: var(--color-sun); color: var(--color-onsun); font-weight: 600; }
-.seg { display: inline-flex; padding: 3px; gap: 3px; background: var(--color-paper-deep); border-radius: 8px; }
-.seg > * { display: inline-flex; align-items: center; min-height: 2.75rem; padding: 0 1.125rem; border-radius: 6px; font-weight: 500; color: var(--color-ink-soft); transition: background-color .15s ease-out; }
+.chip[aria-pressed="true"], .chip[aria-selected="true"] { background: var(--color-ink); border-color: var(--color-ink); color: var(--color-slip); font-weight: 600; }
+.seg { display: inline-flex; padding: 3px; gap: 3px; background: var(--color-paper-deep); border-radius: 12px; }
+.seg > * { display: inline-flex; align-items: center; min-height: 2.75rem; padding: 0 1.125rem; border-radius: 9px; font-weight: 500; color: var(--color-ink-soft); transition: background-color .15s ease-out; }
 .seg > [aria-current="page"], .seg > [aria-pressed="true"], .seg > [aria-selected="true"] { background: var(--color-slip); color: var(--color-ink); font-weight: 600; }
 
 /* ---------- dialog as bottom sheet (mobile) / modal (desktop) ---------- */
@@ -311,3 +311,16 @@ dialog.sheet::backdrop { background: rgb(27 29 42 / .5); }
 .hscroll[data-r="1"] { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); }
 .hscroll[data-l="1"] { -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to left, #000 calc(100% - 28px), transparent); }
 .hscroll[data-l="1"][data-r="1"] { -webkit-mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent); }
+
+/* floor plan table cards (shop home): free / bill / ready / late */
+.table-card { display: flex; flex-direction: column; align-items: flex-start; gap: .125rem; width: 100%; min-height: 6rem; padding: .75rem .875rem; border-radius: 16px; text-align: left; transition: transform .1s; }
+.table-card:active { transform: scale(.98); }
+.table-free { background: transparent; box-shadow: inset 0 0 0 1.5px var(--color-edge); color: var(--color-ink-faint); }
+.table-bill { background: var(--color-accent-wash); color: var(--color-ink); box-shadow: 0 1px 2px rgb(47 39 32 / .06), 0 0 0 1px rgb(47 39 32 / .05); }
+.table-ready { background: var(--color-slip); color: var(--color-ink); box-shadow: inset 0 0 0 2px var(--color-herb); }
+.table-late { background: var(--color-chili); color: #fcfaf6; }
+.table-pill { display: inline-flex; align-items: center; min-height: 1.375rem; padding: 0 .5rem; border-radius: 8px; font-size: .75rem; font-weight: 600; line-height: 1.4; white-space: nowrap; background: var(--color-herb-wash); color: var(--color-herb); }
+.table-late .table-pill { background: rgb(252 250 246 / .22); color: #fcfaf6; }
+
+/* the dark table chip on the sell screen: tap to go back to the floor plan */
+.k-dest { display: inline-flex; align-items: center; gap: .375rem; height: 2.75rem; padding: 0 .875rem 0 .75rem; border-radius: 999px; background: var(--color-ink); color: var(--color-slip); font-size: .9063rem; font-weight: 600; line-height: 1.45; white-space: nowrap; }
