@@ -67,7 +67,7 @@ export async function salesReport(from: string, to: string, boothId?: string, ar
       WHERE o.status = 'PAID' AND o."paidAt" >= ${gte} AND o."paidAt" < ${lt} AND (${booth}::text IS NULL OR o."boothId" = ${booth}) AND (${ar}::text IS NULL OR (${ar}::text = 'shop' AND o."boothId" IS NULL) OR (${ar}::text = 'event' AND o."boothId" IS NOT NULL)) AND oi.status <> 'CANCELLED'`,
     prisma.order.findMany({
       where, orderBy: { paidAt: "desc" }, take: 8,
-      select: { id: true, no: true, queueNo: true, total: true, payMethod: true, paidAt: true, booth: { select: { prefix: true } }, table: { select: { name: true } } },
+      select: { id: true, no: true, queueNo: true, total: true, payMethod: true, paidAt: true, booth: { select: { prefix: true } }, table: { select: { name: true } }, payments: { select: { method: true } } },
     }),
   ]);
 
@@ -83,7 +83,7 @@ export async function salesReport(from: string, to: string, boothId?: string, ar
       table: o.table?.name ?? null,
       label: o.queueNo != null ? `${o.booth?.prefix ?? ""}${o.queueNo}` : `#${o.no}`,
       paidAt: (o.paidAt ?? new Date()).toISOString(),
-      method: o.payMethod,
+      method: o.payments.length > 1 ? ("SPLIT" as const) : o.payMethod,
       total: o.total ?? 0,
     })),
     average: bills ? Math.round(total / bills) : 0,
@@ -95,4 +95,18 @@ export async function salesReport(from: string, to: string, boothId?: string, ar
     series: series.map((s) => ({ label: s.label, count: Number(s.count), total: Number(s.total) })),
     top: top.map((t) => ({ name: t.name, qty: Number(t.qty), revenue: Number(t.revenue) })),
   };
+}
+
+/** The restaurant's paid bills of one shop-local day, newest first (for the closing page, where a bill can be taken back). */
+export async function shopBillsOn(day: string) {
+  const rows = await prisma.order.findMany({
+    where: { boothId: null, status: "PAID", paidAt: { gte: dayStart(day), lt: dayStart(addDays(day, 1)) } },
+    orderBy: { paidAt: "desc" },
+    take: 60,
+    select: { id: true, no: true, total: true, paidAt: true, table: { select: { name: true } }, payments: { select: { method: true, amount: true } } },
+  });
+  return rows.map((o) => ({
+    id: o.id, no: o.no, table: o.table?.name ?? null, total: o.total ?? 0, paidAt: (o.paidAt ?? new Date()).toISOString(),
+    payments: o.payments.map((p) => ({ method: p.method, amount: p.amount })),
+  }));
 }

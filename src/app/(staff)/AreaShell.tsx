@@ -21,6 +21,7 @@ function navFor(area: Area, boothHref: string): Item[] {
     return [
       { href: "/shop", label: "โต๊ะ", icon: <IconBoard />, serve: true, active: (p) => p === "/shop" || p.startsWith("/shop/bills") },
       { href: "/shop/kitchen", label: "ครัว", icon: <IconPot />, owner: true, active: (p) => p.startsWith("/shop/kitchen") },
+      { href: "/shop/close", label: "ปิดร้าน", icon: <IconReceipt />, active: (p) => p.startsWith("/shop/close") },
       { href: "/shop/reports", label: "รายงาน", icon: <IconChart />, owner: true, active: (p) => p.startsWith("/shop/reports") },
       { href: "/shop/stock", label: "สต็อก", icon: <IconBox />, owner: true, stock: true, active: (p) => p.startsWith("/shop/stock") },
       { href: "/shop/manage", label: "จัดการ", icon: <IconGear />, owner: true, active: (p) => MANAGE.test(p) },

@@ -6,8 +6,8 @@ import { useToast } from "@/components/Toast";
 import { VOID_REASONS } from "@/lib/voidReasons";
 
 /** Cancelling a paid bill: pick why (it goes in the history), then confirm. */
-export function VoidSheet({ open, onClose, label, total, onConfirm }: {
-  open: boolean; onClose: () => void; label: string; total: string;
+export function VoidSheet({ open, onClose, label, total, onConfirm, body, verb = "ยกเลิกบิล" }: {
+  open: boolean; onClose: () => void; label: string; total: string; body?: string; verb?: string;
   onConfirm: (reason: string) => Promise<{ ok: boolean; error?: string; message?: string }>;
 }) {
   const [reason, setReason] = useState<string>("");
@@ -21,7 +21,7 @@ export function VoidSheet({ open, onClose, label, total, onConfirm }: {
     <Sheet
       open={open}
       onClose={() => !pending && onClose()}
-      title={`ยกเลิกบิล ${label}?`}
+      title={`${verb} ${label}?`}
       footer={
         <div className="flex gap-3">
           <button className="btn btn-lg flex-1" onClick={onClose} disabled={pending}>ไม่ทำ</button>
@@ -34,11 +34,11 @@ export function VoidSheet({ open, onClose, label, total, onConfirm }: {
               toast(r.message ?? "เรียบร้อย");
               onClose();
             })}
-          >{pending ? "กำลังทำ…" : "ยกเลิกบิล"}</button>
+          >{pending ? "กำลังทำ…" : verb}</button>
         </div>
       }
     >
-      <p>คืนเงิน ฿{total} ให้ลูกค้า บิลนี้จะไม่ถูกนับในยอดขาย และสต็อกที่ตัดไปจะกลับคืน</p>
+      <p>{body ?? `คืนเงิน ฿${total} ให้ลูกค้า บิลนี้จะไม่ถูกนับในยอดขาย และสต็อกที่ตัดไปจะกลับคืน`}</p>
       <p className="mt-4 text-sm font-medium">เหตุผล</p>
       <div className="mt-2 flex flex-wrap gap-2" role="group" aria-label="เหตุผลที่ยกเลิก">
         {[...VOID_REASONS, "อื่นๆ"].map((r) => (

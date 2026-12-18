@@ -22,6 +22,7 @@ import { boothStyle } from "@/lib/boothColor";
 import { rememberBooth } from "@/lib/lastBooth";
 import type { BoothData } from "@/server/booth";
 import { ChangeBreakdown, METHODS, NOTES, NOTE_BG, type ShopPay } from "../../shop/CheckoutSheet";
+import { SplitPay, remainingOf, type SplitPart } from "@/components/pos/SplitPay";
 import { logoutAction } from "@/app/login/actions";
 import { boothSaleAction, voidBoothAction } from "../actions";
 import { VoidSheet } from "./VoidSheet";
@@ -330,6 +331,8 @@ function PaySheet({ boothId, lines, bill, subtotal, shop, onClose, onSold, onFai
   const [discountText, setDiscountText] = useState("");
   const [discountOpen, setDiscountOpen] = useState(false);
   const [recapOpen, setRecapOpen] = useState(false);
+  const [split, setSplit] = useState(false); // paying with more than one method / in several goes
+  const [parts, setParts] = useState<SplitPart[]>([]);
   // The on-screen keypad types into whichever of the two amount fields was touched last (received by default).
   const [focused, setFocused] = useState<"received" | "discount">("received");
   const target = discountOpen ? focused : "received";
@@ -344,14 +347,17 @@ function PaySheet({ boothId, lines, bill, subtotal, shop, onClose, onSold, onFai
     [subtotal, discount, shop],
   );
   const received = receivedText === "" ? null : parseBaht(receivedText);
-  const short = method === "CASH" && (received === null ? t.total : received) < t.total;
+  const short = split ? parts.length === 0 || remainingOf(t.total, parts) !== 0 : method === "CASH" && (received === null ? t.total : received) < t.total;
   const change = method === "CASH" && received !== null ? received - t.total : 0;
   const payload = method === "PROMPTPAY" && shop.promptPayId ? promptPayPayload(shop.promptPayId, t.total) : null;
 
   function confirm() {
     setError(null);
     start(async () => {
-      const r = await boothSaleAction({ boothId, submissionId, method, lines, ...(discount > 0 ? { discount } : {}), ...(method === "CASH" ? { received: received ?? t.total } : {}) });
+      const pay = split
+        ? { payments: parts.map((p) => ({ method: p.method, amount: p.amount, ...(p.method === "CASH" ? { received: p.received } : {}) })) }
+        : { method, ...(method === "CASH" ? { received: received ?? t.total } : {}) };
+      const r = await boothSaleAction({ boothId, submissionId, lines, ...pay, ...(discount > 0 ? { discount } : {}) });
       if (!r.ok) { setError(r.error); await onFail(); return; }
       await onSold({ orderId: r.orderId, queueLabel: r.queueLabel, total: r.total, change: r.change });
     });
@@ -408,13 +414,21 @@ function PaySheet({ boothId, lines, bill, subtotal, shop, onClose, onSold, onFai
             <b className="num block text-[2.75rem] font-semibold leading-[1.15]">฿{baht(t.total)}</b>
           </div>
           {t.total === 0 && <p role="alert" className="text-center text-sm font-semibold text-chili-deep">ยอดสุทธิ ฿0 — เท่ากับไม่คิดเงิน ตรวจให้แน่ใจก่อนกดยืนยัน</p>}
-          <div className="seg !flex w-full" role="group" aria-label="วิธีชำระ">
-            {METHODS.map((m) => (
-              <button key={m.id} type="button" aria-pressed={method === m.id} className="h-11 flex-1 justify-center" onClick={() => setMethod(m.id)}>{m.label}</button>
-            ))}
-          </div>
+          {!split && (
+            <div className="seg !flex w-full" role="group" aria-label="วิธีชำระ">
+              {METHODS.map((m) => (
+                <button key={m.id} type="button" aria-pressed={method === m.id} className="h-11 flex-1 justify-center" onClick={() => setMethod(m.id)}>{m.label}</button>
+              ))}
+            </div>
+          )}
+          {t.total > 0 && (
+            <button type="button" className="btn btn-sm btn-quiet self-center !text-accent-deep" aria-pressed={split} onClick={() => { setSplit((s) => !s); setParts([]); }}>
+              {split ? "← จ่ายวิธีเดียว" : "แบ่งจ่าย / หารบิล"}
+            </button>
+          )}
+          {split && <SplitPay total={t.total} parts={parts} onChange={setParts} />}
 
-          {method === "CASH" && (
+          {!split && method === "CASH" && (
             <>
               <div role="group" aria-label="รับเป็นแบงก์" className="grid grid-cols-3 gap-2">
                 {notes.map((n) => (
@@ -439,7 +453,7 @@ function PaySheet({ boothId, lines, bill, subtotal, shop, onClose, onSold, onFai
             </>
           )}
 
-          {method === "PROMPTPAY" && (
+          {!split && method === "PROMPTPAY" && (
             <div className="py-1.5 text-center">
               {payload ? (
                 <>
@@ -456,7 +470,7 @@ function PaySheet({ boothId, lines, bill, subtotal, shop, onClose, onSold, onFai
 
           {error && <p role="alert" className="font-bold text-chili-deep">{error}</p>}
           <button className="btn btn-brand btn-lg !min-h-[3.75rem] w-full" onClick={confirm} disabled={pending || short}>
-            {pending ? "กำลังบันทึก…" : method === "PROMPTPAY" ? "ได้รับเงินแล้ว" : `ยืนยันรับเงิน ฿${baht(t.total)}`}
+            {pending ? "กำลังบันทึก…" : !split && method === "PROMPTPAY" ? "ได้รับเงินแล้ว" : `ยืนยันรับเงิน ฿${baht(t.total)}`}
           </button>
         </section>
       </div>

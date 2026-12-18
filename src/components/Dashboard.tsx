@@ -3,7 +3,7 @@ import { clock } from "@/lib/time";
 import type { Report } from "@/server/reports";
 import { SalesChart } from "@/components/report/SalesChart";
 
-const METHOD = { CASH: "เงินสด", PROMPTPAY: "พร้อมเพย์", CARD: "บัตร" } as const;
+const METHOD = { CASH: "เงินสด", PROMPTPAY: "พร้อมเพย์", CARD: "บัตร", SPLIT: "แบ่งจ่าย" } as const;
 
 /** Section card used by the whole dashboard. */
 export function Panel({ title, aside, children, className = "" }: { title: string; aside?: React.ReactNode; children: React.ReactNode; className?: string }) {

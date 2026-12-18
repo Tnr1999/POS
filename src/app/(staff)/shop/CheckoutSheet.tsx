@@ -10,6 +10,7 @@ import { promptPayPayload } from "@/lib/promptpay";
 import { calcTotals } from "@/lib/totals";
 import { changeBreakdown } from "@/lib/cash";
 import type { BoardOrder } from "@/server/live";
+import { SplitPay, remainingOf, type SplitPart } from "@/components/pos/SplitPay";
 import { payOrderAction } from "./actions";
 
 export type ShopPay = { serviceBp: number; promptPayId: string | null };
@@ -69,6 +70,8 @@ export function CheckoutSheet({ order, latest, shop, onClose, onPaid, doneLabel 
   const [pending, start] = useTransition();
   const [discountOpen, setDiscountOpen] = useState(false);
   const [recapOpen, setRecapOpen] = useState(false);
+  const [split, setSplit] = useState(false); // paying with more than one method / in several goes
+  const [parts, setParts] = useState<SplitPart[]>([]);
   // The on-screen keypad types into whichever of the two amount fields was touched last (received by default).
   const [focused, setFocused] = useState<"received" | "discount">("received");
   const target = discountOpen ? focused : "received";
@@ -81,7 +84,7 @@ export function CheckoutSheet({ order, latest, shop, onClose, onPaid, doneLabel 
     [order, discount, shop],
   );
   const received = receivedText === "" ? null : parseBaht(receivedText);
-  const short = method === "CASH" && (received === null ? t.total : received) < t.total;
+  const short = split ? parts.length === 0 || remainingOf(t.total, parts) !== 0 : method === "CASH" && (received === null ? t.total : received) < t.total;
   const change = method === "CASH" && received !== null ? received - t.total : 0;
   const payload = method === "PROMPTPAY" && shop.promptPayId ? promptPayPayload(shop.promptPayId, t.total) : null;
   const title = order.tableName ?? `กลับบ้าน #${order.no}`;
@@ -93,9 +96,10 @@ export function CheckoutSheet({ order, latest, shop, onClose, onPaid, doneLabel 
     start(async () => {
       const r = await payOrderAction({
         orderId: order.id,
-        method,
         discount: t.discount,
-        ...(method === "CASH" ? { received: received ?? t.total } : {}),
+        ...(split
+          ? { payments: parts.map((p) => ({ method: p.method, amount: p.amount, ...(p.method === "CASH" ? { received: p.received } : {}) })) }
+          : { method, ...(method === "CASH" ? { received: received ?? t.total } : {}) }),
       });
       if (!r.ok) { setError(r.error); return; }
       // What the server actually charged - not what this screen predicted.
@@ -186,13 +190,22 @@ export function CheckoutSheet({ order, latest, shop, onClose, onPaid, doneLabel 
             <b className="num block text-[2.75rem] font-semibold leading-[1.15]">฿{baht(t.total)}</b>
           </div>
           {t.total === 0 && <p role="alert" className="text-center text-sm font-semibold text-chili-deep">ยอดสุทธิ ฿0 — เท่ากับไม่คิดเงิน ตรวจให้แน่ใจก่อนกดยืนยัน</p>}
-          <div className="seg !flex w-full" role="group" aria-label="วิธีชำระ">
-            {METHODS.map((m) => (
-              <button key={m.id} type="button" aria-pressed={method === m.id} className="h-11 flex-1 justify-center" onClick={() => setMethod(m.id)}>{m.label}</button>
-            ))}
-          </div>
+          {!split && (
+            <div className="seg !flex w-full" role="group" aria-label="วิธีชำระ">
+              {METHODS.map((m) => (
+                <button key={m.id} type="button" aria-pressed={method === m.id} className="h-11 flex-1 justify-center" onClick={() => setMethod(m.id)}>{m.label}</button>
+              ))}
+            </div>
+          )}
+          {t.total > 0 && (
+            <button type="button" className="btn btn-sm btn-quiet self-center !text-accent-deep" aria-pressed={split} onClick={() => { setSplit((s) => !s); setParts([]); }}>
+              {split ? "← จ่ายวิธีเดียว" : "แบ่งจ่าย / หารบิล"}
+            </button>
+          )}
 
-          {method === "CASH" && (
+          {split && <SplitPay total={t.total} parts={parts} onChange={setParts} />}
+
+          {!split && method === "CASH" && (
             <>
               <div role="group" aria-label="รับเป็นแบงก์" className="grid grid-cols-3 gap-2">
                 {notes.map((n) => (
@@ -217,7 +230,7 @@ export function CheckoutSheet({ order, latest, shop, onClose, onPaid, doneLabel 
             </>
           )}
 
-          {method === "PROMPTPAY" && (
+          {!split && method === "PROMPTPAY" && (
             <div className="py-1.5 text-center">
               {payload ? (
                 <>
@@ -234,7 +247,7 @@ export function CheckoutSheet({ order, latest, shop, onClose, onPaid, doneLabel 
 
           {error && <p role="alert" className="font-bold text-chili-deep">{error}</p>}
           <button className="btn btn-brand btn-lg !min-h-[3.75rem] w-full" onClick={confirm} disabled={pending || short || changed}>
-            {pending ? "กำลังบันทึก…" : method === "PROMPTPAY" ? "ได้รับเงินแล้ว" : `ยืนยันรับเงิน ฿${baht(t.total)}`}
+            {pending ? "กำลังบันทึก…" : !split && method === "PROMPTPAY" ? "ได้รับเงินแล้ว" : `ยืนยันรับเงิน ฿${baht(t.total)}`}
           </button>
         </section>
       </div>
