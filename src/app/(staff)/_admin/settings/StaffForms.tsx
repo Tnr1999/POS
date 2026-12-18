@@ -3,9 +3,9 @@
 import { useState } from "react";
 import { ActionForm, ConfirmButton, SubmitButton } from "@/components/forms";
 import { Sheet } from "@/components/Sheet";
-import { createStaffAction, deleteStaffAction, resetPinAction, setAccessAction, setStaffActiveAction } from "../actions";
+import { createStaffAction, deleteStaffAction, resetPinAction, setAccessAction, setStaffActiveAction, setStaffDeviceNoAction } from "../actions";
 
-type Person = { id: string; name: string; active: boolean; role: string; area: string };
+type Person = { id: string; name: string; active: boolean; role: string; area: string; deviceNo: number | null };
 
 /** One list of what a person may open; "เจ้าของ" always opens everything. */
 const ACCESS = [
@@ -67,6 +67,7 @@ export function StaffRow({ p }: { p: Person }) {
         <span className={`block truncate font-medium ${p.active ? "" : "text-ink-faint line-through"}`}>{p.name}</span>
         <span className="mt-0.5 flex gap-1.5 text-xs font-semibold">
           <span className="rounded-md bg-paper-deep px-2 py-0.5 text-ink-soft">{SHORT(p.role, p.area)}</span>
+          {p.deviceNo !== null && <span className="num rounded-md bg-paper-deep px-2 py-0.5 text-ink-soft">เครื่อง {p.deviceNo}</span>}
           {!p.active && <span className="rounded-md bg-chili-wash px-2 py-0.5 text-chili-deep">ปิดอยู่</span>}
         </span>
       </span>
@@ -83,6 +84,20 @@ export function StaffRow({ p }: { p: Person }) {
               <SubmitButton className="btn btn-brand" pendingText="…">บันทึก</SubmitButton>
             </ActionForm>
           </section>
+          {(p.area === "EVENT" || p.area === "ALL") && p.active && (
+            <section>
+              <h3 className="label">เลขเครื่องออกบูธ</h3>
+              <p className="mb-2 text-sm text-ink-soft">ใช้นำหน้าเลขคิวตอนเน็ตหลุด (เช่น เครื่อง 2 → 2-01) ผูกกับคนนี้ ไม่ซ้ำกับใคร ล็อกอินที่เครื่องไหนก็ใช้เลขนี้</p>
+              <ActionForm action={setStaffDeviceNoAction} className="flex gap-2">
+                <input type="hidden" name="id" value={p.id} />
+                <select name="deviceNo" aria-label="เลขเครื่อง" className="field min-w-0 flex-1" defaultValue={p.deviceNo ?? ""}>
+                  <option value="">ยังไม่กำหนด</option>
+                  {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => <option key={n} value={n}>เครื่อง {n}</option>)}
+                </select>
+                <SubmitButton className="btn btn-brand" pendingText="…">บันทึก</SubmitButton>
+              </ActionForm>
+            </section>
+          )}
           <section>
             <h3 className="label">เปลี่ยน PIN</h3>
             <ActionForm action={resetPinAction} resetOnSuccess className="flex gap-2">

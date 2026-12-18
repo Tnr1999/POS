@@ -169,3 +169,24 @@ describe("offline sales the owner must see", () => {
     expect(again.notice).toContain("1-01");
   });
 });
+
+describe("seller device numbers", () => {
+  it("gives each booth seller their own number, never twice, and frees it when switched off", async () => {
+    const staff = await import("@/server/staff");
+    const a = await staff.createStaff("เอ", "111111", "STAFF", "EVENT");
+    const b = await staff.createStaff("บี", "222222", "STAFF", "EVENT");
+    const shopOnly = await staff.createStaff("ซี", "333333", "STAFF", "SHOP");
+    const nums = await staff.deviceNumbers(a.id);
+    expect(nums.mine).toBe(1);
+    expect((await staff.deviceNumbers(b.id)).mine).toBe(2);
+    expect((await staff.deviceNumbers(shopOnly.id)).mine).toBeNull(); // shop-only people have none
+    await expect(staff.setStaffDeviceNo(b.id, 1)).rejects.toMatchObject({ message: expect.stringContaining("เอ") });
+    await expect(staff.setStaffDeviceNo(b.id, 10)).rejects.toMatchObject({ code: "INVALID" });
+    await staff.setStaffDeviceNo(b.id, 5);
+    expect((await staff.deviceNumbers(b.id)).taken).toEqual([1, 5]);
+    await staff.setStaffActive(a.id, false);
+    expect((await staff.deviceNumbers(null)).taken).toEqual([5]); // 1 is free again
+    const c = await staff.createStaff("ดี", "444444", "STAFF", "ALL");
+    expect((await staff.deviceNumbers(c.id)).mine).toBe(1);
+  });
+});

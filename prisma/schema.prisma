@@ -141,6 +141,8 @@ model Staff {
   area      String   @default("ALL") // where a STAFF may work: "ALL" | "SHOP" | "EVENT" (owners always have all)
   active    Boolean  @default(true)
   createdAt DateTime @default(now())
+  // Booth offline slips start with this number (1-9), so two sellers offline together never issue the same slip. Null = none yet.
+  deviceNo  Int?     @unique
 }
 
 // Append-only trail of sensitive actions. Names are copied in, so it still reads right after a rename.

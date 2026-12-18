@@ -55,9 +55,9 @@ function mergeBooth(prev: Initial, next: Initial): Initial {
   return { ...next, categories: prev.categories, items: prev.items.map((i) => ({ ...i, stock: stock[i.id] ?? i.stock })) };
 }
 
-export function BoothPos({ initial, shop, sellerName }: { initial: Initial; shop: ShopPay; sellerName: string | null }) {
+export function BoothPos({ initial, shop, sellerName, staffDeviceNo, takenDeviceNos }: { initial: Initial; shop: ShopPay; sellerName: string | null; /** the signed-in seller's own number (set by the owner), if any */ staffDeviceNo: number | null; /** numbers held by sellers: a device without a seller must not pick one of these */ takenDeviceNos: number[] }) {
   const { data: live, stale, refresh } = useLive<Initial>(`/api/live/booth/${initial.booth.id}`, initial, 3000, mergeBooth);
-  const offline = useOfflineSales(initial.booth.id, () => { void refresh(); });
+  const offline = useOfflineSales(initial.booth.id, () => { void refresh(); }, staffDeviceNo);
   // Sales saved offline on this device are not in the server's stock yet: take them off everywhere on screen, so one device can't sell the same unit twice.
   const data = useMemo(() => {
     const parked = pendingQty(offline.queue);
@@ -115,7 +115,7 @@ export function BoothPos({ initial, shop, sellerName }: { initial: Initial; shop
   return (
     <>
       {offline.online && <OnlineBanner stale={stale} />}
-      <OfflineBar online={offline.online} syncing={offline.syncing} queue={offline.queue} synced={offline.synced} onRetry={offline.retry} deviceNo={offline.deviceNo} onDevice={offline.setDeviceNo} onAck={offline.acknowledge} />
+      <OfflineBar online={offline.online} syncing={offline.syncing} queue={offline.queue} synced={offline.synced} onRetry={offline.retry} deviceNo={offline.deviceNo} onDevice={offline.setDeviceNo} locked={staffDeviceNo !== null} taken={takenDeviceNos} onAck={offline.acknowledge} />
       <BoothTint prefix={data.booth.prefix} />
       <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_min(21.25rem,40vw)] 2xl:grid-cols-[minmax(0,1fr)_clamp(340px,22vw,420px)]" style={boothStyle(data.booth.prefix)}>
         <section className="min-w-0 px-4 pb-[calc(var(--nav-h)+6rem)] pt-3 lg:px-6 lg:pb-8 short:pb-24 short:pt-2">
@@ -129,7 +129,7 @@ export function BoothPos({ initial, shop, sellerName }: { initial: Initial; shop
               <span className="max-sm:hidden">{shopClock(now)}</span>
               <span className="whitespace-nowrap">ยอดวันนี้ <strong className="text-ink">฿{baht(data.today.total)}</strong> · {data.today.bills} บิล</span>
               {sellerName && (
-                <span className="inline-flex items-center gap-2">ผู้ขาย: <strong className="text-ink">{sellerName}</strong>
+                <span className="inline-flex items-center gap-2">ผู้ขาย: <strong className="text-ink">{sellerName}</strong>{offline.deviceNo !== null && <span className="rounded-md bg-paper-deep px-1.5 text-xs font-semibold">เครื่อง {offline.deviceNo}</span>}
                   <form action={logoutAction}><button className="btn btn-sm">เปลี่ยนคน</button></form></span>
               )}
             </div>
@@ -197,6 +197,7 @@ export function BoothPos({ initial, shop, sellerName }: { initial: Initial; shop
           boothId={data.booth.id}
           deviceNo={offline.deviceNo}
           setDeviceNo={offline.setDeviceNo}
+          takenDeviceNos={staffDeviceNo === null ? takenDeviceNos : []}
           lines={lines.map((l) => ({ menuItemId: l.item.id, qty: l.qty, picks: l.picks, unit: l.unit }))}
           bill={lines.map((l) => ({ key: l.key, name: l.item.name + (l.label ? ` · ${l.label}` : ""), qty: l.qty, sum: l.unit * l.qty }))}
           subtotal={subtotal}
@@ -334,8 +335,8 @@ function DoneScreen({ done, onNext }: { done: Done; onNext: () => void }) {
   );
 }
 
-function PaySheet({ boothId, deviceNo, setDeviceNo, lines, bill, subtotal, shop, onClose, onSold, onFail, saveOffline }: {
-  deviceNo: number | null; setDeviceNo: (n: number) => void;
+function PaySheet({ boothId, deviceNo, setDeviceNo, takenDeviceNos, lines, bill, subtotal, shop, onClose, onSold, onFail, saveOffline }: {
+  deviceNo: number | null; setDeviceNo: (n: number) => void; takenDeviceNos: number[];
   saveOffline: (sale: Omit<OfflineSale, "ticket" | "state" | "boothId">, device: number, day: string) => string | null;
   boothId: string; lines: { menuItemId: string; qty: number; picks: Pick[]; unit: number }[]; subtotal: number; shop: ShopPay;
   bill: { key: string; name: string; qty: number; sum: number }[];
@@ -513,7 +514,7 @@ function PaySheet({ boothId, deviceNo, setDeviceNo, lines, bill, subtotal, shop,
             <div role="group" aria-label="เลขเครื่อง" className="rounded-xl bg-mustard-wash p-3 text-center">
               <p className="text-sm font-semibold">เครื่องนี้คือเครื่องที่เท่าไหร่? <span className="font-normal text-ink-soft">(เลือกครั้งเดียว ใช้นำหน้าเลขคิวตอนเน็ตหลุด แต่ละเครื่องในบูธต้องใช้เลขไม่ซ้ำกัน)</span></p>
               <div className="mt-2 flex flex-wrap justify-center gap-1.5">
-                {DEVICE_NUMBERS.map((n) => <button key={n} type="button" className="btn h-11 w-11 !p-0 num" onClick={() => setDeviceNo(n)}>{n}</button>)}
+                {DEVICE_NUMBERS.map((n) => <button key={n} type="button" disabled={takenDeviceNos.includes(n)} title={takenDeviceNos.includes(n) ? "เป็นเลขของพนักงานแล้ว" : undefined} className="btn h-11 w-11 !p-0 num" onClick={() => setDeviceNo(n)}>{n}</button>)}
               </div>
             </div>
           )}
