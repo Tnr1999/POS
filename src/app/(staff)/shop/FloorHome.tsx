@@ -34,7 +34,7 @@ export function FloorHome({ initial }: { initial: Initial }) {
             <h1 className="text-2xl font-semibold lg:text-3xl">โต๊ะ</h1>
             {data.tables.length > 0 && <p className="num text-sm text-ink-soft">ว่าง {free} จาก {data.tables.length}</p>}
           </div>
-          <Link href="/shop?takeaway=1" className="btn btn-brand">กลับบ้าน</Link>
+          <Link href="/shop?takeaway=1" className="btn">กลับบ้าน</Link>
         </header>
 
         <div className="space-y-5">
@@ -49,7 +49,7 @@ export function FloorHome({ initial }: { initial: Initial }) {
           {takeaway.length > 0 && (
             <section aria-label="กลับบ้าน">
               <h2 className="mb-2 text-lg">กลับบ้าน <span className="num text-ink-faint">{takeaway.length}</span></h2>
-              <ul className="grid grid-cols-2 gap-3 2xl:grid-cols-3">
+              <ul className="grid grid-cols-2 gap-3">
                 {takeaway.map((o) => {
                   const total = o.items.reduce((s, i) => s + i.price * i.qty, 0);
                   return (
