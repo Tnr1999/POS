@@ -397,7 +397,7 @@ function PaySheet({ boothId, lines, bill, subtotal, shop, onClose, onSold, onFai
           <p className="num display text-4xl font-bold leading-none md:text-[64px] short:md:!text-4xl">฿{baht(t.total)}</p>
         </div>
         <div className="text-right md:mt-3 md:text-center">
-          <button type="button" className="btn btn-sm btn-quiet" aria-expanded={discountOpen} onClick={() => { setDiscountOpen((o) => !o); setFocused(discountOpen ? "received" : "discount"); }}>
+          <button type="button" className="btn btn-sm btn-quiet -mr-3 md:mr-0" aria-expanded={discountOpen} onClick={() => { setDiscountOpen((o) => !o); setFocused(discountOpen ? "received" : "discount"); }}>
             {discountOpen ? "ซ่อนส่วนลด" : t.discount > 0 ? "แก้ส่วนลด" : "ใส่ส่วนลด"}
           </button>
         </div>
