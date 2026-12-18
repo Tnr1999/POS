@@ -326,3 +326,6 @@ dialog.sheet::backdrop { background: rgb(27 29 42 / .5); }
 
 /* the dark table chip on the sell screen: tap to go back to the floor plan */
 .k-dest { display: inline-flex; align-items: center; gap: .375rem; height: 2.75rem; padding: 0 .875rem 0 .75rem; border-radius: 999px; background: var(--color-ink); color: var(--color-slip); font-size: .9063rem; font-weight: 600; line-height: 1.45; white-space: nowrap; }
+
+/* The sheet itself takes focus when it opens; it is not a control, so it gets no outline. */
+dialog.sheet:focus, dialog.sheet:focus-visible { outline: none; }

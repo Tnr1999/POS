@@ -206,7 +206,7 @@ export function CheckoutSheet({ order, latest, shop, onClose, onPaid, doneLabel 
                 <input id="received" className={`field num !min-h-11 !flex-1 !border-0 !bg-transparent text-right text-[1.625rem] font-semibold placeholder:text-base placeholder:font-normal placeholder:text-ink-faint${activeRing("received")}`} inputMode="none" onFocus={() => setFocused("received")} placeholder="ไม่กรอก = รับพอดี" value={receivedText} onChange={(e) => setReceivedText(e.target.value)} />
                 <button type="button" className="min-h-11 px-1.5 text-[0.8125rem] font-semibold text-accent-deep" onClick={() => setReceivedText("")}>ล้าง</button>
               </div>
-              <div className="[&_button]:!min-h-11 [&_button]:!rounded-xl [&_button]:!border-0 [&_button]:!bg-paper [&_.grid]:!gap-1.5 [&_.grid]:!mt-0"><Keypad value={target === "discount" ? discountText : receivedText} onChange={target === "discount" ? setDiscountText : setReceivedText} allowDot={target === "discount"} /></div>
+              <div className="[&_button]:!min-h-11 [&_button]:!rounded-xl [&_button]:!border-0 [&_button]:!bg-paper [&_.grid]:!gap-2 [&_.grid]:!mt-0"><Keypad value={target === "discount" ? discountText : receivedText} onChange={target === "discount" ? setDiscountText : setReceivedText} allowDot={target === "discount"} /></div>
               <div aria-live="polite" className="px-1">
                 <div className="flex items-baseline justify-between">
                   <span className="text-sm text-ink-soft">{change >= 0 ? "เงินทอน" : "ยังขาดอีก"}</span>

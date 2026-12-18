@@ -29,13 +29,18 @@ export function Sheet({
   useEffect(() => {
     const d = ref.current;
     if (!d) return;
-    if (open && !d.open) d.showModal();
+    if (open && !d.open) {
+      d.showModal();
+      // Focus the sheet itself, not its first control: otherwise the close button opens with a heavy focus ring.
+      if (!d.contains(document.activeElement) || document.activeElement?.getAttribute("aria-label") === "ปิด") d.focus({ preventScroll: true });
+    }
     if (!open && d.open) d.close();
   }, [open]);
 
   return (
     <dialog
       ref={ref}
+      tabIndex={-1}
       className={`sheet ${wide ? "wide" : ""} ${full ? "full" : ""} ${side ? "side" : ""} ${page ? "page" : ""}`}
       onClose={onClose}
       onClick={(e) => { if (e.target === ref.current) onClose(); }}
