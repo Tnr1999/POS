@@ -4,29 +4,12 @@ import { redirect } from "next/navigation";
 import { logoutAction } from "@/app/login/actions";
 import { IconArrowRight, IconGear, IconLogout, IconPot, IconTent } from "@/components/icons";
 import { ThemeButton } from "@/components/ThemeButton";
-import { baht } from "@/lib/money";
-import { prisma } from "@/server/db";
-import { dayStart, todayInShop } from "@/server/reports";
+import { letterOf } from "@/lib/letter";
 import { currentSession } from "@/server/session";
 import { getShop } from "@/server/shop";
 
 export const metadata: Metadata = { title: "เลือกพื้นที่ทำงาน" };
 export const dynamic = "force-dynamic";
-
-async function stats() {
-  const since = dayStart(todayInShop());
-  const paid = (booth: object) => prisma.order.aggregate({ where: { status: "PAID", paidAt: { gte: since }, ...booth }, _sum: { total: true }, _count: true });
-  const [shop, event, openTables, booths] = await Promise.all([
-    paid({ boothId: null }),
-    paid({ boothId: { not: null } }),
-    prisma.order.count({ where: { status: "OPEN", boothId: null } }),
-    prisma.booth.count({ where: { active: true } }),
-  ]);
-  return {
-    shop: { total: shop._sum.total ?? 0, bills: shop._count, open: openTables },
-    event: { total: event._sum.total ?? 0, bills: event._count, booths },
-  };
-}
 
 export default async function Home() {
   const session = await currentSession();
@@ -36,52 +19,42 @@ export default async function Home() {
   if (session.area === "KITCHEN") redirect("/shop/kitchen");
   if (session.area === "SHOP") redirect("/shop");
   if (session.area === "EVENT") redirect("/event");
-  const [shop, s] = await Promise.all([getShop(), stats().catch(() => null)]);
+  const shop = await getShop();
   const owner = role === "OWNER";
+  const me = session.name || (owner ? "เจ้าของ" : "พนักงาน");
+
+  const cards = [
+    { href: "/shop", title: "ร้าน", sub: `${shop.name} · ขาย บิล ครัว`, icon: <IconPot width={34} height={34} />, tone: "bg-brand-wash text-accent-deep" },
+    { href: "/event", title: "บูธ", sub: "ออกงานนอกร้าน · ขายของทำไว้แล้ว", icon: <IconTent width={34} height={34} />, tone: "bg-info-wash text-info" },
+  ];
 
   return (
     <div className="min-h-dvh">
-      <main className="mx-auto flex min-h-dvh max-w-4xl flex-col justify-center px-5 py-10 md:px-8">
-        <p className="badge badge-brand self-start">{owner ? "เจ้าของ" : "พนักงาน"}</p>
-        <h1 className="mt-4 text-3xl md:text-5xl">{shop.name}</h1>
-        <p className="mt-2 text-lg text-ink-soft">วันนี้จะทำงานที่ไหน? เลือกพื้นที่ แล้วค่อยสลับได้ตลอดจากเมนูด้านข้าง</p>
+      <main className="mx-auto flex min-h-dvh max-w-xl flex-col px-4 py-5 md:justify-center md:px-8">
+        <header className="flex items-center gap-3">
+          <span className="grid h-10 w-10 place-items-center rounded-full bg-paper-deep font-semibold text-ink-soft" aria-hidden="true">{letterOf(me).toUpperCase()}</span>
+          <div className="min-w-0 flex-1">
+            <h1 className="truncate text-base font-semibold leading-[1.5]">สวัสดี {me}</h1>
+            <p className="text-[0.8125rem] text-ink-faint">วันนี้ทำงานที่ไหน</p>
+          </div>
+        </header>
 
-        <ul className="mt-8 grid gap-5 md:grid-cols-2">
-          <li>
-            <Link href="/shop" className="group flex h-full flex-col gap-4 rounded-3xl border border-line bg-slip p-6 transition-colors hover:border-brand focus-visible:outline-offset-4 md:p-7">
-              <span className="grid h-16 w-16 place-items-center rounded-2xl bg-brand text-onbrand" aria-hidden="true"><IconPot width={34} height={34} /></span>
-              <span>
-                <span className="display block text-3xl">ร้านอาหาร</span>
-                <span className="mt-1 block text-ink-soft">สั่งที่โต๊ะ · ครัว · ปิดบิล</span>
-              </span>
-              {s && (
-                <span className="mt-auto grid grid-cols-2 gap-3 border-t border-line pt-4">
-                  <span><span className="block text-xs text-ink-faint">ยอดขายวันนี้</span><span className="num display text-2xl text-ok">{baht(s.shop.total)}</span></span>
-                  <span><span className="block text-xs text-ink-faint">โต๊ะที่เปิดอยู่</span><span className="num display text-2xl">{s.shop.open}</span></span>
+        <ul className="mt-5 grid gap-3.5">
+          {cards.map((c) => (
+            <li key={c.href}>
+              <Link href={c.href} className="surface group flex items-center gap-4 !rounded-[20px] p-5 focus-visible:outline-offset-4">
+                <span className={`grid h-16 w-16 shrink-0 place-items-center rounded-2xl ${c.tone}`} aria-hidden="true">{c.icon}</span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-xl font-semibold leading-[1.45]">{c.title}</span>
+                  <span className="block text-sm text-ink-faint">{c.sub}</span>
                 </span>
-              )}
-              <span className="flex items-center gap-2 font-semibold text-brand">เข้าร้านอาหาร <IconArrowRight width={20} height={20} className="transition-transform group-hover:translate-x-1" aria-hidden="true" /></span>
-            </Link>
-          </li>
-          <li>
-            <Link href="/event" className="group flex h-full flex-col gap-4 rounded-3xl border border-line bg-slip p-6 transition-colors hover:border-brand focus-visible:outline-offset-4 md:p-7">
-              <span className="grid h-16 w-16 place-items-center rounded-2xl bg-brand text-onbrand" aria-hidden="true"><IconTent width={34} height={34} /></span>
-              <span>
-                <span className="display block text-3xl">ออกบูธ</span>
-                <span className="mt-1 block text-ink-soft">ขายเร็ว · เลขคิว · แยกบูธ</span>
-              </span>
-              {s && (
-                <span className="mt-auto grid grid-cols-2 gap-3 border-t border-line pt-4">
-                  <span><span className="block text-xs text-ink-faint">ยอดขายวันนี้</span><span className="num display text-2xl text-ok">{baht(s.event.total)}</span></span>
-                  <span><span className="block text-xs text-ink-faint">บูธที่เปิด</span><span className="num display text-2xl">{s.event.booths}</span></span>
-                </span>
-              )}
-              <span className="flex items-center gap-2 font-semibold text-brand">เข้าออกบูธ <IconArrowRight width={20} height={20} className="transition-transform group-hover:translate-x-1" aria-hidden="true" /></span>
-            </Link>
-          </li>
+                <IconArrowRight width={22} height={22} className="shrink-0 text-ink-soft transition-transform group-hover:translate-x-1" aria-hidden="true" />
+              </Link>
+            </li>
+          ))}
         </ul>
 
-        <div className="mt-8 flex flex-wrap items-center gap-3">
+        <div className="mt-6 flex flex-wrap items-center gap-3">
           {owner && <Link href="/shop/settings" className="btn"><IconGear width={20} height={20} aria-hidden="true" /> ตั้งค่าร้าน</Link>}
           <ThemeButton className="btn" />
           <form action={logoutAction} className="ml-auto"><button className="btn"><IconLogout width={20} height={20} aria-hidden="true" /> ออกจากระบบ</button></form>
