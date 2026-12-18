@@ -5,14 +5,19 @@ import { explain, isDomainError } from "@/server/errors";
 import { saveBoothClose } from "@/server/closing";
 import { boothSale, voidBoothOrder } from "@/server/orders";
 import { requireRole } from "@/server/session";
-import { whoForAction } from "@/server/who";
+import { auditActor, whoForAction } from "@/server/who";
 
 export type Result<T = object> = ({ ok: true } & T) | { ok: false; error: string };
 
 const sale = z.object({
   boothId: z.string().min(1).max(40),
   submissionId: z.string().min(8).max(64),
-  method: z.enum(["CASH", "PROMPTPAY"]),
+  method: z.enum(["CASH", "PROMPTPAY"]).optional(),
+  payments: z.array(z.object({
+    method: z.enum(["CASH", "PROMPTPAY"]),
+    amount: z.number().int().min(0).max(1_000_000_000),
+    received: z.number().int().min(0).max(1_000_000_000).optional(),
+  })).min(1).max(3).optional(),
   received: z.number().int().min(0).max(1_000_000_000).optional(),
   discount: z.number().int().min(0).max(1_000_000_000).optional(),
   lines: z.array(z.object({
@@ -20,7 +25,7 @@ const sale = z.object({
     qty: z.number().int().min(1).max(99),
     picks: z.array(z.object({ group: z.string().max(40), choice: z.string().max(40) })).max(20).optional(),
   })).min(1).max(40),
-});
+}).refine((v) => v.method || v.payments, "method");
 
 export async function boothSaleAction(input: unknown): Promise<Result<{ orderId: string; queueLabel: string; total: number; change: number; duplicate: boolean }>> {
   await requireRole("STAFF", "EVENT");
@@ -28,7 +33,7 @@ export async function boothSaleAction(input: unknown): Promise<Result<{ orderId:
   if (!p.success) return { ok: false, error: "ข้อมูลไม่ถูกต้อง" };
   try {
     const who = await whoForAction();
-    const r = await boothSale({ ...p.data, soldBy: who });
+    const r = await boothSale({ ...p.data, soldBy: who, by: await auditActor() });
     return { ok: true, orderId: r.orderId, queueLabel: r.queueLabel, total: r.total, change: r.change, duplicate: r.duplicate };
   } catch (e) {
     if (!isDomainError(e)) console.error("booth sale failed", e);
@@ -42,7 +47,7 @@ export async function voidBoothAction(orderId: string, reason?: string): Promise
     const why = typeof reason === "string" ? reason.trim().slice(0, 100) : "";
     if (!why) return { ok: false, error: "เลือกเหตุผลที่ยกเลิกบิล" };
     const who = await whoForAction();
-    return { ok: true, changed: await voidBoothOrder({ orderId: String(orderId), reason: why, by: who }) };
+    return { ok: true, changed: await voidBoothOrder({ orderId: String(orderId), reason: why, by: who ?? (await auditActor()) }) };
   } catch (e) {
     if (!isDomainError(e)) console.error("void failed", e);
     return { ok: false, error: explain(e) };

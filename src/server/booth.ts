@@ -35,34 +35,35 @@ async function salesPart(booth: { id: string; prefix: string }) {
   const boothId = booth.id;
   const since = dayStart(todayInShop());
   const queueDay = todayInShop();
-  const [recent, byMethod, lastQueue] = await Promise.all([
+  const [recent, all, cash, lastQueue] = await Promise.all([
     prisma.order.findMany({
       where: { boothId, status: "PAID", paidAt: { gte: since } },
       orderBy: { paidAt: "desc" },
       take: 15,
       select: {
-        id: true, queueNo: true, total: true, payMethod: true, paidAt: true,
+        id: true, queueNo: true, total: true, payMethod: true, paidAt: true, payments: { select: { method: true } },
         items: { where: { status: { not: "CANCELLED" } }, select: { name: true, qty: true, note: true } },
       },
     }),
-    prisma.order.groupBy({ by: ["payMethod"], where: { boothId, status: "PAID", paidAt: { gte: since } }, _sum: { total: true }, _count: true }),
+    prisma.order.aggregate({ where: { boothId, status: "PAID", paidAt: { gte: since } }, _sum: { total: true }, _count: true }),
+    prisma.payment.aggregate({ where: { method: "CASH", order: { boothId, status: "PAID", paidAt: { gte: since } } }, _sum: { amount: true } }),
     prisma.order.aggregate({ where: { boothId, queueDay }, _max: { queueNo: true } }),
   ]);
 
-  const bills = byMethod.reduce((s, m) => s + m._count, 0);
-  const total = byMethod.reduce((s, m) => s + (m._sum.total ?? 0), 0);
+  const bills = all._count;
+  const total = all._sum.total ?? 0;
 
   return {
     recent: recent.map((o) => ({
       id: o.id,
       label: `${booth.prefix}${o.queueNo ?? ""}`,
       total: o.total ?? 0,
-      method: o.payMethod,
+      method: o.payments.length > 1 ? ("SPLIT" as const) : o.payMethod,
       paidAt: (o.paidAt ?? new Date()).toISOString(),
       summary: o.items.map((i) => `${i.name}${i.note ? ` (${i.note})` : ""}${i.qty > 1 ? ` ×${i.qty}` : ""}`).join(", "),
     })),
     nextQueue: `${booth.prefix}${(lastQueue._max.queueNo ?? 0) + 1}`,
-    today: { bills, total, cash: byMethod.find((m) => m.payMethod === "CASH")?._sum.total ?? 0 },
+    today: { bills, total, cash: cash._sum.amount ?? 0 },
   };
 }
 

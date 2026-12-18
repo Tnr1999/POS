@@ -2,6 +2,7 @@ import "server-only";
 import type { ItemSource, ItemStatus, OrderType, PayMethod } from "@/generated/prisma/client";
 import { OptionError, readOptions, resolvePicks, type OptionGroup, type Pick } from "@/lib/options";
 import { calcTotals } from "@/lib/totals";
+import { writeAudit, type Actor } from "./audit";
 import { prisma, type Tx } from "./db";
 import { DomainError } from "./errors";
 import { todayInShop } from "./reports";
@@ -216,11 +217,11 @@ export async function stepItem(itemId: string, from: ItemStatus, dir: "forward" 
 }
 
 /** Cancel one not-yet-served line and give its stock back. */
-export async function cancelItem(itemId: string): Promise<boolean> {
+export async function cancelItem(itemId: string, by?: Actor | null): Promise<boolean> {
   return prisma.$transaction(async (tx) => {
     const item = await tx.orderItem.findUnique({
       where: { id: itemId },
-      select: { id: true, orderId: true, menuItemId: true, qty: true, status: true },
+      select: { id: true, orderId: true, menuItemId: true, qty: true, status: true, name: true, price: true },
     });
     if (!item || !(await lockIfOpen(tx, item.orderId))) return false;
     const r = await tx.orderItem.updateMany({
@@ -230,6 +231,7 @@ export async function cancelItem(itemId: string): Promise<boolean> {
     if (r.count === 0) return false;
     await restore(tx, item.menuItemId, item.qty, item.orderId);
     await tx.order.update({ where: { id: item.orderId }, data: {} });
+    await writeAudit(tx, { action: "CANCEL_ITEM", orderId: item.orderId, by, amount: item.price * item.qty, label: `${item.name}${item.qty > 1 ? ` ×${item.qty}` : ""}` });
     return true;
   });
 }
@@ -243,26 +245,35 @@ async function restore(tx: Tx, menuItemId: string | null, qty: number, orderId: 
 }
 
 /** Cancel a whole open order. Lines already served stay on record, unrestored. */
-export async function cancelOrder(orderId: string): Promise<boolean> {
+export async function cancelOrder(orderId: string, by?: Actor | null): Promise<boolean> {
   return prisma.$transaction(async (tx) => {
     if (!(await lockIfOpen(tx, orderId))) return false;
     const live = await tx.orderItem.findMany({
       where: { orderId, status: { in: UNSERVED } },
-      select: { id: true, menuItemId: true, qty: true },
+      select: { id: true, menuItemId: true, qty: true, price: true },
     });
     for (const it of live) await restore(tx, it.menuItemId, it.qty, orderId);
     await tx.orderItem.updateMany({ where: { orderId, status: { in: UNSERVED } }, data: { status: "CANCELLED" } });
     await tx.order.update({ where: { id: orderId }, data: { status: "CANCELLED" } });
+    await writeAudit(tx, { action: "CANCEL_ORDER", orderId, by, amount: live.reduce((s, i) => s + i.price * i.qty, 0) });
     return true;
   });
 }
 
+/** One slice of a payment. `amount` settles that much of the bill; cash may be `received` above it (change is given back). */
+export type PayPart = { method: PayMethod; amount: number; received?: number };
+
 export type PayInput = {
-  method: PayMethod;
-  /** satang */
+  /** One method for the whole bill... */
+  method?: PayMethod;
+  /** satang taken off the subtotal */
   discount?: number;
   /** satang handed over; only meaningful for CASH */
   received?: number;
+  /** ...or several: the amounts must add up to the bill exactly. */
+  payments?: PayPart[];
+  /** Who is taking the money (for the audit trail of discounts). */
+  by?: Actor | null;
 };
 
 /**
@@ -271,6 +282,27 @@ export type PayInput = {
  * Paying an already-paid order is a harmless no-op (double tap, retry).
  */
 export type PayResult = { orderId: string; alreadyPaid: boolean; total: number; change: number };
+
+const MAX_PARTS = 3;
+
+/** Turn what the cashier entered into the rows to store, checking every rule here rather than trusting the screen. */
+function resolveParts(input: PayInput, total: number): { method: PayMethod; amount: number; received: number }[] {
+  const raw: PayPart[] = input.payments?.length ? input.payments : [{ method: input.method ?? "CASH", amount: total, received: input.received }];
+  if (raw.length > MAX_PARTS) throw new DomainError("INVALID", "แบ่งจ่ายได้ไม่เกิน 3 วิธี");
+  if (new Set(raw.map((p) => p.method)).size !== raw.length) throw new DomainError("INVALID", "วิธีจ่ายซ้ำกัน รวมเป็นก้อนเดียว");
+  const parts = raw.map((p) => {
+    if (!Number.isInteger(p.amount) || p.amount < 0 || (raw.length > 1 && p.amount === 0)) throw new DomainError("BAD_AMOUNT", "จำนวนเงินไม่ถูกต้อง");
+    let received = p.amount;
+    if (p.method === "CASH") {
+      received = p.received ?? p.amount;
+      if (!Number.isInteger(received) || received < 0) throw new DomainError("BAD_AMOUNT", "จำนวนเงินไม่ถูกต้อง");
+      if (received < p.amount) throw new DomainError("UNDERPAID", "รับเงินไม่ครบ");
+    }
+    return { method: p.method, amount: p.amount, received };
+  });
+  if (parts.reduce((s, p) => s + p.amount, 0) !== total) throw new DomainError("INVALID", "ยอดที่แบ่งจ่ายไม่ตรงกับยอดบิล");
+  return parts;
+}
 
 export async function payInTx(tx: Tx, orderId: string, input: PayInput): Promise<PayResult> {
   const rows = await tx.$queryRaw<{ status: string; total: number | null; change: number | null }[]>`SELECT status::text AS status, "total", "change" FROM "Order" WHERE id = ${orderId} FOR UPDATE`;
@@ -292,19 +324,16 @@ export async function payInTx(tx: Tx, orderId: string, input: PayInput): Promise
     serviceBp: shop.serviceBp,
   });
 
-  let received = t.total;
-  if (input.method === "CASH") {
-    received = input.received ?? t.total;
-    if (!Number.isInteger(received) || received < 0) throw new DomainError("BAD_AMOUNT", "จำนวนเงินไม่ถูกต้อง");
-    if (received < t.total) throw new DomainError("UNDERPAID", "รับเงินไม่ครบ");
-  }
+  const parts = resolveParts(input, t.total);
+  const received = parts.reduce((s, p) => s + p.received, 0);
+  const main = parts.reduce((a, b) => (b.amount > a.amount ? b : a));
 
   await tx.order.update({
     where: { id: orderId },
     data: {
       status: "PAID",
       paidAt: new Date(),
-      payMethod: input.method,
+      payMethod: main.method,
       subtotal: t.subtotal,
       discount: t.discount,
       serviceBp: shop.serviceBp,
@@ -314,6 +343,8 @@ export async function payInTx(tx: Tx, orderId: string, input: PayInput): Promise
       change: received - t.total,
     },
   });
+  await tx.payment.createMany({ data: parts.map((p) => ({ orderId, method: p.method, amount: p.amount, received: p.received })) });
+  if (t.discount > 0) await writeAudit(tx, { action: "DISCOUNT", orderId, by: input.by, amount: t.discount });
   return { orderId, alreadyPaid: false, total: t.total, change: received - t.total };
 }
 
@@ -325,12 +356,16 @@ export async function payOrder(orderId: string, input: PayInput): Promise<PayRes
 export type BoothSaleInput = {
   boothId: string;
   lines: Line[];
-  method: PayMethod;
+  method?: PayMethod;
   discount?: number;
   received?: number;
+  /** Paid with more than one method: amounts add up to the bill. */
+  payments?: PayPart[];
   /** One press of "รับเงิน". A retry with the same id returns the same sale. */
   submissionId: string;
   soldBy?: { id: string; name: string } | null;
+  /** Who to name in the audit trail (a discount); falls back to soldBy. */
+  by?: Actor | null;
 };
 export type BoothSaleResult = PayResult & { queueNo: number; queueLabel: string; duplicate: boolean };
 
@@ -370,7 +405,7 @@ export async function boothSale(input: BoothSaleInput): Promise<BoothSaleResult>
         { boothId: input.boothId, type: "TAKEAWAY", lines, source: "STAFF", submissionId: input.submissionId, itemStatus: "SERVED", soldBy: input.soldBy },
         lines,
       );
-      await payInTx(tx, id, { method: input.method, discount: input.discount, received: input.received });
+      await payInTx(tx, id, { method: input.method, discount: input.discount, received: input.received, payments: input.payments, by: input.by ?? input.soldBy ?? null });
       return id;
     });
     return saleOf(orderId, false);
@@ -383,7 +418,33 @@ export async function boothSale(input: BoothSaleInput): Promise<BoothSaleResult>
   }
 }
 
-export type VoidInput = { orderId: string; reason?: string | null; by?: { id: string; name: string } | null };
+export type RefundInput = { orderId: string; reason: string; by?: Actor | null };
+
+/**
+ * Take back a paid RESTAURANT bill (wrong bill, customer sent it back): the bill is marked cancelled so it drops
+ * out of every total. Tracked stock comes back only for dishes that were never carried out; served ones are gone.
+ * Whole bills only. Who did it and why goes to the audit log in the same transaction.
+ */
+export async function refundShopOrder(input: RefundInput): Promise<boolean> {
+  const reason = input.reason.trim().slice(0, 100);
+  if (!reason) throw new DomainError("INVALID", "ใส่เหตุผลที่คืนเงิน");
+  return prisma.$transaction(async (tx) => {
+    const rows = await tx.$queryRaw<{ status: string; boothId: string | null }[]>`SELECT status::text AS status, "boothId" FROM "Order" WHERE id = ${input.orderId} FOR UPDATE`;
+    if (rows[0]?.status !== "PAID" || rows[0].boothId) return false;
+    const unserved = await tx.orderItem.findMany({
+      where: { orderId: input.orderId, status: { in: UNSERVED } },
+      select: { menuItemId: true, qty: true },
+    });
+    for (const it of unserved) await restore(tx, it.menuItemId, it.qty, input.orderId);
+    await tx.orderItem.updateMany({ where: { orderId: input.orderId, status: { in: UNSERVED } }, data: { status: "CANCELLED" } });
+    const o = await tx.order.update({ where: { id: input.orderId }, data: { status: "CANCELLED" }, select: { total: true, note: true } });
+    await tx.order.update({ where: { id: input.orderId }, data: { note: [o.note, "คืนเงินหลังรับเงิน"].filter(Boolean).join(" · ").slice(0, 200) } });
+    await writeAudit(tx, { action: "REFUND", orderId: input.orderId, by: input.by, amount: o.total ?? 0, reason });
+    return true;
+  });
+}
+
+export type VoidInput = { orderId: string; reason?: string | null; by?: Actor | null };
 
 /**
  * Take back a paid booth bill (wrong item, customer changed their mind): the bill

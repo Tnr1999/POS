@@ -5,11 +5,20 @@ import { addDays, dayStart, todayInShop } from "./reports";
 
 /** Cash taken at a booth on one shop-local day (voided bills are not PAID, so they drop out). */
 export async function boothCashSales(boothId: string, day: string): Promise<number> {
-  const r = await prisma.order.aggregate({
-    where: { boothId, status: "PAID", payMethod: "CASH", paidAt: { gte: dayStart(day), lt: dayStart(addDays(day, 1)) } },
-    _sum: { total: true },
+  return cashTaken({ boothId }, day);
+}
+
+/** Cash taken at the restaurant (no booth) on one shop-local day: the cash part of every valid bill, split payments included. */
+export async function shopCashSales(day: string): Promise<number> {
+  return cashTaken({ boothId: null }, day);
+}
+
+async function cashTaken(which: { boothId: string | null }, day: string): Promise<number> {
+  const r = await prisma.payment.aggregate({
+    where: { method: "CASH", order: { ...which, status: "PAID", paidAt: { gte: dayStart(day), lt: dayStart(addDays(day, 1)) } } },
+    _sum: { amount: true },
   });
-  return r._sum.total ?? 0;
+  return r._sum.amount ?? 0;
 }
 
 const MAX = 1_000_000_000;
@@ -51,4 +60,27 @@ export async function closesBetween(from: string, to: string, boothId?: string) 
     orderBy: { createdAt: "desc" },
     take: 100,
   });
+}
+
+/** Record the closing count of the restaurant's drawer for today (same rules as a booth's; the expected amount is worked out here). */
+export async function saveShopClose(input: { float: number; counted: number; note?: string | null; staffName?: string | null }) {
+  if (!okAmount(input.float) || !okAmount(input.counted)) throw new DomainError("BAD_AMOUNT", "จำนวนเงินไม่ถูกต้อง");
+  const day = todayInShop();
+  const cashSales = await shopCashSales(day);
+  const expected = input.float + cashSales;
+  return prisma.shopClose.create({
+    data: {
+      day, float: input.float, cashSales, expected, counted: input.counted,
+      diff: input.counted - expected, staffName: input.staffName ?? null, note: input.note?.trim().slice(0, 200) || null,
+    },
+  });
+}
+
+export async function recentShopCloses(days = 7) {
+  return prisma.shopClose.findMany({ where: { day: { gte: addDays(todayInShop(), -(days - 1)) } }, orderBy: { createdAt: "desc" }, take: 30 });
+}
+
+/** For the owner's report: the restaurant's closes inside a date range. */
+export async function shopClosesBetween(from: string, to: string) {
+  return prisma.shopClose.findMany({ where: { day: { gte: from, lte: to } }, orderBy: { createdAt: "desc" }, take: 100 });
 }

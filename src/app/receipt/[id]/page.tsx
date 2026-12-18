@@ -19,7 +19,7 @@ export default async function ReceiptPage({ params, searchParams }: { params: Pr
   const [order, shop] = await Promise.all([
     prisma.order.findUnique({
       where: { id },
-      include: { table: { select: { name: true } }, booth: { select: { id: true, name: true, prefix: true } }, items: { where: { status: { not: "CANCELLED" } }, orderBy: { createdAt: "asc" } } },
+      include: { table: { select: { name: true } }, booth: { select: { id: true, name: true, prefix: true } }, items: { where: { status: { not: "CANCELLED" } }, orderBy: { createdAt: "asc" } }, payments: { orderBy: { createdAt: "asc" } } },
     }),
     getShop(),
   ]);
@@ -70,8 +70,12 @@ export default async function ReceiptPage({ params, searchParams }: { params: Pr
         </div>
 
         <div className="mt-2">
-          <Line label={`ชำระโดย ${order.payMethod ? METHOD[order.payMethod] : ""}`} value={order.received ?? order.total ?? 0} />
-          {order.payMethod === "CASH" && <Line label="เงินทอน" value={order.change ?? 0} />}
+          {order.payments.length > 1 ? (
+            order.payments.map((p) => <Line key={p.id} label={`ชำระโดย ${METHOD[p.method]}`} value={p.received} />)
+          ) : (
+            <Line label={`ชำระโดย ${order.payMethod ? METHOD[order.payMethod] : ""}`} value={order.received ?? order.total ?? 0} />
+          )}
+          {(order.change ?? 0) > 0 && (order.payMethod === "CASH" || order.payments.length > 1) && <Line label="เงินทอน" value={order.change ?? 0} />}
         </div>
         {shop.receiptFooter && (<><hr className="my-2 border-t border-dashed border-black" /><p className="text-center">{shop.receiptFooter}</p></>)}
       </article>

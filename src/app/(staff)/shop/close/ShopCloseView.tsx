@@ -1,0 +1,65 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import { CashClosePanel, type CloseRow } from "@/components/CashClose";
+import { baht } from "@/lib/money";
+import { clock } from "@/lib/time";
+import { VoidSheet } from "../../event/[id]/VoidSheet";
+import { refundShopAction, saveShopCloseAction } from "../actions";
+
+type Bill = { id: string; no: number; table: string | null; total: number; paidAt: string; payments: { method: string; amount: number }[] };
+const METHOD: Record<string, string> = { CASH: "เงินสด", PROMPTPAY: "พร้อมเพย์", CARD: "บัตร" };
+const payText = (p: Bill["payments"]) => p.map((x) => (p.length > 1 ? `${METHOD[x.method] ?? x.method} ฿${baht(x.amount)}` : METHOD[x.method] ?? x.method)).join(" + ");
+
+/** The restaurant's closing page: the drawer count, then today's paid bills with a way to take one back. */
+export function ShopCloseView({ cashSales, closes, today, bills }: { cashSales: number; closes: CloseRow[]; today: string; bills: Bill[] }) {
+  const [refund, setRefund] = useState<Bill | null>(null);
+  const router = useRouter();
+  return (
+    <div className="space-y-3 md:space-y-4">
+      <CashClosePanel
+        save={(v) => saveShopCloseAction(v)}
+        cashSales={cashSales} closes={closes} today={today} what="ร้าน"
+        hint="บันทึกไว้ในรายงานร้าน เจ้าของเห็น ไม่ต้องตามหาตอนนี้"
+      />
+      <section className="card min-w-0 p-4 md:p-5" aria-labelledby="bills-h">
+        <div className="flex items-baseline justify-between gap-3">
+          <h2 id="bills-h" className="text-lg font-semibold">บิลวันนี้</h2>
+          <span className="text-sm text-ink-faint">{bills.length >= 60 ? "แสดง 60 บิลล่าสุด" : `${bills.length} บิล`}</span>
+        </div>
+        <div className="mt-3">
+        {bills.length === 0 ? (
+          <p className="text-ink-faint">ยังไม่มีบิลที่จ่ายแล้ววันนี้</p>
+        ) : (
+          <ul className="num divide-y divide-line">
+            {bills.map((b) => (
+              <li key={b.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-2.5">
+                <span className="min-w-0 flex-1">
+                  <b className="font-semibold">{b.table ?? `กลับบ้าน #${b.no}`}</b>
+                  <span className="block text-sm text-ink-faint">{clock(b.paidAt)} · {payText(b.payments)}</span>
+                </span>
+                <span className="display w-24 text-right">฿{baht(b.total)}</span>
+                <a className="btn btn-sm" href={`/receipt/${b.id}?print=1`} target="_blank" rel="noopener">ใบเสร็จ</a>
+                <button type="button" className="btn btn-sm btn-quiet !text-chili-deep" onClick={() => setRefund(b)}>คืนเงิน</button>
+              </li>
+            ))}
+          </ul>
+        )}
+        </div>
+      </section>
+      <VoidSheet
+        open={refund !== null} onClose={() => setRefund(null)}
+        verb="คืนเงินบิล" label={refund ? refund.table ?? `#${refund.no}` : ""} total={refund ? baht(refund.total) : ""}
+        body={refund ? `คืนเงิน ฿${baht(refund.total)} ให้ลูกค้า บิลนี้จะไม่ถูกนับในยอดขาย สต็อกกลับคืนเฉพาะรายการที่ยังไม่เสิร์ฟ` : undefined}
+        onConfirm={async (reason) => {
+          if (!refund) return { ok: false };
+          const r = await refundShopAction(refund.id, reason);
+          if (!r.ok) return { ok: false, error: r.error };
+          router.refresh();
+          return r.changed ? { ok: true, message: "คืนเงินแล้ว บันทึกในประวัติแล้ว" } : { ok: false, error: "บิลนี้ถูกจัดการไปแล้ว" };
+        }}
+      />
+    </div>
+  );
+}
