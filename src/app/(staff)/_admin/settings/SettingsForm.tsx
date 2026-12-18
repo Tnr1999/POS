@@ -7,10 +7,10 @@ import { saveSettingsAction } from "../actions";
 
 type S = { name: string; service: number; promptPayId: string; footer: string };
 
-function Group({ title, children }: { title: string; children: React.ReactNode }) {
+function Group({ title, aside, children }: { title: string; aside?: string; children: React.ReactNode }) {
   return (
-    <section className="border-t border-line py-5 first:border-t-0 first:pt-0">
-      <h3 className="mb-3 text-xs font-bold tracking-wide text-ink-faint">{title}</h3>
+    <section className="card p-5">
+      <div className="mb-3 flex items-baseline justify-between gap-3"><h3 className="text-base font-semibold">{title}</h3>{aside && <span className="text-sm text-ink-faint">{aside}</span>}</div>
       <div className="space-y-4">{children}</div>
     </section>
   );
@@ -27,14 +27,14 @@ export function SettingsForm({ shop }: { shop: S }) {
   };
   return (
     <ActionForm action={saveSettingsAction} onSuccess={() => setDirty(false)}>
-      <div onInput={(e) => { const f = (e.target as HTMLInputElement).form; if (f) check(f); }}>
-        <Group title="ร้าน">
+      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_21rem]" onInput={(e) => { const f = (e.target as HTMLInputElement).form; if (f) check(f); }}>
+        <div className="space-y-4">
+        <Group title="ข้อมูลร้าน">
           <div>
             <label className="label" htmlFor="s-name">ชื่อร้าน (แสดงบนหน้าสั่งอาหารและใบเสร็จ)</label>
             <input id="s-name" name="name" className="field display" defaultValue={shop.name} maxLength={60} required />
           </div>
-        </Group>
-        <Group title="การคิดเงิน">
+          <div className="grid gap-4 sm:grid-cols-2">
           <div>
             <label className="label" htmlFor="s-service">ค่าบริการ (%)</label>
             <input id="s-service" name="service" className="field num max-w-40" inputMode="decimal" defaultValue={shop.service || ""} placeholder="0" />
@@ -45,14 +45,16 @@ export function SettingsForm({ shop }: { shop: S }) {
             <input id="s-pp" name="promptPayId" className="field num" inputMode="numeric" defaultValue={shop.promptPayId} placeholder="0812345678" />
             <p className="mt-1 text-sm text-ink-faint">ใส่แล้ว ตอนคิดเงินจะมี QR พร้อมยอดให้ลูกค้าสแกนจ่ายได้เลย</p>
           </div>
+          </div>
         </Group>
         <Group title="ใบเสร็จ">
           <div>
             <label className="label" htmlFor="s-footer">ข้อความท้ายใบเสร็จ</label>
             <input id="s-footer" name="footer" className="field" defaultValue={shop.footer} maxLength={120} />
           </div>
-          <ReceiptPreview name={live.name} service={live.service} footer={live.footer} />
         </Group>
+        </div>
+        <aside className="card p-4 lg:sticky lg:top-4"><ReceiptPreview name={live.name} service={live.service} footer={live.footer} /></aside>
       </div>
       {dirty && (
         <div className="sticky bottom-20 z-10 -mx-5 mt-2 border-t border-line bg-slip px-5 py-3 lg:bottom-0 short:bottom-0">

@@ -80,3 +80,79 @@ export function TableRow({ table, link, qr }: { table: { id: string; name: strin
     </li>
   );
 }
+
+type BoardTable = { id: string; name: string; openOrderId: string | null; svg: string; link: string };
+
+/** Table tiles (name, small QR, busy dot) with the selected table's slip and actions beside them; a sheet below 1024. */
+export function TablesBoard({ tables }: { tables: BoardTable[] }) {
+  const [sel, setSel] = useState<string | null>(null);
+  const [sheet, setSheet] = useState(false);
+  const cur = tables.find((t) => t.id === sel) ?? tables[0];
+  const detail = (idp: string) => (
+    <div className="grid gap-3" key={`${idp}-${cur.id}`}>
+      <div className="mx-auto w-full max-w-[17rem] rounded-2xl border-2 border-dashed border-line-strong bg-white p-4 text-center text-black">
+        <p className="text-xs">สแกนเพื่อดูเมนูและสั่งอาหาร</p>
+        <p className="display text-3xl font-bold leading-tight">{cur.name}</p>
+        <div className="mx-auto mt-2 h-44 w-44 [&>svg]:h-full [&>svg]:w-full" dangerouslySetInnerHTML={{ __html: cur.svg }} role="img" aria-label={`QR ${cur.name}`} />
+      </div>
+      <div className="flex items-center gap-2 rounded-xl bg-paper-deep py-1.5 pl-3 pr-1.5 text-[0.8125rem] text-ink-soft">
+        <span className="min-w-0 flex-1 truncate">{cur.link.replace(/^https?:\/\/[^/]+/, "")}</span>
+        <CopyButton text={cur.link} />
+      </div>
+      <a className="btn btn-brand w-full" href="/shop/tables?view=print">พิมพ์ QR ทั้งหมด (A4)</a>
+      <ActionForm action={renameTableAction} className="grid gap-2" onSuccess={() => setSheet(false)}>
+        <input type="hidden" name="id" value={cur.id} />
+        <label className="label" htmlFor={`${idp}-rn`}>ชื่อโต๊ะ</label>
+        <div className="flex gap-2">
+          <input id={`${idp}-rn`} name="name" className="field" defaultValue={cur.name} maxLength={30} required />
+          <SubmitButton className="btn shrink-0" pendingText="…">บันทึก</SubmitButton>
+        </div>
+      </ActionForm>
+      <div className="grid grid-cols-2 gap-2">
+        <ConfirmButton
+          label="ออก QR ใหม่"
+          title={`ออก QR ใหม่ให้ ${cur.name}?`}
+          message="QR ที่แปะอยู่เดิมจะใช้ไม่ได้ทันที ต้องพิมพ์ใบใหม่ไปเปลี่ยน ใช้เมื่อสงสัยว่ามีคนเอา QR ไปสั่งจากที่อื่น"
+          confirmLabel="ออก QR ใหม่"
+          onConfirm={() => rotateTableAction(cur.id)}
+        />
+        <ConfirmButton
+          className="btn !text-chili"
+          label="ลบโต๊ะ"
+          title={`ลบ ${cur.name}?`}
+          message="บิลเก่าของโต๊ะนี้ยังอยู่ในรายงาน ลบไม่ได้ถ้ามีบิลที่ยังไม่ปิด"
+          confirmLabel="ลบโต๊ะ"
+          onConfirm={() => deleteTableAction(cur.id)}
+        />
+      </div>
+    </div>
+  );
+  return (
+    <>
+      <div className="grid min-w-0 gap-6 min-[1100px]:grid-cols-[minmax(0,1fr)_22rem] min-[1100px]:items-start">
+        <ul className="grid grid-cols-2 gap-3 min-[700px]:grid-cols-3 min-[1280px]:grid-cols-4">
+          {tables.map((t) => {
+            const on = t.id === cur.id;
+            return (
+              <li key={t.id}>
+                <button type="button" aria-current={on ? "true" : undefined} onClick={() => { setSel(t.id); setSheet(!window.matchMedia("(min-width: 1100px)").matches); }}
+                  className={`surface relative flex min-h-[5.5rem] w-full flex-col justify-between !rounded-2xl p-3 text-left ${on ? "ring-2 ring-ink" : ""}`}>
+                  <span className="display block pr-12 text-lg font-semibold leading-tight">{t.name}</span>
+                  <span className="mt-2 flex items-center gap-1.5 text-[0.8125rem] text-ink-soft"><i className={`h-2 w-2 rounded-full ${t.openOrderId ? "bg-brand" : "bg-herb"}`} aria-hidden="true" />{t.openOrderId ? "มีลูกค้าอยู่" : "ว่าง"}</span>
+                  <span className="absolute right-2 top-2 h-10 w-10 rounded-md bg-white p-0.5 [&>svg]:h-full [&>svg]:w-full" dangerouslySetInnerHTML={{ __html: t.svg }} aria-hidden="true" />
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+        <aside className="surface hidden p-4 min-[1100px]:sticky min-[1100px]:top-4 min-[1100px]:block" aria-label={`QR ${cur.name}`}>
+          <h2 className="mb-3 text-base font-semibold">{cur.name}</h2>
+          {detail("d")}
+        </aside>
+      </div>
+      <div className="min-[1100px]:hidden">
+        <Sheet open={sheet} onClose={() => setSheet(false)} title={cur.name}>{sheet && detail("m")}</Sheet>
+      </div>
+    </>
+  );
+}

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import QRCode from "qrcode";
-import { AddTable, TableRow } from "@/app/(staff)/_admin/tables/TableForms";
+import { AddTable, TablesBoard } from "@/app/(staff)/_admin/tables/TableForms";
 import { PageHeader } from "@/components/PageHeader";
 import { PrintButton } from "@/components/PrintButton";
 import { IconTable } from "@/components/icons";
@@ -26,7 +26,7 @@ export default async function TablesAdmin({ searchParams }: { searchParams: Prom
   );
 
   return (
-    <PageContainer width={print ? "lg" : "doc"}>
+    <PageContainer width={print ? "lg" : "wide"}>
       <div className="no-print">
         <PageHeader
           title="โต๊ะและ QR"
@@ -61,9 +61,7 @@ export default async function TablesAdmin({ searchParams }: { searchParams: Prom
           {tables.length === 0 ? (
             <EmptyState icon={<IconTable />} title="ยังไม่มีโต๊ะ" hint="กด “เพิ่มโต๊ะ” เพื่อเริ่ม" />
           ) : (
-            <div className="grid gap-x-4 lg:grid-cols-2">
-              {qrs.map((t) => <ul key={t.id} className="card mb-3 overflow-hidden"><TableRow table={t} link={`${base}/t/${t.token}`} qr={t.svg} /></ul>)}
-            </div>
+            <TablesBoard tables={qrs.map((t) => ({ id: t.id, name: t.name, openOrderId: t.openOrderId, svg: t.svg, link: `${base}/t/${t.token}` }))} />
           )}
         </>
       )}
