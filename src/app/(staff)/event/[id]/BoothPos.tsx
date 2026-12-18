@@ -180,6 +180,7 @@ export function BoothPos({ initial, shop, sellerName }: { initial: Initial; shop
           key={paying}
           boothId={data.booth.id}
           lines={lines.map((l) => ({ menuItemId: l.item.id, qty: l.qty, picks: l.picks }))}
+          bill={lines.map((l) => ({ key: l.key, name: l.item.name + (l.label ? ` · ${l.label}` : ""), qty: l.qty, sum: l.unit * l.qty }))}
           subtotal={subtotal}
           shop={shop}
           onClose={() => setPaying(null)}
@@ -310,8 +311,9 @@ function DoneScreen({ done, onNext }: { done: Done; onNext: () => void }) {
   );
 }
 
-function PaySheet({ boothId, lines, subtotal, shop, onClose, onSold, onFail }: {
+function PaySheet({ boothId, lines, bill, subtotal, shop, onClose, onSold, onFail }: {
   boothId: string; lines: { menuItemId: string; qty: number; picks: Pick[] }[]; subtotal: number; shop: ShopPay;
+  bill: { key: string; name: string; qty: number; sum: number }[];
   onClose: () => void; onSold: (r: Done) => Promise<void>; onFail: () => Promise<void>;
 }) {
   const [method, setMethod] = useState<Method>("CASH");
@@ -373,6 +375,17 @@ function PaySheet({ boothId, lines, subtotal, shop, onClose, onSold, onFail }: {
         </div>
       }
     >
+      <div className="lg:grid lg:grid-cols-[15rem_minmax(0,1fr)] lg:items-start lg:gap-6 short:!block">
+      <aside className="surface mb-3 hidden p-4 lg:block short:!hidden" aria-label="รายการในบิล">
+        <p className="label !mb-2">บิลนี้ · {bill.reduce((n, b) => n + b.qty, 0)} ชิ้น</p>
+        <ul className="divide-y divide-line text-sm">
+          {bill.map((b) => (
+            <li key={b.key} className="flex items-baseline justify-between gap-2 py-1.5"><span className="min-w-0">{b.qty}× {b.name}</span><span className="num shrink-0">฿{baht(b.sum)}</span></li>
+          ))}
+        </ul>
+        {t.discount > 0 && <p className="num mt-2 flex justify-between text-sm text-ink-soft"><span>ส่วนลด</span><span>−฿{baht(t.discount)}</span></p>}
+        <p className="num mt-2 flex justify-between border-t border-line pt-2 text-lg font-bold"><span>ต้องจ่าย</span><span>฿{baht(t.total)}</span></p>
+      </aside>
       <div className="short:grid short:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] short:grid-rows-[auto_1fr] short:items-start short:gap-x-4">
       <div>
       <div className="flex items-center justify-between gap-3 md:block md:text-center">
@@ -457,6 +470,7 @@ function PaySheet({ boothId, lines, subtotal, shop, onClose, onSold, onFail }: {
           )}
         </div>
       )}
+      </div>
       </div>
     </Sheet>
   );
