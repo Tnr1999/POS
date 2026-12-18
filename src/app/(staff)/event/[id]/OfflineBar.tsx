@@ -1,0 +1,66 @@
+"use client";
+
+import { useState } from "react";
+import { Sheet } from "@/components/Sheet";
+import { baht } from "@/lib/money";
+import { pendingTotal, type OfflineSale, type SyncedSale } from "@/lib/boothOffline";
+
+type Props = {
+  online: boolean; syncing: boolean; queue: OfflineSale[]; synced: SyncedSale[];
+  onRetry: (submissionId: string) => void;
+};
+
+/**
+ * Always-visible status for booth offline selling. Silent when everything is normal;
+ * amber while there is no connection or sales are waiting; red when the server refused a saved sale.
+ */
+export function OfflineBar({ online, syncing, queue, synced, onRetry }: Props) {
+  const [open, setOpen] = useState(false);
+  const held = queue.filter((s) => s.state === "held");
+  const waiting = queue.length;
+  if (online && waiting === 0) return null;
+  const red = held.length > 0;
+  const tone = red ? "bg-chili-wash text-chili-deep" : "bg-mustard-wash text-ink";
+  return (
+    <>
+      <div role="status" aria-live="polite" className={`${tone} no-print flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2 text-sm font-medium`}>
+        <span className="font-semibold">{online ? (syncing ? "กำลังส่งบิลที่ค้าง…" : "กลับมาออนไลน์แล้ว") : "ออฟไลน์ — ขายต่อได้ ระบบเก็บบิลไว้ในเครื่อง"}</span>
+        {waiting > 0 && <span className="num">รอส่ง {waiting} บิล · ฿{baht(pendingTotal(queue))}</span>}
+        {red && <span>มี {held.length} บิลที่ต้องตรวจ</span>}
+        {waiting > 0 && <button type="button" className="btn btn-sm ml-auto" onClick={() => setOpen(true)}>ดูรายการ</button>}
+      </div>
+      <Sheet open={open} onClose={() => setOpen(false)} title="บิลที่รอส่ง">
+        <div className="grid gap-3">
+          <p className="text-sm text-ink-soft">บิลเหล่านี้รับเงินและส่งของแล้ว แต่ยังไม่เข้าระบบ ห้ามล้างข้อมูลเบราว์เซอร์หรือปิดแอปก่อนส่งครบ เลขคิวจริงจะออกตอนส่งสำเร็จ</p>
+          {queue.length === 0 && <p className="text-sm text-ink-faint">ไม่มีบิลค้าง</p>}
+          <ul className="divide-y divide-line">
+            {queue.map((s) => (
+              <li key={s.submissionId} className="py-3">
+                <div className="flex items-baseline gap-3">
+                  <span className="num display text-xl font-bold">{s.ticket}</span>
+                  <span className="num text-sm text-ink-soft">{new Date(s.at).toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit" })}</span>
+                  <span className="num ml-auto font-semibold">฿{baht(s.total)}</span>
+                </div>
+                <p className="mt-0.5 text-sm text-ink-soft">{s.lines.reduce((n, l) => n + l.qty, 0)} ชิ้น · {s.state === "held" ? "ต้องตรวจ" : online ? "กำลังส่ง" : "รอส่ง"}</p>
+                {s.state === "held" && (
+                  <div className="mt-2 rounded-xl bg-chili-wash p-3 text-sm text-chili-deep">
+                    <p role="alert">{s.error}</p>
+                    <button type="button" className="btn btn-sm mt-2" onClick={() => onRetry(s.submissionId)}>ลองส่งใหม่</button>
+                  </div>
+                )}
+              </li>
+            ))}
+          </ul>
+          {synced.length > 0 && (
+            <div>
+              <p className="text-sm font-semibold text-ink-faint">ส่งแล้วล่าสุด</p>
+              <ul className="num mt-1 text-sm text-ink-soft">
+                {synced.map((s) => <li key={s.ticket + s.at}>{s.ticket} → คิว <strong className="text-ink">{s.label}</strong> · ฿{baht(s.total)}</li>)}
+              </ul>
+            </div>
+          )}
+        </div>
+      </Sheet>
+    </>
+  );
+}

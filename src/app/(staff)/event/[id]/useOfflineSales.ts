@@ -1,0 +1,94 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import {
+  nextTicket, parseQueue, rawQueue, rawSynced, rememberSynced, saveQueue, subscribeQueue, withTimeout,
+  type OfflineSale, type SyncedSale,
+} from "@/lib/boothOffline";
+import { boothSaleAction } from "../actions";
+
+const EMPTY = "";
+const onlineStore = {
+  subscribe(cb: () => void) { window.addEventListener("online", cb); window.addEventListener("offline", cb); return () => { window.removeEventListener("online", cb); window.removeEventListener("offline", cb); }; },
+};
+
+/**
+ * Booth offline selling. Sales that could not reach the server are kept on the device (one queue per booth)
+ * and sent one by one, oldest first, whenever the connection is back. A sale is only removed from the queue
+ * once the server has confirmed it; the same submission id is reused so a lost answer can never book it twice.
+ * A sale the server refuses stays in the queue as "held" with the reason, never silently dropped.
+ */
+export function useOfflineSales(boothId: string, onSynced: () => void) {
+  const rawQ = useSyncExternalStore((cb) => subscribeQueue(cb), () => rawQueue(boothId) ?? EMPTY, () => EMPTY);
+  const rawS = useSyncExternalStore((cb) => subscribeQueue(cb), () => rawSynced(boothId) ?? EMPTY, () => EMPTY);
+  const queue = useMemo(() => parseQueue(rawQ || null), [rawQ]);
+  const synced = useMemo<SyncedSale[]>(() => { try { return JSON.parse(rawS || "[]"); } catch { return []; } }, [rawS]);
+  const online = useSyncExternalStore(onlineStore.subscribe, () => navigator.onLine, () => true);
+  const [syncing, setSyncing] = useState(false);
+  const busy = useRef(false);
+  const onSyncedRef = useRef(onSynced);
+  useEffect(() => { onSyncedRef.current = onSynced; });
+
+  const syncOnce = useCallback(async () => {
+    if (busy.current || !navigator.onLine) return;
+    // Read fresh from storage: another tab of the same booth may have changed it.
+    let q = parseQueue(rawQueue(boothId));
+    if (!q.some((s) => s.state === "pending")) return;
+    busy.current = true;
+    setSyncing(true);
+    let sent = 0;
+    try {
+      for (const s of q.filter((x) => x.state === "pending")) {
+        let r;
+        try {
+          r = await withTimeout(boothSaleAction({
+            boothId, submissionId: s.submissionId, lines: s.lines,
+            ...(s.payments ? { payments: s.payments } : { method: s.method }),
+            ...(s.received !== undefined ? { received: s.received } : {}),
+            ...(s.discount ? { discount: s.discount } : {}),
+            offline: { at: s.at, expectedTotal: s.total },
+          }), 20000);
+        } catch {
+          break; // no answer: stop and try again later, keeping everything
+        }
+        q = parseQueue(rawQueue(boothId));
+        if (r.ok) {
+          rememberSynced(boothId, { ticket: s.ticket, label: r.queueLabel, total: r.total, at: s.at });
+          saveQueue(boothId, q.filter((x) => x.submissionId !== s.submissionId));
+          sent += 1;
+        } else {
+          saveQueue(boothId, q.map((x) => (x.submissionId === s.submissionId ? { ...x, state: "held" as const, error: r.error } : x)));
+        }
+      }
+    } finally {
+      busy.current = false;
+      setSyncing(false);
+    }
+    if (sent > 0) onSyncedRef.current();
+  }, [boothId]);
+
+  // Try when the connection returns, when the tab comes back, and every few seconds while anything waits.
+  useEffect(() => {
+    const go = () => void syncOnce();
+    window.addEventListener("online", go);
+    document.addEventListener("visibilitychange", go);
+    const t = setInterval(go, 6000);
+    go();
+    return () => { window.removeEventListener("online", go); document.removeEventListener("visibilitychange", go); clearInterval(t); };
+  }, [syncOnce]);
+
+  /** Keep a sale on the device. Returns its ticket, or null if the device would not store it. */
+  const enqueue = useCallback((sale: Omit<OfflineSale, "ticket" | "state" | "boothId">, prefix: string, day: string): string | null => {
+    const ticket = nextTicket(boothId, prefix, day);
+    const q = parseQueue(rawQueue(boothId));
+    const ok = saveQueue(boothId, [...q, { ...sale, boothId, ticket, state: "pending" }]);
+    return ok ? ticket : null;
+  }, [boothId]);
+
+  const retry = useCallback((submissionId: string) => {
+    saveQueue(boothId, parseQueue(rawQueue(boothId)).map((x) => (x.submissionId === submissionId ? { ...x, state: "pending" as const, error: undefined } : x)));
+    void syncOnce();
+  }, [boothId, syncOnce]);
+
+  return { queue, synced, online, syncing, enqueue, retry };
+}

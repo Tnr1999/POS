@@ -25,6 +25,8 @@ const sale = z.object({
     qty: z.number().int().min(1).max(99),
     picks: z.array(z.object({ group: z.string().max(40), choice: z.string().max(40) })).max(20).optional(),
   })).min(1).max(40),
+  /** a sale made offline and sent later */
+  offline: z.object({ at: z.number().int(), expectedTotal: z.number().int().min(0).max(1_000_000_000) }).optional(),
 }).refine((v) => v.method || v.payments, "method");
 
 export async function boothSaleAction(input: unknown): Promise<Result<{ orderId: string; queueLabel: string; total: number; change: number; duplicate: boolean }>> {

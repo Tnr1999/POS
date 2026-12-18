@@ -29,6 +29,13 @@ export type PlaceInput = {
   itemStatus?: ItemStatus;
   /** Who rang it up (only when staff PINs are in use). Stored on a new order. */
   soldBy?: { id: string; name: string } | null;
+  /**
+   * A sale made while the device had no connection and sent later: the goods are already handed over,
+   * so a sold-out or since-hidden dish must not undo it (stock may go below zero and says so).
+   */
+  lenient?: boolean;
+  /** When the sale really happened (offline sales). Decides the order's time and which day's queue it joins. */
+  at?: Date;
 };
 
 const MAX_LINES = 40;
@@ -88,7 +95,7 @@ export async function placeInTx(tx: Tx, input: PlaceInput, lines: Line[]): Promi
       if (!b || !b.active) throw new DomainError("NOT_FOUND", "ไม่พบบูธนี้หรือปิดอยู่");
       // One queue per booth per day. The lock is held to commit, so numbers never collide or skip.
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${"booth-queue:" + b.id}))`;
-      const queueDay = todayInShop();
+      const queueDay = todayInShop(input.at);
       const last = await tx.order.aggregate({ where: { boothId: b.id, queueDay }, _max: { queueNo: true } });
       booth = { boothId: b.id, queueDay, queueNo: (last._max.queueNo ?? 0) + 1 };
     }
@@ -98,6 +105,7 @@ export async function placeInTx(tx: Tx, input: PlaceInput, lines: Line[]): Promi
         tableId: input.tableId ?? null,
         note: input.note?.trim().slice(0, 200) || null,
         soldById: input.soldBy?.id ?? null,
+        ...(input.at ? { createdAt: input.at } : {}),
         soldByName: input.soldBy?.name ?? null,
         ...(booth ?? {}),
       },
@@ -117,15 +125,21 @@ export async function placeInTx(tx: Tx, input: PlaceInput, lines: Line[]): Promi
       where: { id },
       select: { name: true, price: true, active: true, trackStock: true, boothId: true, options: true },
     });
-    if (!mi || !mi.active) throw new DomainError("ITEM_UNAVAILABLE", "เมนูนี้ไม่มีแล้ว", { menuItemId: id });
+    if (!mi || (!mi.active && !input.lenient)) throw new DomainError("ITEM_UNAVAILABLE", "เมนูนี้ไม่มีแล้ว", { menuItemId: id });
     if (input.boothId && mi.boothId !== input.boothId) throw new DomainError("ITEM_UNAVAILABLE", `${mi.name} ไม่ได้ขายที่บูธนี้`, { menuItemId: id });
     if (mi.trackStock) {
-      const taken = await tx.menuItem.updateMany({
-        where: { id, stock: { gte: qty } },
-        data: { stock: { decrement: qty } },
-      });
-      if (taken.count === 0) throw new DomainError("SOLD_OUT", `${mi.name} หมดแล้ว`, { menuItemId: id });
-      await moveStock(tx, id, -qty, "SALE", orderId);
+      if (input.lenient) {
+        // A sale made offline: the goods are already in the customer's hands, so it must be booked even if the stock ran out meanwhile.
+        // The database never lets stock go below zero, so take what is left and record the shortfall in the movement note.
+        const [row] = await tx.$queryRaw<{ stock: number }[]>`SELECT stock FROM "MenuItem" WHERE id = ${id} FOR UPDATE`;
+        const took = Math.min(Math.max(row?.stock ?? 0, 0), qty);
+        if (took > 0) await tx.menuItem.update({ where: { id }, data: { stock: { decrement: took } } });
+        await moveStock(tx, id, -took, "SALE", orderId, took < qty ? `ขายตอนออฟไลน์ เกินสต็อก ${qty - took} ชิ้น` : "ขายตอนออฟไลน์");
+      } else {
+        const taken = await tx.menuItem.updateMany({ where: { id, stock: { gte: qty } }, data: { stock: { decrement: qty } } });
+        if (taken.count === 0) throw new DomainError("SOLD_OUT", `${mi.name} หมดแล้ว`, { menuItemId: id });
+        await moveStock(tx, id, -qty, "SALE", orderId);
+      }
     }
     snapshot.set(id, { name: mi.name, price: mi.price, options: input.boothId ? readOptions(mi.options) : [] });
   }
@@ -216,6 +230,11 @@ export async function stepItem(itemId: string, from: ItemStatus, dir: "forward" 
   return r.count === 1;
 }
 
+/** The device clock is trusted for WHEN an offline sale happened, but not into the future or more than 3 days back. */
+export function soldAt(ms: number, now = Date.now()): Date {
+  return ms > now + 5 * 60_000 || ms < now - 3 * 86_400_000 ? new Date(now) : new Date(ms);
+}
+
 /** Cancel one not-yet-served line and give its stock back. */
 export async function cancelItem(itemId: string, by?: Actor | null): Promise<boolean> {
   return prisma.$transaction(async (tx) => {
@@ -274,6 +293,8 @@ export type PayInput = {
   payments?: PayPart[];
   /** Who is taking the money (for the audit trail of discounts). */
   by?: Actor | null;
+  /** When the money was taken, if not now (an offline sale sent later). */
+  paidAt?: Date;
 };
 
 /**
@@ -332,7 +353,7 @@ export async function payInTx(tx: Tx, orderId: string, input: PayInput): Promise
     where: { id: orderId },
     data: {
       status: "PAID",
-      paidAt: new Date(),
+      paidAt: input.paidAt ?? new Date(),
       payMethod: main.method,
       subtotal: t.subtotal,
       discount: t.discount,
@@ -366,6 +387,8 @@ export type BoothSaleInput = {
   soldBy?: { id: string; name: string } | null;
   /** Who to name in the audit trail (a discount); falls back to soldBy. */
   by?: Actor | null;
+  /** Set when the sale was made offline and is only now arriving. `expectedTotal` is what the device charged (satang). */
+  offline?: { at: number; expectedTotal: number };
 };
 export type BoothSaleResult = PayResult & { queueNo: number; queueLabel: string; duplicate: boolean };
 
@@ -400,12 +423,15 @@ export async function boothSale(input: BoothSaleInput): Promise<BoothSaleResult>
 
   try {
     const orderId = await prisma.$transaction(async (tx) => {
+      const at = input.offline ? soldAt(input.offline.at) : undefined;
       const id = await placeInTx(
         tx,
-        { boothId: input.boothId, type: "TAKEAWAY", lines, source: "STAFF", submissionId: input.submissionId, itemStatus: "SERVED", soldBy: input.soldBy },
+        { boothId: input.boothId, type: "TAKEAWAY", lines, source: "STAFF", submissionId: input.submissionId, itemStatus: "SERVED", soldBy: input.soldBy, lenient: !!input.offline, at },
         lines,
       );
-      await payInTx(tx, id, { method: input.method, discount: input.discount, received: input.received, payments: input.payments, by: input.by ?? input.soldBy ?? null });
+      const paid = await payInTx(tx, id, { method: input.method, discount: input.discount, received: input.received, payments: input.payments, by: input.by ?? input.soldBy ?? null, paidAt: at });
+      // The device charged the customer at the prices it had. If the menu changed since, do not quietly book a different amount.
+      if (input.offline && paid.total !== input.offline.expectedTotal) throw new DomainError("INVALID", "ราคาเมนูเปลี่ยนระหว่างที่ออฟไลน์ ยอดไม่ตรงกับที่เก็บจากลูกค้า ตรวจรายการนี้");
       return id;
     });
     return saleOf(orderId, false);

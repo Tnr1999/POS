@@ -3,10 +3,18 @@
  * connection. It deliberately caches ONLY static assets. Orders, bills and
  * every API response always go to the network - a stale bill is worse than an
  * error message.
+ *
+ * One exception: the booth sell screen (/event/<id>) keeps a copy of its last
+ * page so a reload with no signal still opens it and offline selling can go on.
+ * The copy is only used when the network fails, expires after 12 hours, and is
+ * wiped as soon as anyone opens /login (which is where logging out lands).
  */
 const VERSION = "v1";
 const STATIC = `pos-static-${VERSION}`;
 const OFFLINE_URL = "/offline.html";
+const BOOTH = "pos-booth-pages";
+const BOOTH_MAX_AGE_MS = 12 * 3600 * 1000;
+const isBoothPage = (p) => /^\/event\/[0-9a-f-]{36}\/?$/i.test(p);
 
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(STATIC).then((c) => c.add(OFFLINE_URL)).then(() => self.skipWaiting()));
@@ -43,6 +51,26 @@ self.addEventListener("fetch", (event) => {
 
   // Page loads: always network; only if it fails show the friendly offline page.
   if (req.mode === "navigate") {
+    if (url.pathname === "/login") event.waitUntil(caches.delete(BOOTH));
+    if (isBoothPage(url.pathname)) {
+      event.respondWith(
+        fetch(req)
+          .then((res) => {
+            if (res.ok && !res.redirected) {
+              const copy = res.clone();
+              event.waitUntil(caches.open(BOOTH).then((c) => c.put(url.pathname, copy)));
+            }
+            return res;
+          })
+          .catch(async () => {
+            const hit = await (await caches.open(BOOTH)).match(url.pathname);
+            const stamp = hit ? Date.parse(hit.headers.get("date") || "") : NaN;
+            if (hit && (isNaN(stamp) || Date.now() - stamp < BOOTH_MAX_AGE_MS)) return hit;
+            return caches.match(OFFLINE_URL);
+          }),
+      );
+      return;
+    }
     event.respondWith(fetch(req).catch(() => caches.match(OFFLINE_URL)));
   }
 });

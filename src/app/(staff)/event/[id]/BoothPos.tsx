@@ -7,7 +7,7 @@ import { QrSvg } from "@/components/QrSvg";
 import { Keypad } from "@/components/Keypad";
 import { Sheet } from "@/components/Sheet";
 import { Stepper } from "@/components/Stepper";
-import { OnlineBanner } from "@/components/OnlineBanner";
+import { OnlineBanner, useOnline } from "@/components/OnlineBanner";
 import { CategoryTiles, MenuCard, menuGridClass } from "@/components/pos/MenuCard";
 import { BoothTint } from "@/components/BoothTint";
 import { IconCheck, IconPrint, IconSearch } from "@/components/icons";
@@ -18,6 +18,9 @@ import { isLow } from "@/lib/stock";
 import { clock } from "@/lib/time";
 import { calcTotals } from "@/lib/totals";
 import { useLive } from "@/lib/useLive";
+import { pendingQty, withTimeout, type OfflineSale } from "@/lib/boothOffline";
+import { useOfflineSales } from "./useOfflineSales";
+import { OfflineBar } from "./OfflineBar";
 import { boothStyle } from "@/lib/boothColor";
 import { rememberBooth } from "@/lib/lastBooth";
 import type { BoothData } from "@/server/booth";
@@ -41,7 +44,7 @@ function shopClock(ms: number) {
   const hm = `${String(d.getUTCHours()).padStart(2, "0")}:${String(d.getUTCMinutes()).padStart(2, "0")}`;
   return `วัน${DAYS[d.getUTCDay()]}ที่ ${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]} ${hm}`;
 }
-type Done = { orderId: string; queueLabel: string; total: number; change: number };
+type Done = { orderId: string; queueLabel: string; total: number; change: number; /** saved on this device only, not sent yet */ offline?: boolean };
 
 /** A slim answer ("menuSame") leaves the menu out and sends only each item's stock: put the held menu back and apply the new stock. */
 function mergeBooth(prev: Initial, next: Initial): Initial {
@@ -52,7 +55,13 @@ function mergeBooth(prev: Initial, next: Initial): Initial {
 }
 
 export function BoothPos({ initial, shop, sellerName }: { initial: Initial; shop: ShopPay; sellerName: string | null }) {
-  const { data, stale, refresh } = useLive<Initial>(`/api/live/booth/${initial.booth.id}`, initial, 3000, mergeBooth);
+  const { data: live, stale, refresh } = useLive<Initial>(`/api/live/booth/${initial.booth.id}`, initial, 3000, mergeBooth);
+  const offline = useOfflineSales(initial.booth.id, () => { void refresh(); });
+  // Sales saved offline on this device are not in the server's stock yet: take them off everywhere on screen, so one device can't sell the same unit twice.
+  const data = useMemo(() => {
+    const parked = pendingQty(offline.queue);
+    return parked.size === 0 ? live : { ...live, items: live.items.map((i) => (i.trackStock && parked.has(i.id) ? { ...i, stock: Math.max(0, i.stock - (parked.get(i.id) ?? 0)) } : i)) };
+  }, [live, offline.queue]);
   // this device now "belongs" to this booth: the picker and the summary tab jump straight back here
   useEffect(() => { rememberBooth({ id: initial.booth.id, name: initial.booth.name }); }, [initial.booth.id, initial.booth.name]);
   const [cart, setCart] = useState<Cart>({});
@@ -104,7 +113,8 @@ export function BoothPos({ initial, shop, sellerName }: { initial: Initial; shop
 
   return (
     <>
-      <OnlineBanner stale={stale} />
+      {offline.online && <OnlineBanner stale={stale} />}
+      <OfflineBar online={offline.online} syncing={offline.syncing} queue={offline.queue} synced={offline.synced} onRetry={offline.retry} />
       <BoothTint prefix={data.booth.prefix} />
       <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_min(21.25rem,40vw)] 2xl:grid-cols-[minmax(0,1fr)_clamp(340px,22vw,420px)]" style={boothStyle(data.booth.prefix)}>
         <section className="min-w-0 px-4 pb-[calc(var(--nav-h)+6rem)] pt-3 lg:px-6 lg:pb-8 short:pb-24 short:pt-2">
@@ -112,7 +122,7 @@ export function BoothPos({ initial, shop, sellerName }: { initial: Initial; shop
             <div className="flex items-center gap-2">
               <h1 className="min-w-0 truncate text-xl font-semibold leading-[1.45] lg:text-2xl">{data.booth.name}</h1>
               <Link href="/event?pick=1" className="btn btn-sm shrink-0 !rounded-full !px-3" aria-label={`บูธ ${data.booth.name} เปลี่ยนบูธ`}><span className="bg-booth num grid h-6 min-w-6 place-items-center rounded px-1 text-sm font-bold" aria-hidden="true">{data.booth.prefix}</span>เปลี่ยน ▾</Link>
-              <p className="ml-auto shrink-0 text-right leading-tight lg:hidden"><span className="block text-xs text-ink-soft">คิวถัดไป</span><span className="num display block text-2xl font-bold">{data.nextQueue}</span></p>
+              <p className="ml-auto shrink-0 text-right leading-tight lg:hidden"><span className="block text-xs text-ink-soft">{offline.online ? "คิวถัดไป" : "คิวถัดไป (เก่า)"}</span><span className="num display block text-2xl font-bold">{data.nextQueue}</span></p>
             </div>
             <div className="num flex flex-wrap items-center gap-x-3 text-[0.8125rem] leading-5 text-ink-soft" suppressHydrationWarning>
               <span className="max-sm:hidden">{shopClock(now)}</span>
@@ -184,6 +194,7 @@ export function BoothPos({ initial, shop, sellerName }: { initial: Initial; shop
         <PaySheet
           key={paying}
           boothId={data.booth.id}
+          prefix={data.booth.prefix}
           lines={lines.map((l) => ({ menuItemId: l.item.id, qty: l.qty, picks: l.picks }))}
           bill={lines.map((l) => ({ key: l.key, name: l.item.name + (l.label ? ` · ${l.label}` : ""), qty: l.qty, sum: l.unit * l.qty }))}
           subtotal={subtotal}
@@ -191,6 +202,7 @@ export function BoothPos({ initial, shop, sellerName }: { initial: Initial; shop
           onClose={() => setPaying(null)}
           onSold={async (r) => { setCart({}); setCleared(null); setPaying(null); setDone(r); await refresh(); }}
           onFail={async () => { await refresh(); }}
+          saveOffline={offline.enqueue}
         />
       )}
 
@@ -303,15 +315,16 @@ function DoneScreen({ done, onNext }: { done: Done; onNext: () => void }) {
   return (
     <div className="no-print fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-paper p-5" role="dialog" aria-modal="true" aria-label={`รับเงินแล้ว คิว ${done.queueLabel}`}>
       <div className="w-full max-w-md text-center">
-        <p className="inline-flex items-center gap-2 text-lg font-semibold text-ok"><IconCheck width={22} height={22} aria-hidden="true" /> รับเงินแล้ว</p>
-        <p className="mt-4 text-sm font-semibold text-ink-faint">คิวของลูกค้า</p>
+        <p className="inline-flex items-center gap-2 text-lg font-semibold text-ok"><IconCheck width={22} height={22} aria-hidden="true" /> รับเงินแล้ว{done.offline ? " · เก็บไว้ในเครื่อง" : ""}</p>
+        <p className="mt-4 text-sm font-semibold text-ink-faint">{done.offline ? "เลขชั่วคราว (ยังไม่ได้ส่งเข้าระบบ)" : "คิวของลูกค้า"}</p>
         <div className="bg-booth mx-auto mt-2 w-fit min-w-56 rounded-3xl px-10 py-6">
           <p className="num display text-[7rem] font-bold leading-none">{done.queueLabel}</p>
         </div>
         <p className="num mt-7 text-lg">ยอด <span className="display text-3xl font-bold">฿{baht(done.total)}</span></p>
         {done.change > 0 && <p className="mt-1 text-lg">เงินทอน <span className="num display text-5xl font-bold text-ok">฿{baht(done.change)}</span></p>}
+        {done.offline && <p className="mt-4 rounded-xl bg-mustard-wash px-4 py-2.5 text-sm font-medium">ออฟไลน์อยู่ — บิลนี้รออยู่ในเครื่อง เลขคิวจริงจะออกเมื่อสัญญาณกลับมา ส่งของให้ลูกค้าได้เลย</p>}
         <div className="mt-8 flex gap-3">
-          <a className="btn btn-lg flex-1" href={`/receipt/${done.orderId}?print=1`} target="_blank" rel="noopener"><IconPrint width={20} height={20} aria-hidden="true" /> ใบเสร็จ</a>
+          {!done.offline && <a className="btn btn-lg flex-1" href={`/receipt/${done.orderId}?print=1`} target="_blank" rel="noopener"><IconPrint width={20} height={20} aria-hidden="true" /> ใบเสร็จ</a>}
           <button className="btn btn-brand btn-lg flex-[1.4]" onClick={onNext} autoFocus>ขายต่อ</button>
         </div>
       </div>
@@ -319,11 +332,13 @@ function DoneScreen({ done, onNext }: { done: Done; onNext: () => void }) {
   );
 }
 
-function PaySheet({ boothId, lines, bill, subtotal, shop, onClose, onSold, onFail }: {
+function PaySheet({ boothId, prefix, lines, bill, subtotal, shop, onClose, onSold, onFail, saveOffline }: {
+  prefix: string; saveOffline: (sale: Omit<OfflineSale, "ticket" | "state" | "boothId">, prefix: string, day: string) => string | null;
   boothId: string; lines: { menuItemId: string; qty: number; picks: Pick[] }[]; subtotal: number; shop: ShopPay;
   bill: { key: string; name: string; qty: number; sum: number }[];
   onClose: () => void; onSold: (r: Done) => Promise<void>; onFail: () => Promise<void>;
 }) {
+  const online = useOnline();
   const [method, setMethod] = useState<Method>("CASH");
   const [receivedText, setReceivedText] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -357,7 +372,25 @@ function PaySheet({ boothId, lines, bill, subtotal, shop, onClose, onSold, onFai
       const pay = split
         ? { payments: parts.map((p) => ({ method: p.method, amount: p.amount, ...(p.method === "CASH" ? { received: p.received } : {}) })) }
         : { method, ...(method === "CASH" ? { received: received ?? t.total } : {}) };
-      const r = await boothSaleAction({ boothId, submissionId, lines, ...pay, ...(discount > 0 ? { discount } : {}) });
+      const send = { boothId, submissionId, lines, ...pay, ...(discount > 0 ? { discount } : {}) };
+      let r;
+      if (typeof navigator !== "undefined" && !navigator.onLine) r = null;
+      else {
+        try { r = await withTimeout(boothSaleAction(send), 8000); } catch { r = null; } // no answer: treat as offline, the same id makes a retry safe
+      }
+      if (r === null) {
+        // Offline: keep the sale on this device. Goods are handed over now; the real queue number comes when it is sent.
+        const cashChange = !split && method === "CASH" ? Math.max(0, (received ?? t.total) - t.total) : split ? parts.reduce((s, p) => s + (p.method === "CASH" ? Math.max(0, (p.received ?? p.amount) - p.amount) : 0), 0) : 0;
+        const day = new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 10);
+        const ticket = saveOffline({
+          submissionId, at: Date.now(), lines, total: t.total, change: cashChange,
+          ...(discount > 0 ? { discount } : {}),
+          ...("payments" in pay ? { payments: pay.payments } : { method: pay.method, ...(pay.method === "CASH" ? { received: pay.received } : {}) }),
+        }, prefix, day);
+        if (ticket === null) { setError("เครื่องนี้เก็บบิลไม่ได้ (พื้นที่เต็มหรือโหมดส่วนตัว) อย่าส่งของ รอสัญญาณกลับมาก่อน"); return; }
+        await onSold({ orderId: "", queueLabel: ticket, total: t.total, change: cashChange, offline: true });
+        return;
+      }
       if (!r.ok) { setError(r.error); await onFail(); return; }
       await onSold({ orderId: r.orderId, queueLabel: r.queueLabel, total: r.total, change: r.change });
     });
@@ -455,6 +488,7 @@ function PaySheet({ boothId, lines, bill, subtotal, shop, onClose, onSold, onFai
 
           {!split && method === "PROMPTPAY" && (
             <div className="py-1.5 text-center">
+              {!online && <p role="alert" className="mb-2 rounded-xl bg-mustard-wash px-3 py-2 text-sm font-semibold">ออฟไลน์: QR ยังใช้ได้ แต่เช็คยอดเงินเข้าในแอปธนาคารไม่ได้ ให้ลูกค้าโชว์สลิปโอนสำเร็จก่อนส่งของ หรือรับเงินสดแทน</p>}
               {payload ? (
                 <>
                   <div className="mx-auto w-fit rounded-2xl bg-white p-3.5 shadow-[0_0_0_1px_var(--color-line)]">
