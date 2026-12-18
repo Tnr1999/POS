@@ -1,8 +1,8 @@
 import { MAX_ORIGINAL_BYTES } from "./menuImage";
 
-const MAX_EDGE = 800;
+const MAX_EDGE = 640; // cards show a photo at most ~400px wide
 
-/** Browser side: shrink a picked photo to at most 800px on the long edge, WebP ~0.8 (JPEG where WebP is not available). */
+/** Browser side: shrink a picked photo to at most 640px on the long edge, WebP ~0.78 (JPEG where WebP is not available). */
 export async function resizeForUpload(file: File): Promise<{ ok: true; blob: Blob } | { ok: false; error: string }> {
   if (!file.type.startsWith("image/")) return { ok: false, error: "เลือกไฟล์รูปภาพ" };
   if (file.size > MAX_ORIGINAL_BYTES) return { ok: false, error: "ไฟล์ใหญ่เกิน 10 MB เลือกรูปอื่น" };
@@ -23,8 +23,8 @@ export async function resizeForUpload(file: File): Promise<{ ok: true; blob: Blo
   ctx.drawImage(bmp, 0, 0, w, h);
   bmp.close();
   const toBlob = (type: string, q: number) => new Promise<Blob | null>((r) => canvas.toBlob(r, type, q));
-  let blob = await toBlob("image/webp", 0.8);
-  if (!blob || blob.type !== "image/webp") blob = await toBlob("image/jpeg", 0.8); // Safari may not encode WebP
+  let blob = await toBlob("image/webp", 0.78);
+  if (!blob || blob.type !== "image/webp") blob = await toBlob("image/jpeg", 0.78); // Safari may not encode WebP
   if (!blob) return { ok: false, error: "ย่อรูปไม่สำเร็จ" };
   return { ok: true, blob };
 }

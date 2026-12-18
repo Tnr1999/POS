@@ -45,7 +45,7 @@ function CountBadge({ n, what = "เมนูใกล้หมดหรือ�
   return <span className="num absolute -right-1.5 -top-1.5 grid h-[1.125rem] min-w-[1.125rem] place-items-center rounded-full bg-[#d32f2f] px-1 text-[0.6875rem] font-bold leading-none text-white ring-2 ring-rail"><span aria-hidden="true">{n > 99 ? "99+" : n}</span><span className="sr-only">{what} {n} รายการ</span></span>;
 }
 
-/** Dishes waiting to be carried out (shop only), refreshed every few seconds while the tab is visible. */
+/** Dishes waiting to be carried out (shop only), refreshed every 10 seconds while the tab is visible. */
 function useServeCount(on: boolean) {
   const [n, setN] = useState(0);
   useEffect(() => {
@@ -59,7 +59,7 @@ function useServeCount(on: boolean) {
       } catch { /* offline: keep the last number */ }
     };
     void tick();
-    const id = setInterval(tick, 6000);
+    const id = setInterval(tick, 10000);
     const vis = () => void tick();
     document.addEventListener("visibilitychange", vis);
     return () => { stop = true; clearInterval(id); document.removeEventListener("visibilitychange", vis); };

@@ -11,9 +11,10 @@ type Versioned = { v?: string };
  *  - sends the last version it saw, so the server can answer "unchanged" cheaply;
  *  - every request has a timeout, and only one is ever in flight;
  *  - backs off after failures (up to 8x) and reports `stale` so the UI can say so;
+ *  - an optional `merge(prev, next)` lets a screen keep what a slim answer left out;
  *  - `refresh()` forces a full re-read (call it right after a mutation).
  */
-export function useLive<T extends Versioned>(url: string, initial: T, intervalMs = 4000) {
+export function useLive<T extends Versioned>(url: string, initial: T, intervalMs = 4000, merge?: (prev: T, next: T) => T) {
   const [data, setData] = useState<T>(initial);
   const [stale, setStale] = useState(false);
   const version = useRef<string | undefined>(initial.v);
@@ -47,7 +48,7 @@ export function useLive<T extends Versioned>(url: string, initial: T, intervalMs
         setStale(false);
         if (!body.unchanged) {
           version.current = body.v;
-          setData(body);
+          setData((prev) => (merge ? merge(prev, body) : body));
         }
       } catch {
         // An abort we caused by forcing a newer request is not a failure.
@@ -59,7 +60,7 @@ export function useLive<T extends Versioned>(url: string, initial: T, intervalMs
         if (inflight.current === ac) inflight.current = null;
       }
     },
-    [url, router],
+    [url, router, merge], // `merge` must be a stable function (declared outside the component)
   );
 
   useEffect(() => {
