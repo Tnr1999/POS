@@ -9,7 +9,7 @@
 export type Role = "OWNER" | "STAFF";
 /** Where a signed-in person may work. Owners always have ALL. KITCHEN = the shop, kitchen queue only (no till, no bills). */
 export type Area = "ALL" | "SHOP" | "EVENT" | "KITCHEN";
-export type Session = { role: Role; area: Area; staffId: string | null; name: string | null };
+export type Session = { role: Role; area: Area; staffId: string | null; name: string | null; /** which sign-in of this person the cookie belongs to */ sid?: string | null };
 export const SESSION_COOKIE = "pos_session";
 export const SESSION_TTL_SECONDS = 60 * 60 * 24 * 7; // a week on a shared tablet
 
@@ -62,12 +62,12 @@ export async function signSession(
   role: Role,
   secret = authSecret(),
   now = Date.now(),
-  who?: { id: string; name: string; area: Area },
+  who?: { id: string; name: string; area: Area; sid?: string | null },
   ttlSeconds = SESSION_TTL_SECONDS,
 ): Promise<string> {
   const payload = enc.encode(JSON.stringify({
     r: role, e: Math.floor(now / 1000) + ttlSeconds,
-    ...(who ? { a: who.area, i: who.id, n: who.name } : {}),
+    ...(who ? { a: who.area, i: who.id, n: who.name, ...(who.sid ? { s: who.sid } : {}) } : {}),
   }));
   return `${b64uEncode(payload)}.${b64uEncode(await hmac(secret, payload))}`;
 }
@@ -85,11 +85,11 @@ export async function verifySessionFull(
   if (!payload || !sig) return null;
   if (!bytesEqual(await hmac(secret, payload), sig)) return null;
   try {
-    const { r, e, a, i, n } = JSON.parse(new TextDecoder().decode(payload)) as Record<string, unknown>;
+    const { r, e, a, i, n, s: sid } = JSON.parse(new TextDecoder().decode(payload)) as Record<string, unknown>;
     if (typeof e !== "number" || e * 1000 < now) return null;
     if (r !== "OWNER" && r !== "STAFF") return null;
     const area: Area = r === "OWNER" ? "ALL" : a === "SHOP" || a === "EVENT" || a === "KITCHEN" ? a : "ALL";
-    return { role: r, area, staffId: typeof i === "string" ? i : null, name: typeof n === "string" ? n : null };
+    return { role: r, area, staffId: typeof i === "string" ? i : null, name: typeof n === "string" ? n : null, ...(typeof sid === "string" ? { sid } : {}) };
   } catch {
     return null;
   }

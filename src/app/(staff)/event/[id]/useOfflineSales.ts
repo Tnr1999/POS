@@ -93,5 +93,11 @@ export function useOfflineSales(boothId: string, onSynced: () => void, lockedDev
     void syncOnce();
   }, [boothId, syncOnce]);
 
-  return { queue, synced, online, syncing, enqueue, retry, deviceNo, setDeviceNo: saveDeviceNo, acknowledge: () => acknowledgeSynced(boothId) };
+  /** Hand in whatever is waiting, then resolve (used just before this device is sent to the login page). */
+  const flush = useCallback(async () => {
+    for (let i = 0; i < 40 && busy.current; i++) await new Promise((r) => setTimeout(r, 500));
+    await syncOnce();
+  }, [syncOnce]);
+
+  return { flush, queue, synced, online, syncing, enqueue, retry, deviceNo, setDeviceNo: saveDeviceNo, acknowledge: () => acknowledgeSynced(boothId) };
 }

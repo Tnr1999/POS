@@ -143,6 +143,8 @@ model Staff {
   createdAt DateTime @default(now())
   // Booth offline slips start with this number (1-9), so two sellers offline together never issue the same slip. Null = none yet.
   deviceNo  Int?     @unique
+  // Booth sellers (those with a deviceNo) may be signed in on one device at a time: the id of the current sign-in.
+  sessionId String?
 }
 
 // Append-only trail of sensitive actions. Names are copied in, so it still reads right after a rename.

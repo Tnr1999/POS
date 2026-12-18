@@ -190,3 +190,21 @@ describe("seller device numbers", () => {
     expect((await staff.deviceNumbers(c.id)).mine).toBe(1);
   });
 });
+
+describe("one device per seller", () => {
+  it("a newer sign-in replaces the older one; shop-only people and the owner password are not affected", async () => {
+    const staff = await import("@/server/staff");
+    const a = await staff.createStaff("เอ", "111111", "STAFF", "EVENT");
+    const shop = await staff.createStaff("ร้าน", "222222", "STAFF", "SHOP");
+    const first = await staff.beginStaffSession(a.id);
+    expect(first).toBeTruthy();
+    expect(await staff.stillActive(a.id, first)).not.toBeNull();
+    const second = await staff.beginStaffSession(a.id); // signs in on another device
+    expect(second).not.toBe(first);
+    expect(await staff.stillActive(a.id, first)).toBeNull(); // the old device is out...
+    expect(await staff.stillActive(a.id, first, true)).not.toBeNull(); // ...but its cookie is still recognisable, to hand in offline sales
+    expect(await staff.stillActive(a.id, second)).not.toBeNull();
+    expect(await staff.beginStaffSession(shop.id)).toBeNull(); // no device number: no limit
+    expect(await staff.stillActive(shop.id, null)).not.toBeNull();
+  });
+});

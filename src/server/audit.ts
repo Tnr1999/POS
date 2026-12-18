@@ -4,7 +4,7 @@ import { addDays, dayStart, todayInShop } from "./reports";
 
 /** Who did it. `id` is null for the owner signed in with the shop password; `name` null when nobody is named. */
 export type Actor = { id: string | null; name: string | null };
-export type AuditAction = "VOID" | "REFUND" | "CANCEL_ORDER" | "CANCEL_ITEM" | "DISCOUNT" | "OFFLINE_REPRICED" | "OFFLINE_OVERSELL" | "OFFLINE_DUP_TICKET" | "OFFLINE_SALE";
+export type AuditAction = "VOID" | "REFUND" | "CANCEL_ORDER" | "CANCEL_ITEM" | "DISCOUNT" | "OFFLINE_REPRICED" | "OFFLINE_OVERSELL" | "OFFLINE_DUP_TICKET" | "OFFLINE_SALE" | "OFFLINE_OTHER_DEVICE";
 
 /** What a person recognises a bill by: queue label at a booth, the table (or takeaway number) in the restaurant. */
 export async function orderLabel(tx: Tx, orderId: string): Promise<{ label: string; boothId: string | null }> {

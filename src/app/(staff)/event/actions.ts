@@ -4,7 +4,8 @@ import { z } from "zod";
 import { explain, isDomainError } from "@/server/errors";
 import { saveBoothClose } from "@/server/closing";
 import { boothSale, voidBoothOrder } from "@/server/orders";
-import { requireRole } from "@/server/session";
+import { canWorkIn } from "@/lib/auth";
+import { currentSession, replacedSession, requireRole } from "@/server/session";
 import { auditActor, whoForAction } from "@/server/who";
 
 export type Result<T = object> = ({ ok: true } & T) | { ok: false; error: string };
@@ -32,12 +33,19 @@ const sale = z.object({
 }).refine((v) => v.method || v.payments, "method");
 
 export async function boothSaleAction(input: unknown): Promise<Result<{ orderId: string; queueLabel: string; total: number; change: number; duplicate: boolean; notice?: string }> | { ok: false; error: string; code: string }> {
-  await requireRole("STAFF", "EVENT");
   const p = sale.safeParse(input);
+  // A seller can be signed in on one device at a time. A device that sold offline before it heard about a newer login elsewhere
+  // may still hand in THOSE sales (the money was taken): they are booked under the right person and flagged. Nothing else is allowed.
+  let late: { id: string; name: string } | null = null;
+  if (p.success && p.data.offline && !(await currentSession())) {
+    const r = await replacedSession();
+    if (r?.staffId && r.name && canWorkIn(r.area, "EVENT")) late = { id: r.staffId, name: r.name };
+  }
+  if (!late) await requireRole("STAFF", "EVENT");
   if (!p.success) return { ok: false, error: "ข้อมูลไม่ถูกต้อง" };
   try {
-    const who = await whoForAction();
-    const r = await boothSale({ ...p.data, soldBy: who, by: await auditActor() });
+    const who = late ?? (await whoForAction());
+    const r = await boothSale({ ...p.data, soldBy: who, by: late ?? (await auditActor()), ...(late ? { fromReplacedLogin: true } : {}) });
     return { ok: true, orderId: r.orderId, queueLabel: r.queueLabel, total: r.total, change: r.change, duplicate: r.duplicate, ...(r.notice ? { notice: r.notice } : {}) };
   } catch (e) {
     if (!isDomainError(e)) console.error("booth sale failed", e);

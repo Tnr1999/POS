@@ -1,4 +1,5 @@
 import "server-only";
+import { randomUUID } from "node:crypto";
 import { checkPin, hashPin, PIN_PATTERN } from "@/lib/pin";
 import { hit, resetLimit } from "@/lib/rateLimit";
 import { prisma } from "./db";
@@ -125,8 +126,22 @@ export async function verifyPin(pin: string, key: string): Promise<Person> {
   return found;
 }
 
-/** Still an active person, and what they may do now? (A cookie must stop working once the owner switches someone off.) */
-export async function stillActive(id: string): Promise<Person | null> {
-  const p = await prisma.staff.findFirst({ where: { id, active: true }, select: { id: true, name: true, role: true, area: true } });
-  return p ? { id: p.id, name: p.name, role: asRole(p.role), area: asArea(p.area) } : null;
+/**
+ * A booth seller (someone with a device number) is signed in on ONE device at a time: signing in again anywhere makes every
+ * earlier sign-in stale. Returns the id to put in the new cookie, or null for people this rule does not apply to.
+ */
+export async function beginStaffSession(id: string): Promise<string | null> {
+  const p = await prisma.staff.findUnique({ where: { id }, select: { deviceNo: true } });
+  if (!p || p.deviceNo === null) return null;
+  const sid = randomUUID();
+  await prisma.staff.update({ where: { id }, data: { sessionId: sid } });
+  return sid;
+}
+
+/** Still an active person, and what they may do now? (A cookie must stop working once the owner switches someone off, or once a newer sign-in on another device replaced it.) */
+export async function stillActive(id: string, sid?: string | null, allowReplaced = false): Promise<Person | null> {
+  const p = await prisma.staff.findFirst({ where: { id, active: true }, select: { id: true, name: true, role: true, area: true, deviceNo: true, sessionId: true } });
+  if (!p) return null;
+  if (!allowReplaced && p.deviceNo !== null && p.sessionId !== null && (sid ?? null) !== p.sessionId) return null;
+  return { id: p.id, name: p.name, role: asRole(p.role), area: asArea(p.area) };
 }

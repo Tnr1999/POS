@@ -13,7 +13,7 @@ import { dateTime } from "@/lib/time";
 import type { ReportArea } from "@/server/reports";
 import { Badge, PageContainer } from "@/components/ui";
 
-const AUDIT_LABEL: Record<string, string> = { VOID: "ยกเลิกบิล", REFUND: "คืนเงิน", CANCEL_ORDER: "ยกเลิกออเดอร์", CANCEL_ITEM: "ยกเลิกรายการ", DISCOUNT: "ให้ส่วนลด", OFFLINE_OVERSELL: "ขายเกินสต็อกตอนออฟไลน์", OFFLINE_REPRICED: "บันทึกบิลออฟไลน์ตามราคาที่เก็บ", OFFLINE_DUP_TICKET: "เลขใบซ้ำ (ออฟไลน์)" };
+const AUDIT_LABEL: Record<string, string> = { VOID: "ยกเลิกบิล", REFUND: "คืนเงิน", CANCEL_ORDER: "ยกเลิกออเดอร์", CANCEL_ITEM: "ยกเลิกรายการ", DISCOUNT: "ให้ส่วนลด", OFFLINE_OVERSELL: "ขายเกินสต็อกตอนออฟไลน์", OFFLINE_REPRICED: "บันทึกบิลออฟไลน์ตามราคาที่เก็บ", OFFLINE_DUP_TICKET: "เลขใบซ้ำ (ออฟไลน์)", OFFLINE_OTHER_DEVICE: "ขายจากเครื่องที่ถูกออกจากระบบ (ออฟไลน์)" };
 
 const ymd = /^\d{4}-\d{2}-\d{2}$/;
 

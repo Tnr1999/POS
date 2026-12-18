@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useNow } from "@/lib/useNow";
 import { QrSvg } from "@/components/QrSvg";
 import { Keypad } from "@/components/Keypad";
@@ -56,8 +56,10 @@ function mergeBooth(prev: Initial, next: Initial): Initial {
 }
 
 export function BoothPos({ initial, shop, sellerName, staffDeviceNo, takenDeviceNos }: { initial: Initial; shop: ShopPay; sellerName: string | null; /** the signed-in seller's own number (set by the owner), if any */ staffDeviceNo: number | null; /** numbers held by sellers: a device without a seller must not pick one of these */ takenDeviceNos: number[] }) {
-  const { data: live, stale, refresh } = useLive<Initial>(`/api/live/booth/${initial.booth.id}`, initial, 3000, mergeBooth);
+  const flushRef = useRef<() => Promise<void>>(undefined);
+  const { data: live, stale, refresh } = useLive<Initial>(`/api/live/booth/${initial.booth.id}`, initial, 3000, mergeBooth, () => flushRef.current?.());
   const offline = useOfflineSales(initial.booth.id, () => { void refresh(); }, staffDeviceNo);
+  useEffect(() => { flushRef.current = offline.flush; });
   // Sales saved offline on this device are not in the server's stock yet: take them off everywhere on screen, so one device can't sell the same unit twice.
   const data = useMemo(() => {
     const parked = pendingQty(offline.queue);
