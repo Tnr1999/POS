@@ -73,7 +73,8 @@ export function LoginForm({ next }: { next: string }) {
       </div>
       <p role="alert" className="mt-2 min-h-6 text-center text-sm font-semibold text-chili-deep short:mt-1 short:min-h-5">{error}</p>
 
-      <div className="mx-auto grid max-w-xs grid-cols-3 gap-2 short:gap-1.5">
+      <div className="mx-auto w-full max-w-xs">
+      <div className="grid grid-cols-3 gap-2 short:gap-1.5">
         {keys.map((k) =>
           k === "clear" ? (
             <button key={k} type="button" className="btn btn-quiet !min-h-14 short:!min-h-11 [@media(max-height:599px)_and_(orientation:portrait)]:!min-h-12 text-base" onClick={() => setPin("")} disabled={pending || pin.length === 0}>ล้าง</button>
@@ -85,10 +86,11 @@ export function LoginForm({ next }: { next: string }) {
         )}
       </div>
 
-      <button type="button" className="btn btn-brand btn-lg mx-auto mt-3 w-full max-w-xs short:mt-2 short:!min-h-11 [@media(max-height:599px)_and_(orientation:portrait)]:mt-2 [@media(max-height:599px)_and_(orientation:portrait)]:!min-h-12" onClick={() => submit(pin)} disabled={pending || pin.length < MIN} aria-busy={pending}>
+      <button type="button" className="btn btn-brand btn-lg mt-3 w-full short:mt-2 short:!min-h-11 [@media(max-height:599px)_and_(orientation:portrait)]:mt-2 [@media(max-height:599px)_and_(orientation:portrait)]:!min-h-12" onClick={() => submit(pin)} disabled={pending || pin.length < MIN} aria-busy={pending}>
         {pending ? "กำลังเข้า…" : "ยืนยัน"}
       </button>
-      <button type="button" className="btn btn-quiet mx-auto mt-1 w-full max-w-xs short:mt-0" onClick={() => setMode("password")}>ใช้รหัสผ่านร้านแทน</button>
+      <button type="button" className="btn btn-quiet mt-1 w-full short:mt-0" onClick={() => setMode("password")}>ใช้รหัสผ่านร้านแทน</button>
+      </div>
     </div>
   );
 }

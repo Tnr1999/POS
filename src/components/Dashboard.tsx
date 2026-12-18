@@ -8,7 +8,7 @@ const METHOD = { CASH: "เงินสด", PROMPTPAY: "พร้อมเพ�
 /** Section card used by the whole dashboard. */
 export function Panel({ title, aside, children, className = "" }: { title: string; aside?: React.ReactNode; children: React.ReactNode; className?: string }) {
   return (
-    <section className={`card p-4 md:p-5 ${className}`}>
+    <section className={`card min-w-0 p-4 md:p-5 ${className}`}>
       <div className="flex items-baseline justify-between gap-3">
         <h2 className="text-lg font-semibold">{title}</h2>
         {aside && <span className="text-sm text-ink-faint">{aside}</span>}

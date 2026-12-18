@@ -144,7 +144,7 @@ export function BoothPos({ initial, shop, sellerName }: { initial: Initial; shop
           ) : shown.length === 0 ? (
             <p className="mt-8 text-center text-ink-faint">ไม่พบเมนูที่ค้นหา</p>
           ) : (
-            <ul className={menuGridClass(true)}>
+            <ul className={`mt-3 ${menuGridClass(true)}`}>
               {shown.map((it) => {
                 const n = inCart(it.id);
                 return (

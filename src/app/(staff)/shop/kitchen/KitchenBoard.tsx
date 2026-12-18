@@ -108,12 +108,12 @@ export function KitchenBoard({ initial }: { initial: Initial }) {
           {total > 0 && <span className="num grid h-6 min-w-6 place-items-center rounded-full bg-chili px-2 text-xs font-semibold text-white" aria-label={`ค้าง ${total} จาน`}>{total}</span>}
           <p className="hidden text-sm text-ink-faint lg:block">เรียงเก่าสุดก่อน แตะ เสร็จ แล้วจานส่งไปที่เด็กเสิร์ฟ</p>
           <span className="mr-auto" />
-          <div className="hscroll flex gap-2 overflow-x-auto" role="group" aria-label="สถานี">
+          <div className="hscroll flex gap-2 overflow-x-auto max-lg:order-3 max-lg:basis-full" role="group" aria-label="สถานี">
             {([["ALL", "ทั้งหมด"], ["KITCHEN", STATION_TEXT.KITCHEN], ["BAR", STATION_TEXT.BAR]] as const).map(([k, label]) => (
               <button key={k} type="button" className="chip" aria-pressed={station === k} onClick={() => setStation(k)}>{label}</button>
             ))}
           </div>
-          <button className={`btn btn-sm ${sound ? "btn-brand" : ""}`} onClick={() => { setSound((s) => !s); if (!sound) chime(); }} aria-pressed={sound} aria-label={`เสียงเตือน ${sound ? "เปิด" : "ปิด"}`}>
+          <button className={`btn btn-sm max-lg:order-2 ${sound ? "btn-brand" : ""}`} onClick={() => { setSound((s) => !s); if (!sound) chime(); }} aria-pressed={sound} aria-label={`เสียงเตือน ${sound ? "เปิด" : "ปิด"}`}>
             {sound ? <IconSound width={20} height={20} /> : <IconSoundOff width={20} height={20} />}
             <span className="max-sm:hidden">เสียงเตือน {sound ? "เปิด" : "ปิด"}</span>
           </button>
