@@ -16,8 +16,8 @@ import type { CustomerData } from "@/server/live";
 type Cart = Record<string, { qty: number; note: string }>;
 type Live = CustomerData & { v?: string };
 
-export function CustomerApp({ token, shopName, menu, initial, extras }: { token: string; shopName: string; menu: Menu; initial: CustomerData; extras: boolean }) {
-  const { data, stale, refresh } = useLive<Live>(`/api/live/t/${token}`, initial, 5000);
+export function CustomerApp({ token, shopName, menu, initial, extras }: { token: string; shopName: string; menu: Menu; initial: Live; extras: boolean }) {
+  const { data, stale, refresh } = useLive<Live>(`/api/live/t/${token}`, initial, 10000);
   // Phones: the menu, or the order tracker (a page of its own, not a tab). Wide screens show both, with the cart/tracker on the right.
   const [view, setView] = useState<"menu" | "track">("menu");
   const [side, setSide] = useState<"cart" | "order">(initial.order?.items.length ? "order" : "cart");

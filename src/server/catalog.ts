@@ -2,7 +2,7 @@ import "server-only";
 import { randomBytes } from "node:crypto";
 import type { OptionGroup } from "@/lib/options";
 import { LOW_STOCK } from "@/lib/stock";
-import type { Station } from "@/generated/prisma/client";
+import { Prisma, type StockReason, type Station } from "@/generated/prisma/client";
 import { prisma } from "./db";
 import { DomainError } from "./errors";
 
@@ -97,18 +97,13 @@ export async function stockOverview(area: Area) {
     orderBy: [{ stock: "asc" }, { name: "asc" }],
     select: { id: true, name: true, stock: true, active: true, booth: { select: { name: true } } },
   });
-  // History is read per item (newest 8 each) so a quiet item never loses its entries to busy ones.
-  const perItem = await Promise.all(
-    items.map((it) =>
-      prisma.stockMovement.findMany({
-        where: { menuItemId: it.id },
-        orderBy: { createdAt: "desc" },
-        take: 8,
-        select: { id: true, menuItemId: true, reason: true, delta: true, balance: true, note: true, createdAt: true },
-      }),
-    ),
-  );
-  const movements = perItem.flat();
+  // History: the newest 8 entries of EACH item in one query (a quiet item never loses its entries to busy ones).
+  const ids = items.map((i) => i.id);
+  const movements = ids.length === 0 ? [] : (await prisma.$queryRaw<{ id: string; menuItemId: string; reason: StockReason; delta: number; balance: number; note: string | null; createdAt: Date }[]>`
+    SELECT id, "menuItemId", reason::text AS reason, delta, balance, note, "createdAt" FROM (
+      SELECT *, row_number() OVER (PARTITION BY "menuItemId" ORDER BY "createdAt" DESC, id DESC) AS rn
+      FROM "StockMovement" WHERE "menuItemId" IN (${Prisma.join(ids)})
+    ) t WHERE rn <= 8 ORDER BY "createdAt" DESC`);
   return { items, movements };
 }
 

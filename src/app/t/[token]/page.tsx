@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { listMenu } from "@/server/catalog";
-import { customerData } from "@/server/live";
+import { customerData, customerVersion } from "@/server/live";
 import { getShop } from "@/server/shop";
 import { CustomerApp } from "./CustomerApp";
 
@@ -9,7 +9,8 @@ export const dynamic = "force-dynamic";
 
 export default async function CustomerPage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
-  const live = await customerData(token.slice(0, 64));
+  const v = await customerVersion(token.slice(0, 64));
+  const live = v === null ? null : await customerData(token.slice(0, 64));
 
   if (!live) {
     return (
@@ -48,7 +49,7 @@ export default async function CustomerPage({ params }: { params: Promise<{ token
         token={token}
         shopName={shop.name}
         menu={menu}
-        initial={live}
+        initial={{ ...live, v: v ?? undefined }}
         extras={shop.serviceBp > 0}
       />
     </div>

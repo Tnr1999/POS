@@ -9,27 +9,33 @@ import { dayStart, todayInShop } from "./reports";
  * sold without touching this booth's orders.
  */
 export async function boothVersion(boothId: string): Promise<string> {
-  const [o, n, st, booth] = await Promise.all([
+  const [o, n, st, booth, menu] = await Promise.all([
     prisma.order.aggregate({ where: { boothId }, _max: { updatedAt: true } }),
     prisma.order.count({ where: { boothId } }),
     prisma.menuItem.aggregate({ where: { boothId, active: true }, _sum: { stock: true }, _count: true }),
     prisma.booth.findUnique({ where: { id: boothId }, select: { active: true, name: true, prefix: true } }),
+    menuHash(boothId),
   ]);
-  return [o._max.updatedAt?.getTime() ?? 0, n, st._sum.stock ?? 0, st._count, booth?.active ? 1 : 0, booth?.name, booth?.prefix].join(".");
+  // The menu fingerprint is always the LAST part: the route reads it back to tell "only sales changed" from "the menu changed".
+  return [o._max.updatedAt?.getTime() ?? 0, n, st._sum.stock ?? 0, st._count, booth?.active ? 1 : 0, booth?.name, booth?.prefix, menu].join(".");
 }
 
-export async function boothData(boothId: string) {
-  const booth = await prisma.booth.findUnique({ where: { id: boothId }, select: { id: true, name: true, prefix: true, active: true } });
-  if (!booth) return null;
-  const since = dayStart(todayInShop());
+/** Fingerprint of everything on the menu screen EXCEPT stock (name, price, photo, options, order, category), so an edit reaches every device. */
+async function menuHash(boothId: string): Promise<string> {
+  const r = await prisma.$queryRaw<{ h: string }[]>`
+    SELECT md5(COALESCE(string_agg(concat_ws('|', m.id, m.name, m.price, m."imageUrl", m.options::text, m.sort, m."trackStock", c.id, c.name), ';' ORDER BY m.id), '')) AS h
+    FROM "MenuItem" m LEFT JOIN "Category" c ON c.id = m."categoryId" WHERE m."boothId" = ${boothId} AND m.active`;
+  return r[0]?.h ?? "";
+}
 
+export const menuPartOf = (v: string | null) => (v ? v.slice(v.lastIndexOf(".") + 1) : "");
+
+/** The part of the screen that changes with every sale: today's bills, the queue number, the latest bills. */
+async function salesPart(booth: { id: string; prefix: string }) {
+  const boothId = booth.id;
+  const since = dayStart(todayInShop());
   const queueDay = todayInShop();
-  const [items, recent, byMethod, lastQueue] = await Promise.all([
-    prisma.menuItem.findMany({
-      where: { boothId, active: true },
-      orderBy: [{ sort: "asc" }, { name: "asc" }],
-      select: { id: true, name: true, price: true, imageUrl: true, trackStock: true, stock: true, options: true, category: { select: { id: true, name: true } } },
-    }),
+  const [recent, byMethod, lastQueue] = await Promise.all([
     prisma.order.findMany({
       where: { boothId, status: "PAID", paidAt: { gte: since } },
       orderBy: { paidAt: "desc" },
@@ -43,15 +49,10 @@ export async function boothData(boothId: string) {
     prisma.order.aggregate({ where: { boothId, queueDay }, _max: { queueNo: true } }),
   ]);
 
-  const categories = new Map<string, string>();
-  for (const i of items) if (i.category) categories.set(i.category.id, i.category.name);
   const bills = byMethod.reduce((s, m) => s + m._count, 0);
   const total = byMethod.reduce((s, m) => s + (m._sum.total ?? 0), 0);
 
   return {
-    booth,
-    categories: [...categories].map(([id, name]) => ({ id, name })),
-    items: items.map((i) => ({ id: i.id, name: i.name, price: i.price, imageUrl: i.imageUrl, trackStock: i.trackStock, stock: i.stock, options: readOptions(i.options), categoryId: i.category?.id ?? null })),
     recent: recent.map((o) => ({
       id: o.id,
       label: `${booth.prefix}${o.queueNo ?? ""}`,
@@ -64,4 +65,45 @@ export async function boothData(boothId: string) {
     today: { bills, total, cash: byMethod.find((m) => m.payMethod === "CASH")?._sum.total ?? 0 },
   };
 }
+
+const boothRow = (boothId: string) => prisma.booth.findUnique({ where: { id: boothId }, select: { id: true, name: true, prefix: true, active: true } });
+
+export async function boothData(boothId: string) {
+  const booth = await boothRow(boothId);
+  if (!booth) return null;
+  const [items, sales] = await Promise.all([
+    prisma.menuItem.findMany({
+      where: { boothId, active: true },
+      orderBy: [{ sort: "asc" }, { name: "asc" }],
+      select: { id: true, name: true, price: true, imageUrl: true, trackStock: true, stock: true, options: true, category: { select: { id: true, name: true } } },
+    }),
+    salesPart(booth),
+  ]);
+  const categories = new Map<string, string>();
+  for (const i of items) if (i.category) categories.set(i.category.id, i.category.name);
+  return {
+    booth,
+    categories: [...categories].map(([id, name]) => ({ id, name })),
+    items: items.map((i) => ({ id: i.id, name: i.name, price: i.price, imageUrl: i.imageUrl, trackStock: i.trackStock, stock: i.stock, options: readOptions(i.options), categoryId: i.category?.id ?? null })),
+    ...sales,
+  };
+}
 export type BoothData = NonNullable<Awaited<ReturnType<typeof boothData>>>;
+
+/**
+ * The polling answer. A device that already holds this menu (`menuSame`) gets no menu at all - only each item's
+ * stock and the sales part - so a busy booth stops re-sending photos' URLs and option lists on every sale.
+ */
+export async function boothDataSlim(boothId: string, menuSame: boolean) {
+  if (!menuSame) {
+    const d = await boothData(boothId);
+    return d && { ...d, menuSame: false as const, stock: undefined };
+  }
+  const booth = await boothRow(boothId);
+  if (!booth) return null;
+  const [stock, sales] = await Promise.all([
+    prisma.menuItem.findMany({ where: { boothId, active: true }, select: { id: true, stock: true } }),
+    salesPart(booth),
+  ]);
+  return { booth, categories: [], items: [], ...sales, menuSame: true as const, stock: Object.fromEntries(stock.map((i) => [i.id, i.stock])) };
+}

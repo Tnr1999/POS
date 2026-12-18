@@ -42,8 +42,16 @@ function shopClock(ms: number) {
 }
 type Done = { orderId: string; queueLabel: string; total: number; change: number };
 
+/** A slim answer ("menuSame") leaves the menu out and sends only each item's stock: put the held menu back and apply the new stock. */
+function mergeBooth(prev: Initial, next: Initial): Initial {
+  const slim = next as Initial & { menuSame?: boolean; stock?: Record<string, number> };
+  if (!slim.menuSame || !slim.stock) return next;
+  const stock = slim.stock;
+  return { ...next, categories: prev.categories, items: prev.items.map((i) => ({ ...i, stock: stock[i.id] ?? i.stock })) };
+}
+
 export function BoothPos({ initial, shop, sellerName }: { initial: Initial; shop: ShopPay; sellerName: string | null }) {
-  const { data, stale, refresh } = useLive<Initial>(`/api/live/booth/${initial.booth.id}`, initial, 3000);
+  const { data, stale, refresh } = useLive<Initial>(`/api/live/booth/${initial.booth.id}`, initial, 3000, mergeBooth);
   // this device now "belongs" to this booth: the picker and the summary tab jump straight back here
   useEffect(() => { rememberBooth({ id: initial.booth.id, name: initial.booth.name }); }, [initial.booth.id, initial.booth.name]);
   const [cart, setCart] = useState<Cart>({});

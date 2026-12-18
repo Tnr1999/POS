@@ -17,9 +17,10 @@ export async function liveVersion(): Promise<string> {
     prisma.order.aggregate({ _max: { updatedAt: true } }),
     prisma.orderItem.aggregate({ _max: { updatedAt: true } }),
     prisma.order.count({ where: { status: "OPEN" } }),
-    prisma.table.count(),
+    // A fingerprint of the table list itself, so renaming or re-ordering a table reaches every device (a few dozen rows at most).
+    prisma.$queryRaw<{ h: string }[]>`SELECT md5(COALESCE(string_agg(concat_ws('|', id, name, sort), ';' ORDER BY id), '')) AS h FROM "Table"`,
   ]);
-  return [o._max.updatedAt?.getTime() ?? 0, i._max.updatedAt?.getTime() ?? 0, open, tables].join(".");
+  return [o._max.updatedAt?.getTime() ?? 0, i._max.updatedAt?.getTime() ?? 0, open, tables[0]?.h ?? ""].join(".");
 }
 
 const itemSelect = {
@@ -73,6 +74,21 @@ export async function kitchenData() {
 }
 export type KitchenData = Awaited<ReturnType<typeof kitchenData>>;
 export type KitchenItem = KitchenData["items"][number];
+
+/**
+ * Cheap fingerprint of what `customerData` would return, so a diner's phone that polls with the last one it saw
+ * gets "unchanged" instead of the whole payload. Null = no such table.
+ */
+export async function customerVersion(token: string): Promise<string | null> {
+  const table = await prisma.table.findUnique({ where: { token }, select: { id: true, name: true } });
+  if (!table) return null;
+  const [order, items, stock] = await Promise.all([
+    prisma.order.findFirst({ where: { tableId: table.id, status: "OPEN" }, select: { id: true } }),
+    prisma.orderItem.aggregate({ where: { order: { tableId: table.id, status: "OPEN" } }, _max: { updatedAt: true }, _count: true }),
+    prisma.$queryRaw<{ h: string }[]>`SELECT md5(COALESCE(string_agg(id || ':' || stock, ',' ORDER BY id), '')) AS h FROM "MenuItem" WHERE active AND "trackStock"`,
+  ]);
+  return [table.name, order?.id ?? "-", items._max.updatedAt?.getTime() ?? 0, items._count, stock[0]?.h ?? ""].join(".");
+}
 
 /** What a customer at a table may see: their table's open bill and live stock. */
 export async function customerData(token: string) {
