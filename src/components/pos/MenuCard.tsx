@@ -13,16 +13,20 @@ type Cat = { id: string; name: string; station?: string | null };
  * One dish on the till, kept short so a phone shows a dozen: a photo (or a food icon) in a small tile, the name and the price.
  * Selecting it rings it in the brand colour with a count badge; a stock tag says when it is running out.
  */
-const TINTS = ["bg-brand-wash text-brand-deep", "bg-sun-wash text-mustard", "bg-herb-wash text-herb", "bg-info-wash text-info"];
-const CARD_SHADOW = "shadow-[0_1px_3px_rgb(47_39_32/.14),0_2px_8px_-2px_rgb(47_39_32/.10)]";
+export const TINTS = ["bg-brand-wash text-brand-deep", "bg-sun-wash text-mustard", "bg-herb-wash text-herb", "bg-info-wash text-info"];
+/** the tint (soft fill + ink colour) a category wears when a dish has no picture */
+export function tintFor(categories: { id: string }[], categoryId?: string | null) {
+  const i = categoryId ? categories.findIndex((c) => c.id === categoryId) : -1;
+  return TINTS[Math.max(i, 0) % TINTS.length];
+}
+export const CARD_SHADOW = "shadow-[0_1px_3px_rgb(47_39_32/.14),0_2px_8px_-2px_rgb(47_39_32/.10)]";
 
 export function MenuCard({ item, qty, hint, maxed, onAdd, categories = [], photo = false, cafe = false }: { item: CardItem; qty: number; hint?: string; maxed?: boolean; onAdd: () => void; categories?: Cat[]; /** shop-only look: softer 14px tile, round count badge, stock tag bottom-right */ cafe?: boolean; /** photo mode: a 4:3 picture on top of every card (a food icon stands in when there is none) */ photo?: boolean }) {
   const out = item.trackStock && item.stock <= 0;
   const low = !out && item.trackStock && isLow(item.stock);
   if (photo) {
-    const catOf = item.categoryId ? categories.find((c) => c.id === item.categoryId) : undefined;
-    // no picture: the category's own tint with its big food icon, so every card keeps the same 4:3 slot
-    const tint = TINTS[(catOf ? categories.indexOf(catOf) : 0) % TINTS.length];
+        // no picture: the category's own tint with its big food icon, so every card keeps the same 4:3 slot
+    const tint = tintFor(categories, item.categoryId);
     return (
       <button
         className={`relative flex h-full w-full flex-col overflow-hidden ${cafe ? "rounded-[14px]" : "rounded-lg"} bg-slip text-left transition-[transform] duration-150 ease-out active:scale-[.98] disabled:cursor-not-allowed ${cafe ? `${CARD_SHADOW} ${out ? "text-ink-soft" : qty > 0 ? "ring-2 ring-brand" : ""}` : out ? "border border-dashed border-bd text-ink-soft" : qty > 0 ? "border border-brand ring-1 ring-brand" : "border border-line-strong hover:border-bd"}`}
