@@ -94,7 +94,7 @@ export function AreaShell({ area, role, shopName, userName, switchable = false, 
       {/* tablet / desktop rail */}
       <aside className="no-print sticky top-0 z-30 hidden h-dvh flex-col items-center overflow-y-auto border-r border-line bg-rail px-2 py-4 text-ink lg:flex lowh:py-2 short:flex short:px-1 short:py-2" aria-label={`${shopName} · ${AREA_NAME[area]}`}>
         <div className="mb-3 flex w-full flex-col items-center gap-1 text-center lowh:mb-2 short:mb-2 short:max-lg:hidden">
-          <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-sun text-onsun lowh:h-10 lowh:w-10" aria-hidden="true">{badge}</span>
+          <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-brand text-onbrand lowh:h-10 lowh:w-10" aria-hidden="true">{badge}</span>
           <span className="whitespace-nowrap text-[0.75rem] font-semibold leading-[1.45] short:max-lg:sr-only"><span className="block whitespace-nowrap">{AREA_NAME[area]}</span>{showShopName && <span className="hidden truncate text-xs font-normal text-ink-faint">{shopName}</span>}</span>
         </div>
         {otherArea && (
@@ -118,12 +118,6 @@ export function AreaShell({ area, role, shopName, userName, switchable = false, 
         </div>
       </aside>
 
-      {/* phone top bar: where you are + the account menu */}
-      <div className="no-print flex items-center justify-between gap-2 px-4 pt-3 lg:hidden short:hidden">
-        <span className="flex items-center gap-2 text-sm font-semibold text-ink-soft"><span className="grid h-8 w-8 place-items-center rounded-xl bg-sun text-onsun" aria-hidden="true">{area === "event" ? <IconTent width={18} height={18} /> : <IconPot width={18} height={18} />}</span>{AREA_NAME[area]}</span>
-        <AccountMenu name={me} roleLabel={owner ? "เจ้าของ" : "พนักงาน"} otherArea={otherArea} placement="top" />
-      </div>
-
       <div id="main" tabIndex={-1} className="min-w-0 pb-[calc(var(--nav-h)+1rem)] outline-none lg:pb-0 short:pb-0">{children}</div>
 
       {/* phone bottom bar: top-level screens only (six for an owner of the shop, with stock) */}
@@ -138,6 +132,7 @@ export function AreaShell({ area, role, shopName, userName, switchable = false, 
             </Link>
           );
         })}
+        <AccountMenu name={me} roleLabel={owner ? "เจ้าของ" : "พนักงาน"} otherArea={otherArea} placement="tab" />
       </nav>
     </div>
   );
