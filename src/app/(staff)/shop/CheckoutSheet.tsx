@@ -31,6 +31,8 @@ export function cashShortcuts(total: number): number[] {
 
 
 const NOTES: { v: number; bg: string }[] = [
+  { v: 2000, bg: "#4a6b32" },
+  { v: 5000, bg: "#3b5f8a" },
   { v: 10000, bg: "#c0392b" },
   { v: 50000, bg: "#6c3f8f" },
   { v: 100000, bg: "#7d6a55" },
@@ -178,10 +180,10 @@ export function CheckoutSheet({ order, latest, shop, onClose, onPaid, doneLabel 
         </section>
 
         {/* pay */}
-        <section aria-label="ชำระเงิน" className="card flex min-w-0 flex-col gap-3 p-[1.125rem] max-lg:order-1 lg:order-2">
+        <section aria-label="ชำระเงิน" className="card flex min-w-0 flex-col gap-2.5 p-4 max-lg:order-1 lg:order-2">
           <div className="text-center">
             <span className="text-sm text-ink-soft">ยอดที่ต้องชำระ</span>
-            <b className="num block text-[2.75rem] font-semibold leading-[1.2]">฿{baht(t.total)}</b>
+            <b className="num block text-[2.75rem] font-semibold leading-[1.15]">฿{baht(t.total)}</b>
           </div>
           {t.total === 0 && <p role="alert" className="text-center text-sm font-semibold text-chili-deep">ยอดสุทธิ ฿0 — เท่ากับไม่คิดเงิน ตรวจให้แน่ใจก่อนกดยืนยัน</p>}
           <div className="seg !flex w-full" role="group" aria-label="วิธีชำระ">
@@ -192,9 +194,9 @@ export function CheckoutSheet({ order, latest, shop, onClose, onPaid, doneLabel 
 
           {method === "CASH" && (
             <>
-              <div role="group" aria-label="รับเป็นแบงก์" className="grid grid-cols-4 gap-2">
+              <div role="group" aria-label="รับเป็นแบงก์" className="grid grid-cols-3 gap-2">
                 {notes.map((n) => (
-                  <button key={n.label} type="button" className="num flex h-[3.625rem] flex-col items-center justify-center rounded-xl text-base font-bold leading-[1.2] text-white" style={{ background: n.bg }} onClick={n.add} aria-label={n.label === "พอดี" ? "รับพอดี" : `เพิ่ม ${n.label} บาท`}>
+                  <button key={n.label} type="button" className="num flex h-[3.25rem] flex-col items-center justify-center rounded-xl text-base font-bold leading-[1.2] text-white" style={{ background: n.bg }} onClick={n.add} aria-label={n.label === "พอดี" ? "รับพอดี" : `เพิ่ม ${n.label} บาท`}>
                     {n.label}<small className="text-[0.6875rem] font-medium opacity-85">{n.sub}</small>
                   </button>
                 ))}
@@ -204,7 +206,7 @@ export function CheckoutSheet({ order, latest, shop, onClose, onPaid, doneLabel 
                 <input id="received" className={`field num !min-h-11 !flex-1 !border-0 !bg-transparent text-right text-[1.625rem] font-semibold placeholder:text-base placeholder:font-normal placeholder:text-ink-faint${activeRing("received")}`} inputMode="none" onFocus={() => setFocused("received")} placeholder="ไม่กรอก = รับพอดี" value={receivedText} onChange={(e) => setReceivedText(e.target.value)} />
                 <button type="button" className="min-h-11 px-1.5 text-[0.8125rem] font-semibold text-accent-deep" onClick={() => setReceivedText("")}>ล้าง</button>
               </div>
-              <div className="[&_button]:!min-h-12 [&_button]:!rounded-xl [&_button]:!border-0 [&_button]:!bg-paper [&_.grid]:!gap-2 [&_.grid]:!mt-0"><Keypad value={target === "discount" ? discountText : receivedText} onChange={target === "discount" ? setDiscountText : setReceivedText} allowDot={target === "discount"} /></div>
+              <div className="[&_button]:!min-h-11 [&_button]:!rounded-xl [&_button]:!border-0 [&_button]:!bg-paper [&_.grid]:!gap-1.5 [&_.grid]:!mt-0"><Keypad value={target === "discount" ? discountText : receivedText} onChange={target === "discount" ? setDiscountText : setReceivedText} allowDot={target === "discount"} /></div>
               <div aria-live="polite" className="px-1">
                 <div className="flex items-baseline justify-between">
                   <span className="text-sm text-ink-soft">{change >= 0 ? "เงินทอน" : "ยังขาดอีก"}</span>
