@@ -33,7 +33,7 @@ function cleanName(raw: string): string {
 }
 
 function cleanPin(pin: string): string {
-  if (!PIN_PATTERN.test(pin)) throw new DomainError("INVALID", "PIN ต้องเป็นตัวเลข 4–6 หลัก");
+  if (!PIN_PATTERN.test(pin)) throw new DomainError("INVALID", "PIN ต้องเป็นตัวเลข 6 หลัก");
   return pin;
 }
 

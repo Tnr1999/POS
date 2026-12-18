@@ -25,11 +25,13 @@ export function AddItemButton({ area, categories, booths }: { area: "shop" | "ev
 }
 
 /** Categories live behind one quiet button so the page is about the menu, not about its housekeeping. */
-export function CategoryManager({ categories, withStation, area }: { categories: Cat[]; withStation: boolean; area: "shop" | "event" }) {
+export function CategoryManager({ categories, withStation, area, compact = false }: { categories: Cat[]; withStation: boolean; area: "shop" | "event"; compact?: boolean }) {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <button type="button" className="btn btn-sm" onClick={() => setOpen(true)}>จัดการหมวดหมู่ · <span className="num">{categories.length}</span> หมวด</button>
+      {compact
+        ? <button type="button" className="min-h-11 whitespace-nowrap px-2 text-sm font-semibold text-brand-deep" onClick={() => setOpen(true)}>แก้หมวด</button>
+        : <button type="button" className="btn btn-sm" onClick={() => setOpen(true)}>จัดการหมวดหมู่ · <span className="num">{categories.length}</span> หมวด</button>}
       <Sheet open={open} onClose={() => setOpen(false)} title="จัดการหมวดหมู่">
         <div className="space-y-5">
           <p className="hint">ใช้ร่วมกันทั้งเมนูร้านและเมนูบูธ{area === "event" ? " (หมวดมีผลเมื่อบูธมีมากกว่า 1 หมวด)" : ""}</p>

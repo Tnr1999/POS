@@ -117,7 +117,7 @@ function ImageField({ k, itemId, url, setUrl, canUpload, busy, setBusy }: { k: s
     <div className="sm:col-span-2">
       <p className="label">รูปอาหาร (ไม่บังคับ)</p>
       {canUpload && (
-        <div className="max-w-[26.25rem]">
+        <div className="max-w-[18rem]">
           <div className="relative aspect-[4/3] w-full overflow-hidden rounded-lg border border-line-strong bg-paper-deep">
             {busy ? (
               <div className="absolute inset-0 grid place-content-center gap-3 px-8 text-center" role="status">
@@ -190,14 +190,15 @@ export function ItemForm({ area = "shop", categories, booths = [], item, default
       </div>
       <div>
         <label className="label" htmlFor={`p-${k}`}>ราคา (บาท)</label>
-        <input id={`p-${k}`} name="price" className="field num" inputMode="decimal" defaultValue={item ? satangToInput(item.price) : ""} placeholder="65" required />
+        <div className="relative"><span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-ink-faint" aria-hidden="true">฿</span><input id={`p-${k}`} name="price" className="field num !pl-9" inputMode="decimal" defaultValue={item ? satangToInput(item.price) : ""} placeholder="65" required /></div>
       </div>
       <div>
-        <label className="label" htmlFor={`c-${k}`}>หมวด</label>
-        <select id={`c-${k}`} name="categoryId" className="field" value={catId} onChange={(e) => setCatId(e.target.value)}>
-          <option value="">ไม่มีหมวด</option>
-          {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-        </select>
+        <p className="label" id={`c-${k}`}>หมวด</p>
+        <input type="hidden" name="categoryId" value={catId} />
+        <div className="flex flex-wrap gap-2" role="group" aria-labelledby={`c-${k}`}>
+          <button type="button" className="chip" aria-pressed={catId === ""} onClick={() => setCatId("")}>ไม่มีหมวด</button>
+          {categories.map((c) => <button key={c.id} type="button" className="chip" aria-pressed={catId === c.id} onClick={() => setCatId(c.id)}>{c.name}</button>)}
+        </div>
       </div>
       {area === "shop" && (
         <div className="sm:col-span-2">
@@ -233,21 +234,31 @@ export function ItemForm({ area = "shop", categories, booths = [], item, default
           <p className="mt-1 text-sm text-ink-faint">1 บรรทัด = 1 กลุ่ม แยกตัวเลือกด้วย | ใส่ + หรือ - ท้ายตัวเลือกเพื่อบวก/ลดราคา (บาท) เติม * หลังชื่อกลุ่มถ้าต้องเลือก เติม + ถ้าเลือกได้หลายอย่าง</p>
         </div>
       )}
-      <div className="grid grid-cols-2 gap-3 sm:col-span-2">
-        <label className="flex min-h-12 items-center gap-3 rounded-md border border-line-strong bg-slip px-3">
-          <input type="checkbox" name="active" defaultChecked={item?.active ?? true} className="h-6 w-6 shrink-0 accent-[var(--color-brand)]" /> เปิดขาย
-        </label>
-        <label className="flex min-h-12 items-center gap-3 rounded-md border border-line-strong bg-slip px-3">
-          <input type="checkbox" name="trackStock" defaultChecked={item?.trackStock ?? false} className="h-6 w-6 shrink-0 accent-[var(--color-brand)]" /> ตัดสต็อก
-        </label>
+      <div className="grid gap-2 sm:col-span-2 sm:grid-cols-2">
+        <SwitchField name="active" label="เปิดขาย" hint="ปิดไว้ ลูกค้าและหน้าขายจะไม่เห็น" defaultChecked={item?.active ?? true} />
+        <SwitchField name="trackStock" label="นับสต็อก" hint="ขายแล้วตัดจำนวนให้เอง" defaultChecked={item?.trackStock ?? false} />
       </div>
       <div className="sm:col-span-2">
         <label className="label" htmlFor={`s-${k}`}>จำนวนในสต็อก (เมื่อเปิดตัดสต็อก)</label>
         <input id={`s-${k}`} name="stock" className="field num" inputMode="numeric" defaultValue={item?.trackStock ? item.stock : ""} placeholder="จำนวน" />
       </div>
       <div className="sticky bottom-0 -mx-4 border-t border-line bg-slip px-4 py-3 sm:col-span-2">
-        <SubmitButton className="btn btn-brand w-full" disabled={busy}>{item ? "บันทึกการแก้ไข" : "เพิ่มเมนู"}</SubmitButton>
+        <div className="flex gap-2">
+          {onDone && <button type="button" className="btn" onClick={onDone}>ยกเลิก</button>}
+          <SubmitButton className="btn btn-brand min-w-0 flex-1" disabled={busy}>{item ? "บันทึก" : "เพิ่มเมนู"}</SubmitButton>
+        </div>
       </div>
     </ActionForm>
+  );
+}
+
+/** A form switch: still a named checkbox underneath (so the save action reads it as before), drawn as a track and thumb. */
+function SwitchField({ name, label, hint, defaultChecked }: { name: string; label: string; hint: string; defaultChecked: boolean }) {
+  return (
+    <label className="flex min-h-14 cursor-pointer items-center gap-3 rounded-xl border border-line bg-slip px-3.5 py-2">
+      <span className="min-w-0 flex-1"><span className="block font-semibold">{label}</span><span className="block text-[0.8125rem] text-ink-faint">{hint}</span></span>
+      <input type="checkbox" name={name} defaultChecked={defaultChecked} className="peer sr-only" />
+      <span className="relative h-7 w-12 shrink-0 rounded-full bg-line-strong transition-colors peer-checked:bg-herb peer-focus-visible:outline peer-focus-visible:outline-[3px] peer-focus-visible:outline-[var(--color-focus)] after:absolute after:left-0.5 after:top-0.5 after:h-6 after:w-6 after:rounded-full after:bg-white after:shadow after:transition-transform peer-checked:after:translate-x-5" aria-hidden="true" />
+    </label>
   );
 }

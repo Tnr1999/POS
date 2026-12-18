@@ -20,7 +20,7 @@ export function TableList({
 }) {
   const now = useNow();
   return (
-    <ul className={`grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-5 ${className}`}>
+    <ul className={`grid grid-cols-2 gap-3 ${className}`}>
       {tables.map((t) => {
         const o = orders.find((x) => x.tableId === t.id) ?? null;
         const readyItems = o ? o.items.filter((i) => i.status === "READY") : [];

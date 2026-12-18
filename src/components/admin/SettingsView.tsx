@@ -12,17 +12,15 @@ export async function SettingsView() {
   const [shop, people] = await Promise.all([getShop(), listStaff()]);
   const on = people.some((p) => p.active);
   return (
-    <PageContainer width="form"><div className="max-w-3xl">
+    <PageContainer width="wide"><div className="max-w-5xl">
       <PageHeader
         title="ตั้งค่า"
         hint="ใช้ร่วมกันทั้งร้านอาหารและออกบูธ: ชื่อที่ขึ้นบนใบเสร็จ ค่าบริการ พร้อมเพย์ และพนักงานที่เข้าระบบด้วย PIN"
       />
       <section aria-label="ร้าน">
-        <div className="card p-5">
-          <SettingsForm
-            shop={{ name: shop.name, service: shop.serviceBp / 100, promptPayId: shop.promptPayId ?? "", footer: shop.receiptFooter ?? "" }}
-          />
-        </div>
+        <SettingsForm
+          shop={{ name: shop.name, service: shop.serviceBp / 100, promptPayId: shop.promptPayId ?? "", footer: shop.receiptFooter ?? "" }}
+        />
       </section>
 
       <section className="mt-6" aria-labelledby="s-staff">

@@ -5,7 +5,7 @@ import { idle } from "@/components/forms";
 import { loginAction } from "./actions";
 
 const MAX = 6;
-const MIN = 4;
+const MIN = 6;
 const WRONG = "รหัสผ่านหรือ PIN ไม่ถูกต้อง"; // what the server says for either kind of mistake
 
 /** PIN pad (4–6 digits, the default) or the shop password. Both post the same field to the same action. */
@@ -68,7 +68,7 @@ export function LoginForm({ next }: { next: string }) {
     <div className="mt-5 min-h-[22rem] sm:min-h-[26rem] short:mt-0 short:min-h-[19rem] [@media(max-height:599px)_and_(orientation:portrait)]:mt-3 [@media(max-height:599px)_and_(orientation:portrait)]:min-h-0">
       <div key={shake} className={`flex justify-center gap-3.5 ${shake > 0 && error ? "shake" : ""}`} role="img" aria-label={`กรอก PIN แล้ว ${pin.length} หลัก`}>
         {Array.from({ length: MAX }, (_, i) => (
-          <span key={i} aria-hidden="true" className={`h-3.5 w-3.5 rounded-full border-2 transition-colors ${i < pin.length ? "border-ink bg-ink" : error ? "border-chili" : "border-ink-faint"}`} />
+          <span key={i} aria-hidden="true" className={`h-4 w-4 rounded-full border-2 transition-colors ${i < pin.length ? "border-ink bg-ink" : error ? "border-chili" : "border-line-strong"}`} />
         ))}
       </div>
       <p role="alert" className="mt-2 min-h-6 text-center text-sm font-semibold text-chili-deep short:mt-1 short:min-h-5">{error}</p>
@@ -80,7 +80,7 @@ export function LoginForm({ next }: { next: string }) {
           ) : k === "back" ? (
             <button key={k} type="button" className="btn btn-quiet !min-h-14 short:!min-h-11 [@media(max-height:599px)_and_(orientation:portrait)]:!min-h-12 text-xl" onClick={() => setPin((p) => p.slice(0, -1))} disabled={pending || pin.length === 0} aria-label="ลบตัวสุดท้าย">⌫</button>
           ) : (
-            <button key={k} type="button" className="btn num display !min-h-14 short:!min-h-11 [@media(max-height:599px)_and_(orientation:portrait)]:!min-h-12 text-2xl" onClick={() => press(k)} disabled={pending}>{k}</button>
+            <button key={k} type="button" className="btn num display !min-h-14 !border-transparent !bg-slip shadow-[0_1px_2px_rgb(47_39_32/.10)] short:!min-h-11 [@media(max-height:599px)_and_(orientation:portrait)]:!min-h-12 text-2xl" onClick={() => press(k)} disabled={pending}>{k}</button>
           ),
         )}
       </div>

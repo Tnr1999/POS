@@ -15,7 +15,7 @@ const WIDTH = {
   wide: "max-w-7xl 2xl:mx-0 2xl:max-w-none",
   doc: "max-w-7xl 2xl:mx-0 2xl:max-w-[64rem]",
   form: "max-w-7xl 2xl:mx-0 2xl:max-w-[49rem]",
-  report: "max-w-5xl lg:mx-0 2xl:mx-0 2xl:max-w-[104rem]",
+  report: "max-w-5xl lg:mx-0 lg:max-w-none 2xl:mx-0 2xl:max-w-[104rem]",
 } as const;
 
 /** The standard page body: centred, one gutter size, room for the bottom bar handled by the shell. */

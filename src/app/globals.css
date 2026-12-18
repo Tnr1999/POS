@@ -199,7 +199,7 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 600; line-height: 1.
 /* ---------- fields ---------- */
 .field {
   width: 100%; min-height: 3rem; padding: .7rem .875rem .55rem; line-height: 1.45;
-  background: var(--color-slip); border: var(--bw) solid var(--color-bd); border-radius: var(--r-ctl);
+  background: var(--color-slip); border: 1.5px solid var(--color-line-strong); border-radius: var(--r-ctl);
   transition: border-color .15s ease-out, box-shadow .15s ease-out;
 }
 .field:focus { outline: none; border-color: var(--color-focus); box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-focus) 30%, transparent); }
@@ -207,7 +207,9 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 600; line-height: 1.
 .label { display: block; font-size: .875rem; font-weight: 600; color: var(--color-ink-soft); margin-bottom: .375rem; }
 
 /* ---------- surfaces ---------- */
-.card { background: var(--color-slip); border: var(--bw) solid var(--color-line); border-radius: var(--r-card); }
+/* cards lift on a soft shadow instead of a line (frames: .box); the dark theme has no shadow to see, so it keeps a hairline */
+.card, .surface { background: var(--color-slip); border-radius: var(--r-card); box-shadow: 0 1px 3px rgb(47 39 32 / .14), 0 2px 8px -2px rgb(47 39 32 / .10); }
+:root[data-theme="dark"] .card, :root[data-theme="dark"] .surface { box-shadow: 0 0 0 1px var(--color-line); }
 /* a card with a soft tinted fill instead of a line: summary tiles, grouped settings */
 .panel { background: var(--color-paper-deep); border-radius: var(--r-card); }
 /* a slip: a heavy rule on top like a printed docket; late = a brick bar down the left edge (plus a text tag) */

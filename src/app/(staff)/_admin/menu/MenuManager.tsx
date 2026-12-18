@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import { ItemIcon, CategoryIcon } from "@/components/FoodIcon";
 import { MenuImg } from "@/components/MenuImg";
 import { distinctIconIds } from "@/lib/foodIcon";
@@ -11,6 +12,7 @@ import { Badge, EmptyState, PageContainer } from "@/components/ui";
 import { boothColor } from "@/lib/boothColor";
 import { baht } from "@/lib/money";
 import { isLow } from "@/lib/stock";
+import { setItemActiveAction } from "../actions";
 import { DeleteItem, ItemForm } from "./MenuForms";
 import { CategoryManager } from "./MenuSheets";
 
@@ -42,6 +44,19 @@ export function MenuManager({ area, items, categories, booths, canUpload = false
   const [q, setQ] = useState("");
   const [filter, setFilter] = useState("all");
   const [sel, setSel] = useState<string | null>(null); // item id, "new", or null
+  const [flips, setFlips] = useState<Record<string, boolean>>({}); // optimistic on/off-sale while the save is in flight
+  const [, startFlip] = useTransition();
+  const router = useRouter();
+  const isOn = (i: Item) => flips[i.id] ?? i.active;
+  const flip = (i: Item) => {
+    const to = !isOn(i);
+    setFlips((f) => ({ ...f, [i.id]: to }));
+    startFlip(async () => {
+      const r = await setItemActiveAction(i.id, to);
+      if (!r.ok) setFlips((f) => ({ ...f, [i.id]: !to }));
+      else router.refresh();
+    });
+  };
   const catOf = (id: string | null) => categories.find((c) => c.id === id);
   const boothOf = (id: string | null) => booths.find((b) => b.id === id);
 
@@ -66,10 +81,12 @@ export function MenuManager({ area, items, categories, booths, canUpload = false
   });
   const closed = items.filter((i) => !i.active).length;
   const withPhoto = items.filter((i) => !!i.imageUrl).length;
-  const current = sel && sel !== "new" ? items.find((i) => i.id === sel) ?? null : null;
+  // On a wide screen the first item is open by default, like the design, so the right pane is never an empty box.
+  const active = sel ?? (wide ? shown[0]?.id ?? null : null);
+  const current = active && active !== "new" ? items.find((i) => i.id === active) ?? null : null;
   const close = () => setSel(null);
 
-  const form = sel === "new"
+  const form = active === "new"
     ? <ItemForm key="new" canUpload={canUpload} area={area} categories={categories} booths={booths} defaultBoothId={area === "event" && filter !== "all" ? filter : undefined} onDone={close} />
     : current ? <div className="grid gap-4"><ItemForm key={current.id} canUpload={canUpload} area={area} categories={categories} booths={booths} item={current} onDone={wide ? undefined : close} /><div className="border-t border-line pt-3"><DeleteItem id={current.id} name={current.name} /></div></div> : null;
 
@@ -88,9 +105,10 @@ export function MenuManager({ area, items, categories, booths, canUpload = false
           <div className="min-w-0">
             <div className="relative">
               <IconSearch width={20} height={20} aria-hidden="true" className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-ink-faint" />
-              <input className="field !pl-12" type="search" placeholder="ค้นหาเมนู…" aria-label="ค้นหาเมนู" value={q} onChange={(e) => setQ(e.target.value)} />
+              <input className="field !rounded-full !border-line !pl-12" type="search" placeholder="ค้นหาเมนู…" aria-label="ค้นหาเมนู" value={q} onChange={(e) => setQ(e.target.value)} />
             </div>
-            <div className="hscroll -mx-4 mt-3 flex gap-2 overflow-x-auto px-4 py-1 lg:mx-0 lg:px-0" role="tablist" aria-label="กรอง">
+            <div className="mt-3 flex items-center gap-3">
+            <div className="hscroll -mx-4 flex min-w-0 flex-1 gap-2 overflow-x-auto px-4 py-1 lg:mx-0 lg:px-0" role="tablist" aria-label="กรอง">
               {pills.map((p) => (
                 <button key={p.id} role="tab" aria-selected={filter === p.id} onClick={() => setFilter(p.id)}
                   className={`inline-flex h-11 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-4 text-sm font-medium transition-colors ${filter === p.id ? "bg-ink text-paper" : "bg-slip text-ink-soft ring-1 ring-line-strong hover:text-ink"}`}>
@@ -98,46 +116,52 @@ export function MenuManager({ area, items, categories, booths, canUpload = false
                 </button>
               ))}
             </div>
+            <div className="hidden shrink-0 lg:block"><CategoryManager categories={categories} withStation={area === "shop"} area={area} compact /></div>
+            </div>
 
             {shown.length === 0 ? (
               <div className="mt-4"><EmptyState title={items.length === 0 ? "ยังไม่มีเมนู" : "ไม่พบเมนู"} hint={items.length === 0 ? "กด “เพิ่มเมนู” เพื่อเริ่ม" : "ลองเปลี่ยนคำค้นหรือหมวด"} /></div>
             ) : (
               <ul className="card mt-3 divide-y divide-line overflow-hidden">
                 {shown.map((it) => {
-                  const on = it.id === sel;
+                  const on = it.id === active;
                   const cat = catOf(it.categoryId);
                   const low = it.trackStock && isLow(it.stock);
                   const where = area === "event" ? boothOf(it.boothId)?.name : cat?.name;
                   return (
-                    <li key={it.id}>
+                    <li key={it.id} className="flex items-center">
                       <button type="button" onClick={() => setSel(it.id)} aria-current={on ? "true" : undefined}
-                        className={`flex min-h-[4.5rem] w-full items-center gap-3 lg:min-h-16 border-l-4 py-2 pl-3 pr-3 text-left transition-colors hover:bg-paper-deep ${on ? "border-brand bg-paper-deep" : "border-transparent"} ${it.active ? "" : "bg-paper-deep text-ink-soft"}`}>
-                        <MenuImg src={it.imageUrl} width={52} height={52} className="h-[3.25rem] w-[3.25rem] shrink-0 rounded-md object-cover lg:h-10 lg:w-10"
-                          fallback={<span className="grid h-[3.25rem] w-[3.25rem] shrink-0 place-items-center rounded-md bg-paper-deep text-ink-faint lg:h-10 lg:w-10" aria-hidden="true"><ItemIcon item={it} categories={categories} width={22} height={22} /></span>} />
+                        className={`flex min-h-[4.5rem] min-w-0 flex-1 items-center gap-3 lg:min-h-16 border-l-4 py-2 pl-3 pr-3 text-left transition-colors hover:bg-paper-deep ${on ? "border-brand bg-paper-deep" : "border-transparent"} ${isOn(it) ? "" : "bg-paper-deep text-ink-soft"}`}>
+                        <MenuImg src={it.imageUrl} width={52} height={52} className="h-[3.25rem] w-[3.25rem] shrink-0 rounded-xl object-cover lg:h-11 lg:w-11"
+                          fallback={<span className="grid h-[3.25rem] w-[3.25rem] shrink-0 place-items-center rounded-xl bg-paper-deep text-ink-faint lg:h-11 lg:w-11" aria-hidden="true"><ItemIcon item={it} categories={categories} width={22} height={22} /></span>} />
                         <span className="min-w-0 flex-1">
                           <span className="block truncate text-[0.9375rem] font-medium">{it.name}</span>
                           <span className="flex min-w-0 items-center gap-1.5 text-sm text-ink-soft">
                             <span className="truncate">{where ?? "ไม่มีหมวด"}</span>
-                            {it.trackStock && <span className={`num shrink-0 ${low ? "font-bold text-chili-deep" : ""}`}>· เหลือ {it.stock}</span>}
-                            {!it.active && <Badge className="shrink-0">ปิดขาย</Badge>}
+                            {it.trackStock && (it.stock <= 0 ? <span className="shrink-0 rounded-full bg-chili-wash px-2 text-xs font-bold text-chili-deep">หมด</span> : <span className={`num shrink-0 ${low ? "rounded-full bg-sun-wash px-2 text-xs font-bold text-mustard" : ""}`}>{low ? "" : "· "}เหลือ {it.stock}</span>)}
+                            {!isOn(it) && <Badge className="shrink-0">ปิดขาย</Badge>}
                           </span>
                         </span>
                         <span className="num shrink-0 text-base font-semibold">฿{baht(it.price)}</span>
-                        <IconChevronRight className="shrink-0 text-ink-faint" width={18} height={18} aria-hidden="true" />
+                        <IconChevronRight className="shrink-0 text-ink-faint lg:hidden" width={18} height={18} aria-hidden="true" />
+                      </button>
+                      <button type="button" role="switch" aria-checked={isOn(it)} aria-label={`เปิดขาย ${it.name}`} onClick={() => flip(it)}
+                        className={`relative mx-3 hidden h-7 w-12 shrink-0 rounded-full transition-colors lg:block ${isOn(it) ? "bg-herb" : "bg-line-strong"}`}>
+                        <span className={`absolute left-0.5 top-0.5 h-6 w-6 rounded-full bg-white shadow transition-transform ${isOn(it) ? "translate-x-5" : ""}`} />
                       </button>
                     </li>
                   );
                 })}
               </ul>
             )}
-            <div className="mt-6 flex justify-center @min-[52rem]:justify-start"><CategoryManager categories={categories} withStation={area === "shop"} area={area} /></div>
+            <div className="mt-6 flex justify-center lg:hidden"><CategoryManager categories={categories} withStation={area === "shop"} area={area} /></div>
           </div>
 
           {/* ≥1024: the form sits beside the list */}
           <aside className="hidden min-w-0 @min-[52rem]:sticky @min-[52rem]:top-6 @min-[52rem]:block 2xl:max-w-[45rem]" aria-label="แก้ไขเมนู">
             {form ? (
               <div className="card p-5">
-                <h2 className="mb-4 text-lg font-semibold">{sel === "new" ? "เพิ่มเมนูใหม่" : current?.name}</h2>
+                <h2 className="mb-4 text-lg font-semibold">{active === "new" ? "เพิ่มเมนูใหม่" : current?.name}</h2>
                 {wide && form}
               </div>
             ) : (
@@ -148,7 +172,7 @@ export function MenuManager({ area, items, categories, booths, canUpload = false
       )}
 
       {/* <1024: the same form in a bottom sheet */}
-      <Sheet open={!wide && form !== null} onClose={close} title={sel === "new" ? "เพิ่มเมนูใหม่" : current?.name ?? ""}>
+      <Sheet open={!wide && form !== null} onClose={close} title={active === "new" ? "เพิ่มเมนูใหม่" : current?.name ?? ""}>
         {!wide && form}
       </Sheet>
     </PageContainer>

@@ -50,23 +50,24 @@ export function ServeQueue({ orders, refresh }: { orders: BoardOrder[]; refresh:
   return (
     <section aria-label="รอเสิร์ฟ" className="rounded-2xl bg-slip p-3 shadow-[0_1px_2px_rgb(47_39_32/.06),0_0_0_1px_rgb(47_39_32/.05)] sm:p-4">
       <h2 className="mb-2 flex items-center gap-2 text-lg">รอเสิร์ฟ <Badge tone="danger" className="num">{total} จาน</Badge></h2>
-      <ul className="grid gap-2 [grid-template-columns:repeat(auto-fill,minmax(min(100%,19rem),1fr))]">
+      <ul className="divide-y divide-line">
         {rows.map(({ order, it }) => {
           const title = order.tableName ?? `กลับบ้าน #${order.no}`;
           const m = ageMinutes(it.updatedAt, now);
           const late = m >= SERVE_LATE_MIN;
           return (
-            <li key={it.id} className={`flex items-center gap-3 rounded-xl px-3 py-2 ${late ? "bg-chili text-[#fcfaf6]" : "bg-paper shadow-[inset_0_0_0_2px_var(--color-herb)]"}`}>
+            <li key={it.id} className="flex items-center gap-3 py-2 first:pt-0 last:pb-0">
+              <b className={`w-20 shrink-0 truncate sm:w-24 ${late ? "text-chili" : ""}`}>{title}</b>
               <span className="min-w-0 flex-1">
-                <span className="block text-[0.8125rem] font-semibold leading-[1.5]">{title} · <span className="num font-normal">{m < 1 ? "เพิ่งเสร็จ" : `รอ ${ageText(m)}`}</span></span>
-                <span className="block break-words text-[0.9375rem] font-semibold leading-[1.5] [overflow-wrap:anywhere]"><span className="num">{it.qty}×</span> {it.name}</span>
-                {it.note && <span className="block text-[0.8125rem] leading-[1.5] opacity-90">{it.note}</span>}
+                <span className="block break-words font-medium leading-[1.5] [overflow-wrap:anywhere]"><span className="num">{it.qty}×</span> {it.name}</span>
+                {it.note && <span className="block text-[0.8125rem] leading-[1.5] text-ink-soft">{it.note}</span>}
               </span>
+              <span className={`num shrink-0 text-sm ${late ? "font-semibold text-chili" : "text-ink-soft"}`}>{m < 1 ? "เพิ่งเสร็จ" : ageText(m)}</span>
               <button
                 type="button"
                 onClick={() => serve([it])}
                 disabled={busy.has(it.id)}
-                className={`btn shrink-0 !min-h-12 px-5 ${late ? "!bg-[#fcfaf6] !text-chili" : "btn-brand"}`}
+                className="btn shrink-0 !min-h-12 !bg-herb px-5 !text-white"
                 aria-label={`เสิร์ฟ ${it.qty} ${it.name} ที่ ${title}`}
               >
                 เสิร์ฟ

@@ -1,10 +1,9 @@
 "use client";
 
-import { PageHeader } from "@/components/PageHeader";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
-import { IconCheck, IconSound, IconSoundOff, STATION_TEXT, StatusMark } from "@/components/icons";
+import { IconCheck, IconSound, IconSoundOff, STATION_TEXT } from "@/components/icons";
 import { OnlineBanner } from "@/components/OnlineBanner";
-import { Badge, EmptyState, PageContainer } from "@/components/ui";
+import { EmptyState, PageContainer } from "@/components/ui";
 import { useToast } from "@/components/Toast";
 import { ageMinutes, ageText } from "@/lib/time";
 import { useLive } from "@/lib/useLive";
@@ -63,36 +62,38 @@ export function KitchenBoard({ initial }: { initial: Initial }) {
   }, [data.items, sound]);
 
   // The kitchen's job ends at "ทำเสร็จ": finished dishes leave this screen and wait on the waiter's page (บิล/โต๊ะ).
-  type Lane = "PENDING" | "PREPARING";
-  const [lane, setLane] = useState<Lane>("PENDING");
   const [station, setStation] = useState<"ALL" | "KITCHEN" | "BAR">("ALL");
   const mine = useMemo(() => data.items.filter((i) => i.status !== "READY" && (station === "ALL" || i.station === station)), [data.items, station]);
-  /** Tickets per lane: the same order can appear in both lanes when some of its items are already cooking. */
-  const lanes = useMemo(() => {
-    const build = (status: string) => {
-      const m = new Map<string, { orderId: string; no: number; title: string; items: KitchenItem[] }>();
-      for (const it of mine.filter((x) => x.status === status)) {
-        const g = m.get(it.orderId) ?? { orderId: it.orderId, no: it.orderNo, title: it.tableName ?? "กลับบ้าน", items: [] };
-        g.items.push(it);
-        m.set(it.orderId, g);
-      }
-      return [...m.values()];
-    };
-    return { PENDING: build("PENDING"), PREPARING: build("PREPARING") };
+  /** One ticket per order, oldest dish first; each dish has one done button. */
+  const tickets = useMemo(() => {
+    const m = new Map<string, { orderId: string; title: string; items: KitchenItem[] }>();
+    for (const it of mine) {
+      const g = m.get(it.orderId) ?? { orderId: it.orderId, title: it.tableName ?? "กลับบ้าน", items: [] };
+      g.items.push(it);
+      m.set(it.orderId, g);
+    }
+    const at = (g: { items: KitchenItem[] }) => Math.min(...g.items.map((i) => new Date(i.createdAt).getTime()));
+    return [...m.values()].sort((a, b) => at(a) - at(b));
   }, [mine]);
-
-  const waiting = mine.filter((i) => i.status === "PENDING").length;
-  const cooking = mine.filter((i) => i.status === "PREPARING").length;
-  const LANES = [["PENDING", "รอทำ", "warn", waiting], ["PREPARING", "กำลังทำ", "info", cooking]] as const;
-  const NEXT = { PENDING: "เริ่มทำ", PREPARING: "ทำเสร็จ" } as const;
-  const HINT = { PENDING: "รอทำ แตะเพื่อเริ่มทำ", PREPARING: "กำลังทำ แตะเมื่อทำเสร็จ" } as const;
+  const total = data.items.filter((i) => i.status !== "READY").length;
 
   function advance(it: KitchenItem) {
     if (busy.has(it.id)) return;
     setBusy((s) => new Set(s).add(it.id));
     start(async () => {
-      const r = await stepItemAction(it.id, it.status, "forward");
+      // One tap = done. The server still steps one stage at a time, so a fresh dish is stepped twice (PENDING > PREPARING > READY).
+      let r = await stepItemAction(it.id, it.status, "forward");
+      const fresh = it.status === "PENDING";
+      if (r.ok && fresh) r = await stepItemAction(it.id, "PREPARING", "forward");
       if (!r.ok) toast(r.error, "error");
+      else {
+        const undo = async () => {
+          await stepItemAction(it.id, "READY", "back");
+          if (fresh) await stepItemAction(it.id, "PREPARING", "back");
+          await refresh();
+        };
+        toast(`${it.name} ${it.tableName ?? "กลับบ้าน"} เสร็จ`, "ok", { label: "ย้อน", run: () => { void undo(); } });
+      }
       await refresh();
       setBusy((s) => { const n = new Set(s); n.delete(it.id); return n; });
     });
@@ -101,82 +102,62 @@ export function KitchenBoard({ initial }: { initial: Initial }) {
   return (
     <>
       <OnlineBanner stale={stale} />
-      <PageContainer width="tool" className="min-[1280px]:flex min-[1280px]:h-dvh min-[1280px]:flex-col">
-        <PageHeader
-          title="ครัว"
-          actions={
-            <button className={`btn btn-sm ${sound ? "btn-brand" : ""}`} onClick={() => { setSound((s) => !s); if (!sound) chime(); }} aria-pressed={sound} aria-label={`เสียงเตือน ${sound ? "เปิด" : "ปิด"}`}>
-              {sound ? <IconSound width={20} height={20} /> : <IconSoundOff width={20} height={20} />}
-              <span className="max-sm:hidden">เสียงเตือน {sound ? "เปิด" : "ปิด"}</span>
-            </button>
-          }
-        />
-        <div className="seg mb-3 w-full sm:w-auto" role="group" aria-label="สถานี">
-          {([["ALL", "ทั้งหมด"], ["KITCHEN", STATION_TEXT.KITCHEN], ["BAR", STATION_TEXT.BAR]] as const).map(([k, label]) => (
-            <button key={k} type="button" aria-pressed={station === k} onClick={() => setStation(k)} className="flex-1 justify-center whitespace-nowrap px-2 sm:flex-none sm:px-4">{label}</button>
-          ))}
-        </div>
+      <PageContainer width="tool">
+        <header className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-2">
+          <h1 className="text-2xl font-semibold md:text-3xl">ครัว</h1>
+          {total > 0 && <span className="num grid h-6 min-w-6 place-items-center rounded-full bg-chili px-2 text-xs font-semibold text-white" aria-label={`ค้าง ${total} จาน`}>{total}</span>}
+          <p className="hidden text-sm text-ink-faint lg:block">เรียงเก่าสุดก่อน แตะ เสร็จ แล้วจานส่งไปที่เด็กเสิร์ฟ</p>
+          <span className="mr-auto" />
+          <div className="hscroll flex gap-2 overflow-x-auto" role="group" aria-label="สถานี">
+            {([["ALL", "ทั้งหมด"], ["KITCHEN", STATION_TEXT.KITCHEN], ["BAR", STATION_TEXT.BAR]] as const).map(([k, label]) => (
+              <button key={k} type="button" className="chip" aria-pressed={station === k} onClick={() => setStation(k)}>{label}</button>
+            ))}
+          </div>
+          <button className={`btn btn-sm ${sound ? "btn-brand" : ""}`} onClick={() => { setSound((s) => !s); if (!sound) chime(); }} aria-pressed={sound} aria-label={`เสียงเตือน ${sound ? "เปิด" : "ปิด"}`}>
+            {sound ? <IconSound width={20} height={20} /> : <IconSoundOff width={20} height={20} />}
+            <span className="max-sm:hidden">เสียงเตือน {sound ? "เปิด" : "ปิด"}</span>
+          </button>
+        </header>
 
-        {data.items.filter((i) => i.status !== "READY").length === 0 ? (
+        {tickets.length === 0 ? (
           <EmptyState icon={<IconCheck />} title="ไม่มีออเดอร์ค้างในครัว" hint="ออเดอร์ใหม่จะขึ้นที่นี่เอง ไม่ต้องรีเฟรช" />
         ) : (
-          <>
-            <div className="mb-4 min-[1280px]:hidden"><div className="tabs" role="tablist" aria-label="สถานะ">
-              {LANES.map(([k, label, , n]) => (
-                <button key={k} role="tab" aria-selected={lane === k} onClick={() => setLane(k)} className="!px-2">{label} <span className="num">{n}</span></button>
-              ))}
-            </div></div>
-            <div className="grid items-start gap-6 min-[1280px]:min-h-0 min-[1280px]:flex-1 min-[1280px]:grid-cols-2 min-[1280px]:grid-rows-1 min-[1280px]:items-stretch">
-              {LANES.map(([k, label, tone, , list = lanes[k]]) => (
-                <section key={k} aria-label={label} className={`${lane === k ? "" : "hidden"} min-[1280px]:flex min-[1280px]:min-h-0 min-[1280px]:flex-col`}>
-                  <h2 className={`mb-3 hidden shrink-0 items-center gap-2 border-b-2 pb-2 text-lg min-[1280px]:flex ${k === "PENDING" ? "border-brand" : "border-line-strong"}`}>{label} <Badge tone={tone} className="num">{list.length} บิล</Badge></h2>
-                  <div className="min-[1280px]:min-h-0 min-[1280px]:flex-1 min-[1280px]:overflow-y-auto min-[1280px]:pr-1">
-                  {list.length === 0 ? (
-                    <p className="empty">ไม่มีรายการ{label}</p>
-                  ) : (
-                    <div className="grid items-start gap-4 [grid-template-columns:repeat(auto-fill,minmax(min(100%,18.75rem),1fr))]">
-                      {list.map((g) => {
-                        const oldest = Math.max(...g.items.map((i) => ageMinutes(i.createdAt, now)));
-                        const late = oldest >= LATE_AFTER_MIN;
-                        return (
-                          <article key={g.orderId} className={`ticket overflow-hidden ${late ? "ticket-urgent" : ""}`} aria-label={`ออเดอร์ ${g.title}`}>
-                            <header className="flex items-center justify-between gap-2 px-4 pt-4">
-                              <h2 className="display truncate text-2xl leading-[1.45]">{g.title}</h2>
-                              <span className="flex shrink-0 items-center gap-1.5">{late && <Badge tone="danger">ช้าแล้ว</Badge>}<span className="num text-sm text-ink-soft">{oldest < 1 ? "เพิ่งสั่ง" : ageText(oldest)}</span></span>
-                            </header>
-                            <ul className="mt-2 divide-y divide-line px-2 pb-1">
-                              {g.items.map((it) => (
-                                <li key={it.id}>
-                                  <button
-                                    type="button"
-                                    onClick={() => advance(it)}
-                                    disabled={busy.has(it.id)}
-                                    className="flex min-h-[5rem] w-full items-center gap-3 rounded-lg px-2 py-2 text-left hover:bg-paper-deep active:bg-paper-deep disabled:opacity-60"
-                                    aria-label={`${it.qty} ${it.name} ${HINT[k]}`}
-                                  >
-                                    <StatusMark status={it.status} size={28} />
-                                    <span className="min-w-0 flex-1">
-                                      <span className="block text-xl font-semibold leading-snug [overflow-wrap:anywhere]"><span className="num display">{it.qty}×</span> {it.name}</span>
-                                      {it.note && <span className="block font-bold text-chili-deep">{it.note}</span>}
-                                      {station === "ALL" && <span className="text-sm text-ink-soft">{STATION_TEXT[it.station]}</span>}
-                                    </span>
-                                    <span className={`btn pointer-events-none shrink-0 !min-h-12 px-4 ${k === "PREPARING" ? "btn-brand" : ""}`}>
-                                      {NEXT[k]}
-                                    </span>
-                                  </button>
-                                </li>
-                              ))}
-                            </ul>
-                          </article>
-                        );
-                      })}
-                    </div>
-                  )}
-                  </div>
-                </section>
-              ))}
-            </div>
-          </>
+          <div className="grid items-start gap-3 [grid-template-columns:repeat(auto-fill,minmax(min(100%,17rem),1fr))]">
+            {tickets.map((g) => {
+              const oldest = Math.max(...g.items.map((i) => ageMinutes(i.createdAt, now)));
+              const late = oldest >= LATE_AFTER_MIN;
+              return (
+                <article key={g.orderId} className={`rounded-2xl bg-slip p-3.5 shadow-[0_1px_3px_rgb(47_39_32/.14),0_2px_8px_-2px_rgb(47_39_32/.10)] ${late ? "ring-2 ring-chili" : ""}`} aria-label={`ออเดอร์ ${g.title}`}>
+                  <header className="flex items-center gap-2">
+                    <h2 className="min-w-0 flex-1 truncate text-[1.0625rem] font-semibold leading-[1.5]">{g.title}</h2>
+                    <span className={`num text-sm ${late ? "font-semibold text-chili" : "text-ink-soft"}`}>{late && "ช้าแล้ว · "}{oldest < 1 ? "เพิ่งสั่ง" : ageText(oldest)}</span>
+                  </header>
+                  <ul className="mt-1">
+                    {g.items.map((it) => (
+                      <li key={it.id} className="flex min-h-[3.25rem] items-center gap-2.5 border-t border-line py-2 first:border-t-0">
+                        <span className="num w-7 shrink-0 font-bold">{it.qty}×</span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block font-semibold leading-[1.5] [overflow-wrap:anywhere]">{it.name}</span>
+                          {it.note && <span className="mt-0.5 inline-block rounded-lg bg-mustard-wash px-2 text-[0.8125rem] font-semibold leading-[1.5] text-mustard">{it.note}</span>}
+                          {station === "ALL" && <span className="block text-xs text-ink-faint">{STATION_TEXT[it.station]}{it.status === "PREPARING" ? " · กำลังทำ" : ""}</span>}
+                          {station !== "ALL" && it.status === "PREPARING" && <span className="block text-xs text-ink-faint">กำลังทำ</span>}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => advance(it)}
+                          disabled={busy.has(it.id)}
+                          aria-label={`${it.qty} ${it.name} แตะเมื่อทำเสร็จ`}
+                          className="grid h-12 min-w-[5.25rem] shrink-0 place-items-center rounded-xl bg-herb px-3.5 font-semibold leading-[1.45] text-white disabled:opacity-60"
+                        >
+                          เสร็จ
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </article>
+              );
+            })}
+          </div>
         )}
       </PageContainer>
     </>

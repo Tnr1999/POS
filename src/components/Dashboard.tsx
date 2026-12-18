@@ -27,16 +27,17 @@ export function Dashboard({ r, period, showTable = false }: { r: Report; period:
   const topMax = Math.max(1, ...r.top.map((t) => t.qty));
   return (
     <div className="space-y-3 md:space-y-4">
-      <section className="card p-4 md:p-5 2xl:grid 2xl:grid-cols-3 2xl:items-center" aria-label="ภาพรวม">
-        <div className="2xl:pr-6">
+      <section className="card p-4 md:p-5 lg:grid lg:grid-cols-4 lg:items-center lg:p-0" aria-label="ภาพรวม">
+        <div className="lg:p-5">
           <p className="text-sm font-medium text-ink-faint">ยอดขายรวม · <span className="num">{period}</span></p>
-          <p className="num display mt-1 text-[2rem] font-bold leading-tight md:text-5xl">฿{baht(r.total)}</p>
+          <p className="num display mt-1 text-[2rem] font-bold leading-tight md:text-5xl lg:text-[2.25rem]">฿{baht(r.total)}</p>
         </div>
-        <dl className="num mt-4 grid grid-cols-2 divide-x divide-line border-t border-line pt-3 2xl:contents">
-          {([["จำนวนบิล", String(r.bills)], ["ชิ้นที่ขาย", String(r.itemsSold)]] as const).map(([k, v], i) => (
-            <div key={k} className={`${i === 0 ? "pr-3" : "px-3"} 2xl:border-l 2xl:border-line 2xl:px-6`}>
+        <dl className="num mt-4 grid grid-cols-2 border-t border-line pt-3 lg:contents">
+          {([["บิลที่จ่ายแล้ว", String(r.bills), ""], ["ชิ้นที่ขาย", String(r.itemsSold), ""], ["ส่วนลดที่ให้", `฿${baht(r.discount)}`, r.service > 0 ? `ค่าบริการ ฿${baht(r.service)}` : ""]] as const).map(([k, v, sub], i) => (
+            <div key={k} className={`${i === 0 ? "pr-3" : i === 1 ? "border-l border-line px-3" : "col-span-2 mt-3 border-t border-line pt-3 lg:col-span-1 lg:mt-0"} lg:self-stretch lg:border-l lg:border-t-0 lg:border-line lg:p-5 lg:m-0`}>
               <dt className="whitespace-nowrap text-sm text-ink-faint">{k}</dt>
               <dd className="display mt-0.5 whitespace-nowrap text-xl font-semibold md:text-2xl">{v}</dd>
+              {sub && <dd className="text-xs font-normal text-ink-faint">{sub}</dd>}
             </div>
           ))}
         </dl>
@@ -57,7 +58,7 @@ export function Dashboard({ r, period, showTable = false }: { r: Report; period:
                     <span className="num w-5 shrink-0 text-sm font-semibold text-ink-faint">{i + 1}</span>
                     <span className="min-w-0 flex-1">
                       <span className="block leading-tight">{t.name}</span>
-                      <span className="mt-1.5 block h-1 overflow-hidden rounded-sm bg-paper-deep"><span className="block h-full rounded-sm bg-ink-soft" style={{ width: `${(t.qty / topMax) * 100}%` }} /></span>
+                      <span className="mt-1.5 block h-1 overflow-hidden rounded-sm bg-paper-deep"><span className="block h-full rounded-sm bg-brand" style={{ width: `${(t.qty / topMax) * 100}%` }} /></span>
                     </span>
                     <span className="num text-sm text-ink-soft">{t.qty} ชิ้น</span>
                     <span className="num display w-20 text-right">฿{baht(t.revenue)}</span>
@@ -67,6 +68,9 @@ export function Dashboard({ r, period, showTable = false }: { r: Report; period:
             </Panel>
 
             <Panel title="ช่องทางชำระเงิน" className="2xl:order-2">
+              <div className="mb-3 flex h-2.5 overflow-hidden rounded-full bg-paper-deep" aria-hidden="true">
+                {(["CASH", "PROMPTPAY", "CARD"] as const).map((k, i) => <span key={k} className={i === 0 ? "bg-ink" : i === 1 ? "bg-brand" : "bg-line-strong"} style={{ width: `${((r.byMethod.find((x) => x.method === k)?.total ?? 0) / methodTotal) * 100}%` }} />)}
+              </div>
               <ul className="num space-y-3">
                 {(["CASH", "PROMPTPAY", "CARD"] as const).map((k) => {
                   // always show all three so the layout is the same every day; 0 when nobody paid that way
@@ -76,7 +80,7 @@ export function Dashboard({ r, period, showTable = false }: { r: Report; period:
                   return (
                     <li key={m.method}>
                       <div className="flex items-baseline justify-between">
-                        <span>{METHOD[m.method!]} <span className="text-sm text-ink-faint">· {m.count} บิล</span></span>
+                        <span><i className={`mr-1.5 inline-block h-2.5 w-2.5 rounded-sm ${k === "CASH" ? "bg-ink" : k === "PROMPTPAY" ? "bg-brand" : "bg-line-strong"}`} aria-hidden="true" />{METHOD[m.method!]} <span className="text-sm text-ink-faint">· {m.count} บิล</span></span>
                         <span className="display">฿{baht(m.total)} <span className="text-sm text-ink-faint">{pct}%</span></span>
                       </div>
                       <div className="mt-1.5 h-1 overflow-hidden rounded-sm bg-paper-deep" role="img" aria-label={`${METHOD[m.method!]} ${pct}%`}>
