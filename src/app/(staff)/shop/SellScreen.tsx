@@ -191,7 +191,7 @@ export function SellScreen({ initial, menu, shop, start }: { initial: Initial; m
   return (
     <>
       <OnlineBanner stale={stale} />
-      <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_min(21.25rem,40vw)] 2xl:grid-cols-[minmax(0,1fr)_clamp(340px,22vw,420px)]">
+      <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_min(22.5rem,40vw)] min-[1700px]:grid-cols-[minmax(0,1fr)_25rem] min-[2300px]:grid-cols-[minmax(0,1fr)_26.25rem]">
         <section className="min-w-0 px-4 pb-[calc(var(--nav-h)+6rem)] pt-3 lg:px-6 lg:pb-8 short:pb-24 short:pt-3">
           <header className="flex flex-wrap items-center gap-3">
             <button type="button" className="k-dest mr-auto" onClick={() => router.push("/shop")} aria-label={`${destLabel} กลับผังโต๊ะ`}>

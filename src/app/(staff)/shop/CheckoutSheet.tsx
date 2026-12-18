@@ -31,11 +31,11 @@ export function cashShortcuts(total: number): number[] {
 
 
 const NOTES: { v: number; cls: string }[] = [
-  { v: 2000, cls: "!bg-[#e3f1e4] !text-[#1f5a2a] !border-[#9ccaa1]" },
-  { v: 5000, cls: "!bg-[#e0f0fa] !text-[#175a80] !border-[#97c7e3]" },
-  { v: 10000, cls: "!bg-[#fbe3e0] !text-[#8a2a22] !border-[#e0a49d]" },
-  { v: 50000, cls: "!bg-[#f1e4f7] !text-[#5e2a7a] !border-[#c9a5dc]" },
-  { v: 100000, cls: "!bg-[#efe8d4] !text-[#6b5516] !border-[#d1c28f]" },
+  { v: 2000, cls: "!bg-[#4a6b32] !text-white !border-transparent" },
+  { v: 5000, cls: "!bg-[#3b5f8a] !text-white !border-transparent" },
+  { v: 10000, cls: "!bg-[#c0392b] !text-white !border-transparent" },
+  { v: 50000, cls: "!bg-[#6c3f8f] !text-white !border-transparent" },
+  { v: 100000, cls: "!bg-[#7d6a55] !text-white !border-transparent" },
 ];
 
 /** "ทอนเป็น …": which notes/coins to hand back. */
