@@ -3,7 +3,7 @@ import "server-only";
 import type { ItemSource, ItemStatus, OrderType, PayMethod } from "@/generated/prisma/client";
 import { OptionError, readOptions, resolvePicks, type OptionGroup, type Pick } from "@/lib/options";
 import { calcTotals } from "@/lib/totals";
-import { noteOfflineTicket, writeAudit, type Actor } from "./audit";
+import { noteOfflineTicket, offlineNoticeFor, writeAudit, type Actor } from "./audit";
 import { prisma, type Tx } from "./db";
 import { DomainError, isDomainError } from "./errors";
 import { todayInShop } from "./reports";
@@ -427,7 +427,10 @@ export async function boothSale(input: BoothSaleInput): Promise<BoothSaleResult>
     return hit ? saleOf(hit.orderId, true) : null;
   };
   const again = await prior();
-  if (again) return again;
+  if (again) {
+    const notice = input.offline ? await offlineNoticeFor(again.orderId) : undefined;
+    return notice ? { ...again, notice } : again;
+  }
 
   try {
     let notice: string | undefined;
@@ -473,7 +476,10 @@ export async function boothSale(input: BoothSaleInput): Promise<BoothSaleResult>
   } catch (e) {
     if (isUniqueViolation(e)) {
       const hit = await prior();
-      if (hit) return hit;
+      if (hit) {
+        const notice = input.offline ? await offlineNoticeFor(hit.orderId) : undefined;
+        return notice ? { ...hit, notice } : hit;
+      }
     }
     throw e;
   }

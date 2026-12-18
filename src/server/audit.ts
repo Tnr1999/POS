@@ -1,6 +1,6 @@
 import "server-only";
 import { prisma, type Tx } from "./db";
-import { addDays, dayStart } from "./reports";
+import { addDays, dayStart, todayInShop } from "./reports";
 
 /** Who did it. `id` is null for the owner signed in with the shop password; `name` null when nobody is named. */
 export type Actor = { id: string | null; name: string | null };
@@ -33,10 +33,17 @@ export async function writeAudit(tx: Tx, d: { action: AuditAction; orderId: stri
  */
 export async function noteOfflineTicket(tx: Tx, orderId: string, ticket: string, at: Date, by?: Actor | null): Promise<boolean> {
   const { boothId } = await orderLabel(tx, orderId);
-  const clash = await tx.auditLog.findFirst({ where: { action: "OFFLINE_SALE", boothId, label: ticket, at: { gte: new Date(at.getTime() - 20 * 3600_000) }, orderId: { not: orderId } }, select: { id: true } });
+  const clash = await tx.auditLog.findFirst({ where: { action: "OFFLINE_SALE", boothId, label: ticket, at: { gte: dayStart(todayInShop(at)), lt: dayStart(addDays(todayInShop(at), 1)) }, orderId: { not: orderId } }, select: { id: true } });
   await tx.auditLog.create({ data: { action: "OFFLINE_SALE", orderId, boothId, label: ticket, at } });
   if (clash) await writeAudit(tx, { action: "OFFLINE_DUP_TICKET", orderId, by, label: ticket, reason: `เลขใบ ${ticket} ซ้ำกับอีกบิล (เครื่องตั้งเลขเครื่องซ้ำ?)` });
   return !!clash;
+}
+
+/** The cashier-facing warnings already recorded for an offline sale (so a re-sent sale gets the same notice as the first answer). */
+export async function offlineNoticeFor(orderId: string): Promise<string | undefined> {
+  const rows = await prisma.auditLog.findMany({ where: { orderId, action: { in: ["OFFLINE_OVERSELL", "OFFLINE_DUP_TICKET"] } }, orderBy: { at: "asc" }, select: { reason: true } });
+  const text = rows.map((r) => r.reason).filter(Boolean).join(" · ");
+  return text || undefined;
 }
 
 /** Sensitive actions inside a date range, newest first. `area`: shop = no booth, event = any booth; `boothId` narrows to one booth. */

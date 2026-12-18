@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import {
-  nextTicket, parseDeviceNo, parseQueue, rawDeviceNo, saveDeviceNo, rawQueue, rawSynced, rememberSynced, saveQueue, subscribeQueue, withTimeout,
+  acknowledgeSynced, nextTicket, parseDeviceNo, parseQueue, rawDeviceNo, saveDeviceNo, rawQueue, rawSynced, rememberSynced, saveQueue, subscribeQueue, withTimeout,
   type OfflineSale, type SyncedSale,
 } from "@/lib/boothOffline";
 import { boothSaleAction } from "../actions";
@@ -91,5 +91,5 @@ export function useOfflineSales(boothId: string, onSynced: () => void) {
     void syncOnce();
   }, [boothId, syncOnce]);
 
-  return { queue, synced, online, syncing, enqueue, retry, deviceNo, setDeviceNo: saveDeviceNo };
+  return { queue, synced, online, syncing, enqueue, retry, deviceNo, setDeviceNo: saveDeviceNo, acknowledge: () => acknowledgeSynced(boothId) };
 }

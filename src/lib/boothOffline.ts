@@ -27,7 +27,7 @@ export type OfflineSale = {
   /** staff chose to book it at the price actually charged */
   accept?: boolean;
 };
-export type SyncedSale = { ticket: string; label: string; total: number; at: number; notice?: string };
+export type SyncedSale = { ticket: string; label: string; total: number; at: number; notice?: string; /** staff saw the notice */ seen?: boolean };
 
 const KEY = (boothId: string) => `pos-offline-sales:${boothId}`;
 const DONE = (boothId: string) => `pos-offline-synced:${boothId}`;
@@ -107,4 +107,11 @@ export function nextTicket(boothId: string, device: number, day: string): string
   const n = (Number(read(TICKET(boothId, day))) || 0) + 1;
   write(TICKET(boothId, day), String(n));
   return ticketLabel(device, n);
+}
+
+/** Staff tapped "รับทราบ": stop showing the red bar for the notices so far. */
+export function acknowledgeSynced(boothId: string) {
+  const prev = (() => { try { return JSON.parse(read(DONE(boothId)) ?? "[]") as SyncedSale[]; } catch { return []; } })();
+  write(DONE(boothId), JSON.stringify(prev.map((x) => ({ ...x, seen: true }))));
+  emit();
 }
