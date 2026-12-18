@@ -48,9 +48,12 @@ export function StockBoard({ items, moves, isBooth }: { items: Item[]; moves: Mo
               ))}
             </div>
           )}
-          <div className="hscroll mb-4 flex gap-2 overflow-x-auto" role="group" aria-label="กรอง">
-            {([["all", "ทั้งหมด"], ["low", `ใกล้หมด (≤ ${LOW_STOCK})`], ["out", "หมดแล้ว"]] as const).map(([k, label]) => (
-              <button key={k} type="button" className="chip shrink-0 whitespace-nowrap" aria-pressed={filter === k} onClick={() => setFilter(k)}>{label} <span className="num">{count(k)}</span></button>
+          <div className="mb-3 grid grid-cols-3 gap-2" role="group" aria-label="กรอง">
+            {([["all", "ทั้งหมด", ""], ["low", `ใกล้หมด (≤ ${LOW_STOCK})`, "text-mustard"], ["out", "หมดแล้ว", "text-chili"]] as const).map(([k, label, tone]) => (
+              <button key={k} type="button" aria-pressed={filter === k} onClick={() => setFilter(k)} className={`surface !rounded-2xl px-3.5 py-3 text-left ${filter === k ? "ring-2 ring-ink" : ""}`}>
+                <span className="block text-[0.8125rem] font-semibold text-ink-soft">{label}</span>
+                <span className={`num display block text-[1.625rem] font-semibold leading-tight ${tone}`}>{count(k)}</span>
+              </button>
             ))}
           </div>
 
@@ -70,6 +73,7 @@ export function StockBoard({ items, moves, isBooth }: { items: Item[]; moves: Mo
                     <span className="min-w-0 flex-1">
                       <span className={`block truncate text-base font-medium ${i.active ? "" : "text-ink-soft"}`}>{i.name}</span>
                       {i.booth && <span className="block text-sm text-ink-soft">{i.booth}</span>}
+                      <span className="mt-1.5 block h-1.5 max-w-[14rem] overflow-hidden rounded-full bg-paper-deep" aria-hidden="true"><i className={`block h-full rounded-full ${st === "out" ? "bg-chili" : st === "low" ? "bg-sun" : "bg-herb"}`} style={{ width: `${Math.min(100, Math.round((Math.max(0, i.stock) / 24) * 100))}%` }} /></span>
                     </span>
                     {st !== "ok" && <Badge tone={STATE_BADGE[st][0]} className="shrink-0">{STATE_BADGE[st][1]}</Badge>}
                     <span className="flex shrink-0 items-baseline gap-1"><span className="sr-only">เหลือ</span><span className={`num display text-2xl ${st === "out" ? "text-chili-deep" : ""}`}>{i.stock}</span></span>
@@ -120,6 +124,11 @@ function AdjustPanel({ item, moves, idp }: { item: Item; moves: Move[]; idp: str
             <input id={`${id}-v`} name="value" className="field num text-center text-xl" inputMode="numeric" value={amt} onChange={(e) => setAmt(Number(e.target.value.replace(/\D/g, "")) || 0)} required />
             <button type="button" className="btn !w-11 shrink-0 !px-0" aria-label="เพิ่ม" onClick={() => setAmt((a) => a + 1)}>+</button>
           </div>
+        </div>
+        <div className="flex flex-wrap gap-1.5" role="group" aria-label="ทางลัด">
+          {(mode === "RESTOCK" ? [6, 12, 24] : [0]).map((v) => (
+            <button key={v} type="button" className="chip" onClick={() => setAmt(v)}>{mode === "RESTOCK" ? `+${v}` : "หมดแล้ว (0)"}</button>
+          ))}
         </div>
         <div>
           <label htmlFor={`${id}-n`} className="label">หมายเหตุ <span className="font-normal text-ink-faint">ไม่บังคับ</span></label>

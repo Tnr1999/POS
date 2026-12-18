@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { ActionForm, SubmitButton } from "@/components/forms";
+import { baht } from "@/lib/money";
 import { saveSettingsAction } from "../actions";
 
 type S = { name: string; service: number; promptPayId: string; footer: string };
@@ -18,8 +19,10 @@ function Group({ title, children }: { title: string; children: React.ReactNode }
 /** Shop details in groups; the save button appears (sticky) only once something has been edited. */
 export function SettingsForm({ shop }: { shop: S }) {
   const [dirty, setDirty] = useState(false);
+  const [live, setLive] = useState({ name: shop.name, service: String(shop.service || ""), footer: shop.footer });
   const check = (f: HTMLFormElement) => {
     const v = (n: string) => (f.elements.namedItem(n) as HTMLInputElement).value;
+    setLive({ name: v("name"), service: v("service"), footer: v("footer") });
     setDirty(v("name") !== shop.name || v("service") !== String(shop.service || "") || v("promptPayId") !== shop.promptPayId || v("footer") !== shop.footer);
   };
   return (
@@ -48,6 +51,7 @@ export function SettingsForm({ shop }: { shop: S }) {
             <label className="label" htmlFor="s-footer">ข้อความท้ายใบเสร็จ</label>
             <input id="s-footer" name="footer" className="field" defaultValue={shop.footer} maxLength={120} />
           </div>
+          <ReceiptPreview name={live.name} service={live.service} footer={live.footer} />
         </Group>
       </div>
       {dirty && (
@@ -56,5 +60,31 @@ export function SettingsForm({ shop }: { shop: S }) {
         </div>
       )}
     </ActionForm>
+  );
+}
+
+/** A small mock slip that follows what is typed above, so the owner sees the receipt change before saving. */
+function ReceiptPreview({ name, service, footer }: { name: string; service: string; footer: string }) {
+  const sub = 104000;
+  const pct = Math.max(0, Math.min(30, parseFloat(service) || 0));
+  const svc = Math.round((sub * pct) / 100);
+  const rows: [string, number][] = [["หมูทอดน้ำปลา", 18000], ["ต้มแซ่บกระดูกอ่อน", 22000], ["เบียร์ขวดใหญ่ ×4", 56000], ["ข้าวสวย ×2", 8000]];
+  return (
+    <div aria-label="ตัวอย่างใบเสร็จ">
+      <p className="label">หน้าตาใบเสร็จ</p>
+      <div className="mx-auto max-w-[17rem] rounded-xl border border-line bg-white p-4 text-sm shadow-[0_1px_3px_rgb(47_39_32/.14)]">
+        <p className="text-center text-base font-semibold">{name || "ชื่อร้าน"}</p>
+        <p className="text-center text-xs text-ink-faint">โต๊ะ 5 · บิล A042</p>
+        <ul className="num mt-3 space-y-1">
+          {rows.map(([n, v]) => <li key={n} className="flex justify-between gap-2"><span>{n}</span><span>{baht(v)}</span></li>)}
+        </ul>
+        <div className="num mt-3 space-y-1 border-t border-dashed border-line-strong pt-2">
+          <p className="flex justify-between"><span>รวม</span><span>{baht(sub)}</span></p>
+          {pct > 0 && <p className="flex justify-between"><span>ค่าบริการ {pct}%</span><span>{baht(svc)}</span></p>}
+          <p className="flex justify-between font-bold"><span>ยอดสุทธิ</span><span>฿{baht(sub + svc)}</span></p>
+        </div>
+        {footer && <p className="mt-3 text-center text-xs text-ink-soft">{footer}</p>}
+      </div>
+    </div>
   );
 }
