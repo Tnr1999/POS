@@ -208,3 +208,22 @@ describe("one device per seller", () => {
     expect(await staff.stillActive(shop.id, null)).not.toBeNull();
   });
 });
+
+describe("report page version", () => {
+  it("changes when that area's numbers change and ignores the other area", async () => {
+    const { reportVersion } = await import("@/server/reportVersion");
+    const { boothSale } = await svc();
+    const { beerBooth, riceBooth, beer, rice } = await seedBooths();
+    const ev0 = await reportVersion("event");
+    const shop0 = await reportVersion("shop");
+    const beer0 = await reportVersion("event", beerBooth.id);
+    const rice0 = await reportVersion("event", riceBooth.id);
+    expect(await reportVersion("event")).toBe(ev0); // nothing happened: same answer
+    await boothSale({ boothId: beerBooth.id, method: "CASH", submissionId: sid(), lines: [{ menuItemId: beer.id, qty: 1 }] });
+    expect(await reportVersion("event")).not.toBe(ev0);
+    expect(await reportVersion("event", beerBooth.id)).not.toBe(beer0);
+    expect(await reportVersion("event", riceBooth.id)).toBe(rice0); // another booth: unchanged
+    expect(await reportVersion("shop")).toBe(shop0); // the restaurant: unchanged
+    void rice;
+  });
+});

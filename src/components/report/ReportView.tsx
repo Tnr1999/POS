@@ -5,6 +5,8 @@ import { boothColor, boothStyle } from "@/lib/boothColor";
 import { PageHeader } from "@/components/PageHeader";
 import { addDays, salesReport, todayInShop } from "@/server/reports";
 import { Dashboard, Panel } from "@/components/Dashboard";
+import { AutoRefresh } from "@/components/AutoRefresh";
+import { reportVersion } from "@/server/reportVersion";
 import { DatePick } from "./DatePick";
 import { DiffText } from "@/components/CashClose";
 import { closesBetween, shopClosesBetween } from "@/server/closing";
@@ -42,6 +44,8 @@ export async function ReportView({ area, searchParams }: { area: ReportArea; sea
   const { from, to, key } = resolve(sp, today);
   const booths = area === "event" ? await listBooths() : [];
   const boothId = booths.some((b) => b.id === sp.booth) ? sp.booth : undefined;
+  // Read the version BEFORE the data: a change landing in between is then caught by the next check instead of being missed.
+  const v = to >= today ? await reportVersion(area, boothId) : null;
   const [r, closes, people, audit, shopCloses] = await Promise.all([
     salesReport(from, to, boothId, area),
     area === "event" ? closesBetween(from, to, boothId) : Promise.resolve([]),
@@ -70,6 +74,8 @@ export async function ReportView({ area, searchParams }: { area: ReportArea; sea
 
   return (
     <PageContainer width="report" style={boothId ? boothStyle(booths.find((b) => b.id === boothId)?.prefix) : undefined}>
+      {/* only a period that includes today can change */}
+      {v && <AutoRefresh v={v} url={area === "shop" ? "/api/live/report/shop" : `/api/live/report/event${boothId ? `?booth=${boothId}` : ""}`} />}
       <PageHeader
         title={area === "shop" ? "รายงานร้าน" : "รายงานบูธ"}
         hint={<span className="num">{scope} · {period}</span>}

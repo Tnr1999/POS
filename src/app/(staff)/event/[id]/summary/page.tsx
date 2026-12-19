@@ -3,7 +3,9 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { RememberBooth } from "../../RememberBooth";
 import { BoothTint } from "@/components/BoothTint";
+import { AutoRefresh } from "@/components/AutoRefresh";
 import { Dashboard } from "@/components/Dashboard";
+import { reportVersion } from "@/server/reportVersion";
 import { boothColor, boothStyle } from "@/lib/boothColor";
 import { boothCashSales, recentCloses } from "@/server/closing";
 import { prisma } from "@/server/db";
@@ -20,10 +22,12 @@ export default async function BoothSummary({ params }: { params: Promise<{ id: s
   const booth = await prisma.booth.findUnique({ where: { id }, select: { id: true, name: true, prefix: true, active: true } });
   if (!booth || !booth.active) notFound();
   const today = todayInShop();
+  const v = await reportVersion("event", id); // before the data, so a change in between is caught by the next check
   const [r, cashSales, closes] = await Promise.all([salesReport(today, today, id), boothCashSales(id, today), recentCloses(id)]);
   return (
     <PageContainer width="report" style={boothStyle(booth.prefix)}>
       <BoothTint prefix={booth.prefix} />
+      <AutoRefresh v={v} url={`/api/live/report/event?booth=${encodeURIComponent(id)}`} intervalMs={15000} />
       <RememberBooth id={booth.id} name={booth.name} />
       <PageHeader
         lead={<span className="h-10 w-1 shrink-0 rounded-sm" style={{ background: boothColor(booth.prefix) }} aria-hidden="true" />}
