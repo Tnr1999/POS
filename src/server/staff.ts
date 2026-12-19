@@ -24,7 +24,7 @@ export async function pinsEnabled(): Promise<boolean> {
 }
 
 export async function listStaff() {
-  return prisma.staff.findMany({ orderBy: [{ active: "desc" }, { name: "asc" }], select: { id: true, name: true, active: true, role: true, area: true, deviceNo: true } });
+  return prisma.staff.findMany({ orderBy: [{ active: "desc" }, { name: "asc" }], select: { id: true, name: true, username: true, active: true, role: true, area: true, deviceNo: true } });
 }
 
 function cleanName(raw: string): string {
@@ -38,10 +38,23 @@ function cleanPin(pin: string): string {
   return pin;
 }
 
-/** Everyone signs in with the PIN alone, so no two active people may share one. */
-async function assertPinFree(pin: string, exceptId?: string) {
-  const others = await prisma.staff.findMany({ where: { active: true, ...(exceptId ? { id: { not: exceptId } } : {}) }, select: { pinHash: true } });
-  for (const o of others) if (await checkPin(pin, o.pinHash)) throw new DomainError("INVALID", "PIN นี้มีคนใช้อยู่แล้ว ลองเลขอื่น");
+const USERNAME = /^[a-z0-9][a-z0-9._-]{1,19}$/;
+
+/** Sign-in names are lowercase and unique: "Bee " and "bee" are the same person. */
+export function cleanUsername(raw: string): string {
+  const u = raw.trim().toLowerCase();
+  if (!USERNAME.test(u)) throw new DomainError("INVALID", "user ใช้ a-z ตัวเลข . _ - ยาว 2–20 ตัว (ขึ้นต้นด้วยตัวอักษรหรือตัวเลข)");
+  return u;
+}
+
+async function assertUsernameFree(username: string, exceptId?: string) {
+  const clash = await prisma.staff.findFirst({ where: { username, ...(exceptId ? { id: { not: exceptId } } : {}) }, select: { id: true } });
+  if (clash) throw new DomainError("INVALID", "user นี้มีคนใช้แล้ว ลองชื่ออื่น");
+}
+
+async function nextFreeUsername(): Promise<string> {
+  const taken = new Set((await prisma.staff.findMany({ select: { username: true } })).map((r) => r.username));
+  for (let n = 1; ; n++) if (!taken.has(`staff${n}`)) return `staff${n}`;
 }
 
 const sellsAtBooths = (area: string) => area === "ALL" || area === "EVENT";
@@ -53,20 +66,37 @@ async function freeDeviceNo(): Promise<number | null> {
   return null;
 }
 
-export async function createStaff(rawName: string, pin: string, role = "STAFF", area = "ALL"): Promise<Who> {
+export async function createStaff(rawName: string, pin: string, role = "STAFF", area = "ALL", rawUsername = ""): Promise<Who> {
   const name = cleanName(rawName);
   cleanPin(pin);
+  const username = rawUsername.trim() ? cleanUsername(rawUsername) : await nextFreeUsername();
+  await assertUsernameFree(username);
   const access = cleanAccess(role, area);
   const clash = await prisma.staff.findFirst({ where: { name: { equals: name, mode: "insensitive" } }, select: { id: true } });
   if (clash) throw new DomainError("INVALID", "มีชื่อนี้อยู่แล้ว");
-  await assertPinFree(pin);
   const deviceNo = sellsAtBooths(access.area) ? await freeDeviceNo() : null;
-  return prisma.staff.create({ data: { name, pinHash: await hashPin(pin), ...access, deviceNo }, select: { id: true, name: true } });
+  try {
+    return await prisma.staff.create({ data: { name, username, pinHash: await hashPin(pin), ...access, deviceNo }, select: { id: true, name: true } });
+  } catch (e) {
+    if ((e as { code?: string }).code === "P2002") throw new DomainError("INVALID", "user นี้มีคนใช้แล้ว ลองชื่ออื่น");
+    throw e;
+  }
+}
+
+export async function setStaffUsername(id: string, raw: string): Promise<void> {
+  const username = cleanUsername(raw);
+  await assertUsernameFree(username, id);
+  try {
+    const r = await prisma.staff.updateMany({ where: { id }, data: { username, sessionId: null } });
+    if (r.count === 0) throw new DomainError("NOT_FOUND", "ไม่พบพนักงานคนนี้");
+  } catch (e) {
+    if ((e as { code?: string }).code === "P2002") throw new DomainError("INVALID", "user นี้มีคนใช้แล้ว ลองชื่ออื่น");
+    throw e;
+  }
 }
 
 export async function resetStaffPin(id: string, pin: string): Promise<void> {
   cleanPin(pin);
-  await assertPinFree(pin, id);
   const r = await prisma.staff.updateMany({ where: { id }, data: { pinHash: await hashPin(pin) } });
   if (r.count === 0) throw new DomainError("NOT_FOUND", "ไม่พบพนักงานคนนี้");
 }
@@ -111,19 +141,25 @@ export async function setStaffActive(id: string, active: boolean): Promise<void>
   if (r.count === 0) throw new DomainError("NOT_FOUND", "ไม่พบพนักงานคนนี้");
 }
 
+/** A hash to compare against when the user name does not exist, so a wrong user and a wrong PIN take the same time. */
+const DUMMY_HASH = "scrypt$00000000000000000000000000000000$0000000000000000000000000000000000000000000000000000000000000000";
+
 /**
- * Find who a PIN belongs to. `key` identifies the device (its IP): ten wrong tries lock that device for
- * ten minutes (counted in this server's memory, so on serverless it slows guessing rather than stopping it).
+ * Check user name + PIN. `key` identifies the device (its IP): ten wrong tries lock that device for ten minutes, and ten wrong
+ * tries on the same user name lock that name for ten minutes whichever device they come from (counted in this server's memory,
+ * so on serverless it slows guessing rather than stopping it). Every mistake gives the same message.
  */
-export async function verifyPin(pin: string, key: string): Promise<Person> {
+export async function verifyPin(username: string, pin: string, key: string): Promise<Person> {
+  const u = username.trim().toLowerCase();
   const limit = `pin:${key}`;
-  if (!hit(limit, 10, 10 * 60_000)) throw new DomainError("INVALID", "ใส่ PIN ผิดหลายครั้ง รอ 10 นาทีแล้วลองใหม่");
-  const people = await prisma.staff.findMany({ where: { active: true }, select: { id: true, name: true, pinHash: true, role: true, area: true } });
-  let found: Person | null = null;
-  for (const p of people) if ((await checkPin(pin, p.pinHash)) && !found) found = { id: p.id, name: p.name, role: asRole(p.role), area: asArea(p.area) };
-  if (!found) throw new DomainError("INVALID", "PIN ไม่ถูกต้อง");
+  const userLimit = `pinuser:${u}`;
+  if (!hit(limit, 10, 10 * 60_000) || !hit(userLimit, 10, 10 * 60_000)) throw new DomainError("INVALID", "ใส่ PIN ผิดหลายครั้ง รอ 10 นาทีแล้วลองใหม่");
+  const p = u ? await prisma.staff.findFirst({ where: { username: u, active: true }, select: { id: true, name: true, pinHash: true, role: true, area: true } }) : null;
+  const ok = await checkPin(pin, p?.pinHash ?? DUMMY_HASH);
+  if (!p || !ok) throw new DomainError("INVALID", "user หรือ PIN ไม่ถูกต้อง");
   resetLimit(limit);
-  return found;
+  resetLimit(userLimit);
+  return { id: p.id, name: p.name, role: asRole(p.role), area: asArea(p.area) };
 }
 
 /**

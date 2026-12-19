@@ -136,6 +136,8 @@ model Payment {
 model Staff {
   id        String   @id @default(cuid())
   name      String
+  // Sign-in name (lowercase a-z 0-9 . _ -, 2-20 chars), unique. Used together with the PIN.
+  username  String   @unique
   pinHash   String // "scrypt$<salt hex>$<hash hex>"
   role      String   @default("STAFF") // "OWNER" | "STAFF"
   area      String   @default("ALL") // where a STAFF may work: "ALL" | "SHOP" | "EVENT" (owners always have all)

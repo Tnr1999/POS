@@ -221,7 +221,7 @@ async function runStaff(fn: () => Promise<void>, message: string): Promise<Actio
 
 export async function createStaffAction(_p: ActionState, fd: FormData): Promise<ActionState> {
   await requireRole("OWNER");
-  return runStaff(async () => { await staff.createStaff(text(fd, "name"), text(fd, "pin"), text(fd, "role"), text(fd, "area")); }, "เพิ่มพนักงานแล้ว");
+  return runStaff(async () => { await staff.createStaff(text(fd, "name"), text(fd, "pin"), text(fd, "role"), text(fd, "area"), text(fd, "username")); }, "เพิ่มพนักงานแล้ว");
 }
 
 export async function resetPinAction(_p: ActionState, fd: FormData): Promise<ActionState> {
@@ -238,6 +238,11 @@ export async function setStaffDeviceNoAction(_p: ActionState, fd: FormData): Pro
   await requireRole("OWNER");
   const raw = text(fd, "deviceNo");
   return runStaff(() => staff.setStaffDeviceNo(text(fd, "id"), raw === "" ? null : Number(raw)), "บันทึกเลขเครื่องแล้ว");
+}
+
+export async function setUsernameAction(_p: ActionState, fd: FormData): Promise<ActionState> {
+  await requireRole("OWNER");
+  return runStaff(() => staff.setStaffUsername(text(fd, "id"), text(fd, "username")), "เปลี่ยน user แล้ว (ถ้าคนนี้ล็อกอินอยู่ จะหลุดและต้องเข้าด้วย user ใหม่)");
 }
 
 export async function deleteStaffAction(id: string): Promise<ActionState> {

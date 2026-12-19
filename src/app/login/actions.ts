@@ -14,24 +14,25 @@ export async function loginAction(_prev: ActionState, fd: FormData): Promise<Act
   if (!hit(key, 8, 10 * 60_000)) return { ok: false, error: "ลองผิดหลายครั้งเกินไป รอ 10 นาทีแล้วลองใหม่" };
 
   const typed = String(fd.get("password") ?? "").trim();
+  const username = String(fd.get("username") ?? "").trim();
   // 1. The shop's own passwords (set on the host). The shared staff password stops working once people have PINs.
-  const byPassword = await roleForPassword(typed);
+  const byPassword = username ? null : await roleForPassword(typed);
   const usable = byPassword === "OWNER" || (byPassword === "STAFF" && !(await pinsEnabled()));
   let signedIn = false;
   if (usable && byPassword) {
     await startSession(byPassword);
     signedIn = true;
-  } else if (PIN_PATTERN.test(typed)) {
-    // 2. A person's own PIN: it says who they are and which side(s) they may open.
+  } else if (username && PIN_PATTERN.test(typed)) {
+    // 2. A person's user name + their own PIN: it says who they are and which side(s) they may open.
     try {
-      const p = await verifyPin(typed, ip);
+      const p = await verifyPin(username, typed, ip);
       await startSession(p.role, { id: p.id, name: p.name, area: p.area, sid: await beginStaffSession(p.id) });
       signedIn = true;
     } catch {
-      /* wrong PIN: same message as a wrong password */
+      /* wrong user or PIN: same message as a wrong password */
     }
   }
-  if (!signedIn) return { ok: false, error: "รหัสผ่านหรือ PIN ไม่ถูกต้อง" };
+  if (!signedIn) return { ok: false, error: "user, PIN หรือรหัสผ่านไม่ถูกต้อง" };
 
   resetLimit(key);
   const next = String(fd.get("next") ?? "");
