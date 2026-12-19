@@ -15,7 +15,7 @@ export async function SettingsView() {
     <PageContainer width="wide"><div className="max-w-5xl">
       <PageHeader
         title="ตั้งค่า"
-        hint="ใช้ร่วมกันทั้งร้านอาหารและออกบูธ: ชื่อที่ขึ้นบนใบเสร็จ ค่าบริการ พร้อมเพย์ และพนักงานที่เข้าระบบด้วย PIN"
+        hint="ใช้ร่วมกันทั้งร้านอาหารและออกบูธ: ชื่อที่ขึ้นบนใบเสร็จ ค่าบริการ พร้อมเพย์ และพนักงานที่เข้าระบบด้วย user + PIN"
       />
       <section aria-label="ร้าน">
         <SettingsForm
@@ -25,9 +25,9 @@ export async function SettingsView() {
 
       <section className="mt-6 lg:max-w-[calc(100%-22rem)]" aria-labelledby="s-staff">
         <h2 id="s-staff" className="text-lg font-semibold">พนักงานและ PIN</h2>
-        <p className="mb-4 mt-1 max-w-2xl text-ink-soft">แต่ละคนมี PIN ของตัวเอง ใช้ PIN เป็นรหัสเข้าระบบได้เลย และกำหนดได้ว่าเข้าได้เฉพาะออกบูธ เฉพาะร้านอาหาร หรือทั้งสองฝั่ง ระบบจะรู้ว่าใครขายหรือยกเลิกบิล ถ้ายังไม่มีใครในรายชื่อ ทุกคนใช้รหัสผ่านร้านเหมือนเดิม</p>
+        <p className="mb-4 mt-1 max-w-2xl text-ink-soft">แต่ละคนมี user และ PIN 6 หลักของตัวเอง ใช้สองอย่างนี้เข้าระบบ และกำหนดได้ว่าเข้าได้เฉพาะออกบูธ เฉพาะร้านอาหาร หรือทั้งสองฝั่ง ระบบจะรู้ว่าใครขายหรือยกเลิกบิล ถ้ายังไม่มีใครในรายชื่อ ทุกคนใช้รหัสผ่านร้านเหมือนเดิม</p>
         <p className={`mb-5 rounded-lg px-4 py-2.5 text-sm font-medium ${on ? "bg-ok-wash text-ok" : "bg-paper-deep text-ink-soft"}`} role="status">
-          {on ? "เปิดใช้อยู่ — พนักงานเข้าด้วย PIN ของตัวเอง รหัสผ่านพนักงานกลางของร้านเลิกใช้ได้ (รหัสผ่านเจ้าของยังใช้ได้เสมอ) ปิดทุกคนเพื่อกลับไปแบบเดิม" : "ยังไม่ได้เปิดใช้ — เพิ่มพนักงานคนแรกเพื่อเริ่มใช้"}
+          {on ? "เปิดใช้อยู่ — พนักงานเข้าด้วย user + PIN ของตัวเอง รหัสผ่านพนักงานกลางของร้านเลิกใช้ได้ (รหัสผ่านเจ้าของยังใช้ได้เสมอ) ปิดทุกคนเพื่อกลับไปแบบเดิม" : "ยังไม่ได้เปิดใช้ — เพิ่มพนักงานคนแรกเพื่อเริ่มใช้"}
         </p>
         <div className="card p-5"><AddStaffForm /></div>
         <h3 className="mb-3 mt-8 text-base font-semibold">รายชื่อ</h3>
@@ -35,7 +35,7 @@ export async function SettingsView() {
           {people.length === 0 && <li className="px-4 py-6 text-center text-ink-faint">ยังไม่มีพนักงาน</li>}
           {people.map((p) => <StaffRow key={p.id} p={p} />)}
         </ul>
-        <p className="mt-4 text-sm text-ink-faint">แต่ละคนต้องใช้ PIN ไม่ซ้ำกัน เพราะระบบดูจาก PIN อย่างเดียวว่าใครขาย ลืม PIN: ให้เจ้าของตั้งใหม่ให้ที่นี่ PIN เก็บแบบเข้ารหัสทางเดียว ดูย้อนหลังไม่ได้</p>
+        <p className="mt-4 text-sm text-ink-faint">แต่ละคนมี user (ไม่ซ้ำกัน) คู่กับ PIN 6 หลักสำหรับล็อกอิน ลืม user หรือ PIN: ดู/ตั้งใหม่ให้ที่นี่ PIN เก็บแบบเข้ารหัสทางเดียว ดูย้อนหลังไม่ได้</p>
       </section>
 
       <section className="mt-6 rounded-lg bg-paper-deep p-5 text-sm text-ink-soft lg:max-w-[calc(100%-22rem)]">

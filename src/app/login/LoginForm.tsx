@@ -6,13 +6,15 @@ import { loginAction } from "./actions";
 
 const MAX = 6;
 const MIN = 6;
-const WRONG = "รหัสผ่านหรือ PIN ไม่ถูกต้อง"; // what the server says for either kind of mistake
+const WRONG = "user, PIN หรือรหัสผ่านไม่ถูกต้อง"; // what the server says for either kind of mistake
 
 /** PIN pad (4–6 digits, the default) or the shop password. Both post the same field to the same action. */
 export function LoginForm({ next }: { next: string }) {
   const [state, formAction, pending] = useActionState(loginAction, idle);
   const [mode, setMode] = useState<"pin" | "password">("pin");
   const [pin, setPin] = useState("");
+  const [username, setUsername] = useState(() => (typeof window === "undefined" ? "" : window.localStorage.getItem("pos-last-user") ?? ""));
+  const [needUser, setNeedUser] = useState(false);
   // shake the dots again for every wrong attempt (adjust-state-during-render, not an effect)
   const [seen, setSeen] = useState(state);
   const [shake, setShake] = useState(0);
@@ -23,6 +25,12 @@ export function LoginForm({ next }: { next: string }) {
     const fd = new FormData();
     fd.set("next", next);
     fd.set("password", value);
+    if (mode === "pin") {
+      const u = username.trim();
+      if (!u) { setNeedUser(true); setPin(""); document.getElementById("username")?.focus(); return; }
+      fd.set("username", u);
+      try { window.localStorage.setItem("pos-last-user", u); } catch { /* private mode */ }
+    }
     startTransition(() => formAction(fd));
     setPin(""); // a wrong PIN starts over; a right one navigates away
   }
@@ -46,7 +54,7 @@ export function LoginForm({ next }: { next: string }) {
     return () => window.removeEventListener("keydown", onKey);
   });
 
-  const error = state.error && (mode === "pin" && state.error === WRONG ? "PIN ไม่ถูกต้อง ลองอีกครั้ง" : state.error);
+  const error = needUser ? "ใส่ user ก่อน" : state.error && (mode === "pin" && state.error === WRONG ? "user หรือ PIN ไม่ถูกต้อง ลองอีกครั้ง" : state.error);
 
   if (mode === "password") {
     return (
@@ -66,7 +74,15 @@ export function LoginForm({ next }: { next: string }) {
   const keys = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "clear", "0", "back"] as const;
   return (
     <div className="mt-5 min-h-[22rem] sm:min-h-[26rem] short:mt-0 short:min-h-[19rem] [@media(max-height:599px)_and_(orientation:portrait)]:mt-3 [@media(max-height:599px)_and_(orientation:portrait)]:min-h-0">
-      <div key={shake} className={`flex justify-center gap-3.5 ${shake > 0 && error ? "shake" : ""}`} role="img" aria-label={`กรอก PIN แล้ว ${pin.length} หลัก`}>
+      <div>
+        <label htmlFor="username" className="label">user</label>
+        <input
+          id="username" name="username" className="field" value={username} autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false}
+          inputMode="text" maxLength={20} placeholder="เช่น bee" enterKeyHint="next"
+          onChange={(e) => { setUsername(e.target.value.toLowerCase()); setNeedUser(false); }}
+        />
+      </div>
+      <div key={shake} className={`mt-4 flex justify-center gap-3.5 ${shake > 0 && error ? "shake" : ""}`} role="img" aria-label={`กรอก PIN แล้ว ${pin.length} หลัก`}>
         {Array.from({ length: MAX }, (_, i) => (
           <span key={i} aria-hidden="true" className={`h-4 w-4 rounded-full border-2 transition-colors ${i < pin.length ? "border-ink bg-ink" : error ? "border-chili" : "border-line-strong"}`} />
         ))}

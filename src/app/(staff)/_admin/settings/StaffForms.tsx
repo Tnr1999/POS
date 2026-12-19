@@ -3,9 +3,9 @@
 import { useState } from "react";
 import { ActionForm, ConfirmButton, SubmitButton } from "@/components/forms";
 import { Sheet } from "@/components/Sheet";
-import { createStaffAction, deleteStaffAction, resetPinAction, setAccessAction, setStaffActiveAction, setStaffDeviceNoAction } from "../actions";
+import { createStaffAction, deleteStaffAction, resetPinAction, setAccessAction, setUsernameAction, setStaffActiveAction, setStaffDeviceNoAction } from "../actions";
 
-type Person = { id: string; name: string; active: boolean; role: string; area: string; deviceNo: number | null };
+type Person = { id: string; name: string; username: string; active: boolean; role: string; area: string; deviceNo: number | null };
 
 /** One list of what a person may open; "เจ้าของ" always opens everything. */
 const ACCESS = [
@@ -42,6 +42,10 @@ export function AddStaffForm() {
         <input id="st-name" name="name" className="field" maxLength={30} required autoComplete="off" />
       </div>
       <div>
+        <label className="mb-1 block text-sm font-medium" htmlFor="st-user">user สำหรับล็อกอิน</label>
+        <input id="st-user" name="username" className="field" maxLength={20} autoComplete="off" autoCapitalize="none" spellCheck={false} placeholder="เช่น bee (เว้นว่าง = ตั้งให้เอง)" />
+      </div>
+      <div>
         <label className="mb-1 block text-sm font-medium" htmlFor="st-pin">PIN 6 หลัก</label>
         <input id="st-pin" name="pin" className="field num" inputMode="numeric" pattern="\d{6}" maxLength={6} required autoComplete="off" />
       </div>
@@ -67,6 +71,7 @@ export function StaffRow({ p }: { p: Person }) {
         <span className={`block truncate font-medium ${p.active ? "" : "text-ink-faint line-through"}`}>{p.name}</span>
         <span className="mt-0.5 flex gap-1.5 text-xs font-semibold">
           <span className="rounded-md bg-paper-deep px-2 py-0.5 text-ink-soft">{SHORT(p.role, p.area)}</span>
+          <span className="rounded-md bg-paper-deep px-2 py-0.5 text-ink-soft">user: {p.username}</span>
           {p.deviceNo !== null && <span className="num rounded-md bg-paper-deep px-2 py-0.5 text-ink-soft">เครื่อง {p.deviceNo}</span>}
           {!p.active && <span className="rounded-md bg-chili-wash px-2 py-0.5 text-chili-deep">ปิดอยู่</span>}
         </span>
@@ -98,6 +103,15 @@ export function StaffRow({ p }: { p: Person }) {
               </ActionForm>
             </section>
           )}
+          <section>
+            <h3 className="label">user สำหรับล็อกอิน</h3>
+            <ActionForm action={setUsernameAction} className="flex gap-2">
+              <input type="hidden" name="id" value={p.id} />
+              <label className="sr-only" htmlFor={`un-${p.id}`}>user ของ {p.name}</label>
+              <input id={`un-${p.id}`} name="username" className="field min-w-0 flex-1" defaultValue={p.username} maxLength={20} required autoComplete="off" autoCapitalize="none" spellCheck={false} />
+              <SubmitButton className="btn btn-brand" pendingText="…">บันทึก</SubmitButton>
+            </ActionForm>
+          </section>
           <section>
             <h3 className="label">เปลี่ยน PIN</h3>
             <ActionForm action={resetPinAction} resetOnSuccess className="flex gap-2">
