@@ -17,9 +17,9 @@ import { DeleteItem, ItemForm } from "./MenuForms";
 import { CategoryManager } from "./MenuSheets";
 
 type Station = "KITCHEN" | "BAR";
-type Cat = { id: string; name: string; station?: Station };
+type Cat = { id: string; name: string; icon?: string | null; station?: Station };
 type Booth = { id: string; name: string; prefix: string };
-type Item = { id: string; name: string; description: string | null; price: number; imageUrl: string | null; active: boolean; trackStock: boolean; stock: number; categoryId: string | null; station?: Station | null; boothId: string | null; options?: unknown };
+type Item = { id: string; name: string; description: string | null; price: number; imageUrl: string | null; icon?: string | null; active: boolean; trackStock: boolean; stock: number; categoryId: string | null; station?: Station | null; boothId: string | null; options?: unknown };
 
 /** Two panes (list | form) when the page body is at least this wide in rem, a bottom sheet below it. rem, not px: with larger text the panes would be too cramped at the same pixel width. */
 const TWO_PANE_REM = 52;
@@ -64,7 +64,7 @@ export function MenuManager({ area, items, categories, booths, canUpload = false
   const pills: { id: string; label: string; n: number; lead: React.ReactNode }[] = area === "shop"
     ? [
         { id: "all", label: "ทั้งหมด", n: items.length, lead: <IconAll width={18} height={18} /> },
-        ...categories.map((c) => ({ id: c.id, label: c.name, n: items.filter((i) => i.categoryId === c.id).length, lead: iconed.has(c.id) ? <CategoryIcon name={c.name} station={c.station} width={18} height={18} /> : null })),
+        ...categories.map((c) => ({ id: c.id, label: c.name, n: items.filter((i) => i.categoryId === c.id).length, lead: iconed.has(c.id) ? <CategoryIcon name={c.name} station={c.station} icon={c.icon} width={18} height={18} /> : null })),
         ...(items.some((i) => !i.categoryId) ? [{ id: "none", label: "ไม่มีหมวด", n: items.filter((i) => !i.categoryId).length, lead: <IconAll width={18} height={18} /> }] : []),
       ]
     : [

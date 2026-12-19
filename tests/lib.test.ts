@@ -246,3 +246,35 @@ describe("kitchen-only role", () => {
     expect(await verifySessionFull(t, "s".repeat(32), 1_000_000)).toEqual({ role: "STAFF", area: "KITCHEN", staffId: "k1", name: "ครัว" });
   });
 });
+
+import { ICON_GROUPS, ICON_LABELS, isIconKey } from "@/lib/menuIcons";
+import { ICON_ART } from "@/components/menuIconArt";
+
+describe("picked icons", () => {
+  const cats = [{ id: "c1", name: "เครื่องดื่ม", station: "BAR", icon: "beer-bottle" }, { id: "c2", name: "จานเดียว", station: "KITCHEN" }];
+  it("a dish's own pick beats its category's, which beats the guess", () => {
+    expect(iconForItem({ name: "ช้าง", icon: "beer-bucket", categoryId: "c1" }, cats)).toBe("beer-bucket");
+    expect(iconForItem({ name: "สิงห์", categoryId: "c1" }, cats)).toBe("beer-bottle");
+    expect(iconForItem({ name: "ข้าวผัด", categoryId: "c2" }, cats)).toBe("rice");
+    expect(foodIcon("เครื่องดื่ม", "BAR", "ice-bucket")).toBe("ice-bucket");
+  });
+  it("ignores a key it does not know", () => {
+    expect(iconForItem({ name: "ข้าวผัด", icon: "nope", categoryId: "c2" }, cats)).toBe("rice");
+    expect(foodIcon("เครื่องดื่ม", null, "nope")).toBe("cup");
+  });
+  it("shows a picked category icon even when another category looks alike", () => {
+    const ids = distinctIconIds([{ id: "a", name: "จานเดียว", icon: "pizza" }, { id: "b", name: "กับข้าว" }, { id: "c", name: "อาหาร" }]);
+    expect(ids.has("a")).toBe(true);
+    expect(ids.has("b")).toBe(false);
+  });
+  it("every listed icon has a label and a drawing (the four classic ones are in icons.tsx), and no key is listed twice", () => {
+    const listed = ICON_GROUPS.flatMap((g) => g.keys);
+    expect(new Set(listed).size).toBe(listed.length);
+    for (const k of listed) {
+      expect(isIconKey(k), k).toBe(true);
+      if (!["rice", "noodle", "cup", "dessert"].includes(k)) expect(ICON_ART[k], k).toBeTruthy();
+    }
+    expect(Object.keys(ICON_LABELS).sort()).toEqual([...listed].sort());
+    expect(isIconKey("constructor")).toBe(false);
+  });
+});

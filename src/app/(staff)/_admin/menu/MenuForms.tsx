@@ -6,12 +6,14 @@ import { ActionForm, ConfirmButton, SubmitButton } from "@/components/forms";
 import { satangToInput } from "@/lib/money";
 import { optionsToText, readOptions } from "@/lib/options";
 import { resizeForUpload } from "@/lib/resizeImage";
+import { foodIcon, iconForItem } from "@/lib/foodIcon";
+import { IconPicker } from "./IconPicker";
 import { deleteCategoryAction, deleteItemAction, saveCategoryAction, saveItemAction, uploadMenuImageAction } from "../actions";
 
 type Station = "KITCHEN" | "BAR";
-type Cat = { id: string; name: string; station?: Station };
+type Cat = { id: string; name: string; icon?: string | null; station?: Station };
 type Booth = { id: string; name: string };
-type Item = { id: string; name: string; description: string | null; price: number; imageUrl: string | null; active: boolean; trackStock: boolean; stock: number; categoryId: string | null; station?: Station | null; boothId: string | null; options?: unknown };
+type Item = { id: string; name: string; description: string | null; price: number; imageUrl: string | null; icon?: string | null; active: boolean; trackStock: boolean; stock: number; categoryId: string | null; station?: Station | null; boothId: string | null; options?: unknown };
 
 /** Two-way pick of where a dish is made. Plain radios inside a `.seg`, so it works with the keyboard and posts with the form. */
 function StationPick({ name, value, onChange, label, withDefault }: { name: string; value: string; onChange: (v: string) => void; label: string; withDefault?: boolean }) {
@@ -30,14 +32,17 @@ function StationPick({ name, value, onChange, label, withDefault }: { name: stri
 
 export function CategoryForm({ category, withStation, extra }: { category?: Cat; withStation?: boolean; /** shown at the left of the button row (e.g. delete) */ extra?: React.ReactNode }) {
   const [station, setStation] = useState<string>(category?.station ?? "KITCHEN");
+  const [icon, setIcon] = useState<string>(category?.icon ?? "");
+  const [typed, setTyped] = useState(category?.name ?? "");
   const k = category?.id ?? "new";
   return (
-    <ActionForm action={saveCategoryAction} className="space-y-3" resetOnSuccess={!category}>
+    <ActionForm action={saveCategoryAction} className="space-y-3" resetOnSuccess={!category} onSuccess={() => { if (!category) { setIcon(""); setTyped(""); } }}>
       {category && <input type="hidden" name="id" value={category.id} />}
       <div>
         <label className={category ? "label" : "sr-only"} htmlFor={`cat-${k}`}>{category ? "ชื่อหมวด" : "ชื่อหมวดใหม่"}</label>
-        <input id={`cat-${k}`} name="name" className="field w-full" defaultValue={category?.name} placeholder={category ? "" : "ชื่อหมวดใหม่ เช่น ของหวาน"} maxLength={40} required />
+        <input id={`cat-${k}`} name="name" className="field w-full" defaultValue={category?.name} placeholder={category ? "" : "ชื่อหมวดใหม่ เช่น ของหวาน"} maxLength={40} required onChange={(e) => setTyped(e.target.value)} />
       </div>
+      <IconPicker value={icon} onChange={setIcon} label="ไอคอนของหมวด" emptyLabel="ให้ระบบเลือกให้ตามชื่อ" fallback={foodIcon(typed, withStation ? station : null)} />
       {withStation && <StationPick name="station" value={station} onChange={setStation} label={`สถานีของหมวด ${category?.name ?? "ใหม่"}`} />}
       {category ? (
         <div className="flex items-center gap-2">
@@ -178,15 +183,17 @@ export function ItemForm({ area = "shop", categories, booths = [], item, default
   const k = item?.id ?? "new";
   const [catId, setCatId] = useState(item?.categoryId ?? "");
   const [station, setStation] = useState<string>(item?.station ?? "");
+  const [icon, setIcon] = useState<string>(item?.icon ?? "");
+  const [typedName, setTypedName] = useState(item?.name ?? "");
   const cat = categories.find((c) => c.id === catId);
   const byCat = cat?.station ?? "KITCHEN";
   return (
-    <ActionForm action={saveItemAction} className="grid gap-4 sm:grid-cols-2" resetOnSuccess={!item} onSuccess={() => { if (!item) setImageUrl(""); onDone?.(); }}>
+    <ActionForm action={saveItemAction} className="grid gap-4 sm:grid-cols-2" resetOnSuccess={!item} onSuccess={() => { if (!item) { setImageUrl(""); setIcon(""); setTypedName(""); } onDone?.(); }}>
       {item && <input type="hidden" name="id" value={item.id} />}
       <input type="hidden" name="area" value={area} />
       <div className="sm:col-span-2">
         <label className="label" htmlFor={`n-${k}`}>ชื่อเมนู</label>
-        <input id={`n-${k}`} name="name" className="field" defaultValue={item?.name} maxLength={60} required />
+        <input id={`n-${k}`} name="name" className="field" defaultValue={item?.name} maxLength={60} required onChange={(e) => setTypedName(e.target.value)} />
       </div>
       <div>
         <label className="label" htmlFor={`p-${k}`}>ราคา (บาท)</label>
@@ -199,6 +206,13 @@ export function ItemForm({ area = "shop", categories, booths = [], item, default
           <button type="button" className="chip" aria-pressed={catId === ""} onClick={() => setCatId("")}>ไม่มีหมวด</button>
           {categories.map((c) => <button key={c.id} type="button" className="chip" aria-pressed={catId === c.id} onClick={() => setCatId(c.id)}>{c.name}</button>)}
         </div>
+      </div>
+      <div className="sm:col-span-2">
+        <IconPicker
+          value={icon} onChange={setIcon} label="ไอคอนแทนรูป" emptyLabel={cat ? `ตามหมวด “${cat.name}”` : "ให้ระบบเลือกให้"}
+          fallback={iconForItem({ name: typedName, icon: null, categoryId: catId || null, station: station || null }, categories)}
+          hint="แสดงเมื่อเมนูนี้ไม่มีรูปถ่าย (ถ้ามีรูป จะใช้รูป)"
+        />
       </div>
       {area === "shop" && (
         <div className="sm:col-span-2">

@@ -172,6 +172,8 @@ model Category {
   sort    Int        @default(0)
   // Default station for every item in this category (a MenuItem may override it).
   station Station    @default(KITCHEN)
+  // Picture chosen by the owner (a key from src/lib/menuIcons.ts); null = guess from the name.
+  icon    String?
   items   MenuItem[]
 }
 
@@ -181,6 +183,8 @@ model MenuItem {
   description String?
   price       Int
   imageUrl    String?
+  // Picture used when there is no photo (a key from src/lib/menuIcons.ts); null = the category's icon, then a guess from the name.
+  icon        String?
   active      Boolean         @default(true)
   sort        Int             @default(0)
   trackStock  Boolean         @default(false)

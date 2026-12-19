@@ -6,7 +6,7 @@ import { Sheet } from "@/components/Sheet";
 import { Badge } from "@/components/ui";
 import { CategoryForm, DeleteCategory, ItemForm } from "./MenuForms";
 
-type Cat = { id: string; name: string; station?: "KITCHEN" | "BAR" };
+type Cat = { id: string; name: string; icon?: string | null; station?: "KITCHEN" | "BAR" };
 type Booth = { id: string; name: string };
 
 /** "+ เพิ่มเมนู": the item form in a sheet; saving closes it. */

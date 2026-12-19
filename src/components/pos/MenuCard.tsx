@@ -6,8 +6,8 @@ import { IconAll, IconImage, IconList } from "@/components/icons";
 import { isLow } from "@/lib/stock";
 import { distinctIconIds } from "@/lib/foodIcon";
 
-export type CardItem = { id: string; name: string; price: number; imageUrl: string | null; trackStock: boolean; stock: number; categoryId?: string | null; station?: string | null };
-type Cat = { id: string; name: string; station?: string | null };
+export type CardItem = { id: string; name: string; price: number; imageUrl: string | null; icon?: string | null; trackStock: boolean; stock: number; categoryId?: string | null; station?: string | null };
+type Cat = { id: string; name: string; icon?: string | null; station?: string | null };
 
 /**
  * One dish on the till, kept short so a phone shows a dozen: a photo (or a food icon) in a small tile, the name and the price.
@@ -76,7 +76,7 @@ export function MenuCard({ item, qty, hint, maxed, onAdd, categories = [], photo
 export function CategoryTiles({ categories, value, onChange, counts, emptyCheck }: { categories: Cat[]; value: string; onChange: (id: string) => void; /** dish count per category id: categories with 0 dishes are not shown (unless currently chosen) */ emptyCheck?: Record<string, number>; /** shop-only look: dark chosen pill with a dish count after the name (id → count, "all" included) */ counts?: Record<string, number> }) {
   const tally = counts ?? emptyCheck;
   const shown = tally ? categories.filter((c) => (tally[c.id] ?? 0) > 0 || c.id === value) : categories;
-  const all = [{ id: "all", name: "ทั้งหมด", station: null as string | null }, ...shown];
+  const all = [{ id: "all", name: "ทั้งหมด", station: null as string | null, icon: null as string | null }, ...shown];
   const iconed = distinctIconIds(categories);
   return (
     <div className="hscroll -mx-4 flex gap-2 overflow-x-auto px-4 py-1 lg:-mx-6 lg:px-6" role="tablist" aria-label="หมวดหมู่">
@@ -87,7 +87,7 @@ export function CategoryTiles({ categories, value, onChange, counts, emptyCheck 
             key={c.id} role="tab" aria-selected={on} onClick={() => onChange(c.id)}
             className={`inline-flex h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-4 text-sm font-medium transition-colors ${on ? ("bg-ink text-paper") : "bg-slip text-ink-soft ring-1 ring-line hover:text-ink"}`}
           >
-            {c.id === "all" ? <IconAll width={18} height={18} /> : iconed.has(c.id) ? <CategoryIcon name={c.name} station={c.station} width={18} height={18} /> : null}
+            {c.id === "all" ? <IconAll width={18} height={18} /> : iconed.has(c.id) ? <CategoryIcon name={c.name} station={c.station} icon={c.icon} width={18} height={18} /> : null}
             {c.name}
             {counts && <span className={`num text-[0.8125rem] font-normal ${on ? "text-paper/70" : "text-ink-faint"}`}>{counts[c.id] ?? 0}</span>}
           </button>
