@@ -234,6 +234,12 @@ export async function setAccessAction(_p: ActionState, fd: FormData): Promise<Ac
   return runStaff(() => staff.setStaffAccess(text(fd, "id"), text(fd, "role"), text(fd, "area")), "เปลี่ยนสิทธิ์แล้ว");
 }
 
+export async function setStaffDeviceNoAction(_p: ActionState, fd: FormData): Promise<ActionState> {
+  await requireRole("OWNER");
+  const raw = text(fd, "deviceNo");
+  return runStaff(() => staff.setStaffDeviceNo(text(fd, "id"), raw === "" ? null : Number(raw)), "บันทึกเลขเครื่องแล้ว");
+}
+
 export async function deleteStaffAction(id: string): Promise<ActionState> {
   await requireRole("OWNER");
   return runStaff(() => staff.deleteStaff(String(id)), "ลบพนักงานแล้ว");

@@ -7,9 +7,9 @@ import { LoginForm } from "./LoginForm";
 
 export const metadata: Metadata = { title: "เข้าสู่ระบบ" };
 
-export default async function LoginPage({ searchParams }: { searchParams: Promise<{ next?: string }> }) {
+export default async function LoginPage({ searchParams }: { searchParams: Promise<{ next?: string; reason?: string }> }) {
   if (await currentRole()) redirect("/");
-  const { next } = await searchParams;
+  const { next, reason } = await searchParams;
   const shop = await getShop().catch(() => null);
 
   return (
@@ -31,7 +31,10 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
             <h1 className="mt-2 text-2xl sm:mt-5 sm:text-3xl">{shop?.name ?? "ร้านของฉัน"}</h1>
             <p className="hint mt-1 text-sm sm:text-base">ใส่ PIN 6 หลักของคุณ (หรือรหัสผ่านของร้าน) เพื่อเข้าใช้งาน</p>
           </div>
-          <div className="short:flex-1"><LoginForm next={next ?? ""} /></div>
+          <div className="short:flex-1">
+            {reason === "moved" && <p role="status" className="my-3 rounded-xl bg-mustard-wash px-3 py-2 text-sm font-semibold">บัญชีนี้ถูกใช้ล็อกอินที่เครื่องอื่นแล้ว (1 บัญชีใช้ได้ทีละเครื่อง) ถ้าจะใช้เครื่องนี้ ใส่ PIN อีกครั้ง เครื่องอื่นจะถูกออกจากระบบ</p>}
+            <LoginForm next={next ?? ""} />
+          </div>
         </div>
       </div>
     </main>

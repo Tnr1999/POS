@@ -1,4 +1,5 @@
 import "server-only";
+import { randomUUID } from "node:crypto";
 import { checkPin, hashPin, PIN_PATTERN } from "@/lib/pin";
 import { hit, resetLimit } from "@/lib/rateLimit";
 import { prisma } from "./db";
@@ -23,7 +24,7 @@ export async function pinsEnabled(): Promise<boolean> {
 }
 
 export async function listStaff() {
-  return prisma.staff.findMany({ orderBy: [{ active: "desc" }, { name: "asc" }], select: { id: true, name: true, active: true, role: true, area: true } });
+  return prisma.staff.findMany({ orderBy: [{ active: "desc" }, { name: "asc" }], select: { id: true, name: true, active: true, role: true, area: true, deviceNo: true } });
 }
 
 function cleanName(raw: string): string {
@@ -43,6 +44,15 @@ async function assertPinFree(pin: string, exceptId?: string) {
   for (const o of others) if (await checkPin(pin, o.pinHash)) throw new DomainError("INVALID", "PIN นี้มีคนใช้อยู่แล้ว ลองเลขอื่น");
 }
 
+const sellsAtBooths = (area: string) => area === "ALL" || area === "EVENT";
+
+/** The lowest booth device number nobody holds, or null when all nine are taken. */
+async function freeDeviceNo(): Promise<number | null> {
+  const used = new Set((await prisma.staff.findMany({ where: { deviceNo: { not: null } }, select: { deviceNo: true } })).map((r) => r.deviceNo));
+  for (let n = 1; n <= 9; n++) if (!used.has(n)) return n;
+  return null;
+}
+
 export async function createStaff(rawName: string, pin: string, role = "STAFF", area = "ALL"): Promise<Who> {
   const name = cleanName(rawName);
   cleanPin(pin);
@@ -50,7 +60,8 @@ export async function createStaff(rawName: string, pin: string, role = "STAFF", 
   const clash = await prisma.staff.findFirst({ where: { name: { equals: name, mode: "insensitive" } }, select: { id: true } });
   if (clash) throw new DomainError("INVALID", "มีชื่อนี้อยู่แล้ว");
   await assertPinFree(pin);
-  return prisma.staff.create({ data: { name, pinHash: await hashPin(pin), ...access }, select: { id: true, name: true } });
+  const deviceNo = sellsAtBooths(access.area) ? await freeDeviceNo() : null;
+  return prisma.staff.create({ data: { name, pinHash: await hashPin(pin), ...access, deviceNo }, select: { id: true, name: true } });
 }
 
 export async function resetStaffPin(id: string, pin: string): Promise<void> {
@@ -72,8 +83,31 @@ export async function deleteStaff(id: string): Promise<void> {
   if (r.count === 0) throw new DomainError("NOT_FOUND", "ไม่พบพนักงานคนนี้");
 }
 
+/** Owner sets (or clears) a seller's booth device number. One number, one person. */
+export async function setStaffDeviceNo(id: string, deviceNo: number | null): Promise<void> {
+  if (deviceNo !== null && (!Number.isInteger(deviceNo) || deviceNo < 1 || deviceNo > 9)) throw new DomainError("INVALID", "เลขเครื่องต้องเป็น 1–9");
+  if (deviceNo !== null) {
+    const holder = await prisma.staff.findFirst({ where: { deviceNo, id: { not: id } }, select: { name: true } });
+    if (holder) throw new DomainError("INVALID", `เลขเครื่อง ${deviceNo} เป็นของ ${holder.name} แล้ว`);
+  }
+  try {
+    const r = await prisma.staff.updateMany({ where: { id }, data: { deviceNo } });
+    if (r.count === 0) throw new DomainError("NOT_FOUND", "ไม่พบพนักงานคนนี้");
+  } catch (e) {
+    if ((e as { code?: string }).code === "P2002") throw new DomainError("INVALID", "เลขเครื่องนี้มีคนใช้แล้ว");
+    throw e;
+  }
+}
+
+/** This seller's number, plus every number held by anyone (a shared-password device must not pick one of those). */
+export async function deviceNumbers(staffId: string | null): Promise<{ mine: number | null; taken: number[] }> {
+  const rows = await prisma.staff.findMany({ where: { deviceNo: { not: null } }, select: { id: true, deviceNo: true } });
+  return { mine: rows.find((r) => r.id === staffId)?.deviceNo ?? null, taken: rows.map((r) => r.deviceNo!).sort() };
+}
+
 export async function setStaffActive(id: string, active: boolean): Promise<void> {
-  const r = await prisma.staff.updateMany({ where: { id }, data: { active } });
+  // A switched-off person gives their number back, so it can go to someone else.
+  const r = await prisma.staff.updateMany({ where: { id }, data: active ? { active } : { active, deviceNo: null } });
   if (r.count === 0) throw new DomainError("NOT_FOUND", "ไม่พบพนักงานคนนี้");
 }
 
@@ -92,8 +126,22 @@ export async function verifyPin(pin: string, key: string): Promise<Person> {
   return found;
 }
 
-/** Still an active person, and what they may do now? (A cookie must stop working once the owner switches someone off.) */
-export async function stillActive(id: string): Promise<Person | null> {
-  const p = await prisma.staff.findFirst({ where: { id, active: true }, select: { id: true, name: true, role: true, area: true } });
-  return p ? { id: p.id, name: p.name, role: asRole(p.role), area: asArea(p.area) } : null;
+/**
+ * A booth seller (someone with a device number) is signed in on ONE device at a time: signing in again anywhere makes every
+ * earlier sign-in stale. Returns the id to put in the new cookie, or null for people this rule does not apply to.
+ */
+export async function beginStaffSession(id: string): Promise<string | null> {
+  const p = await prisma.staff.findUnique({ where: { id }, select: { deviceNo: true } });
+  if (!p || p.deviceNo === null) return null;
+  const sid = randomUUID();
+  await prisma.staff.update({ where: { id }, data: { sessionId: sid } });
+  return sid;
+}
+
+/** Still an active person, and what they may do now? (A cookie must stop working once the owner switches someone off, or once a newer sign-in on another device replaced it.) */
+export async function stillActive(id: string, sid?: string | null, allowReplaced = false): Promise<Person | null> {
+  const p = await prisma.staff.findFirst({ where: { id, active: true }, select: { id: true, name: true, role: true, area: true, deviceNo: true, sessionId: true } });
+  if (!p) return null;
+  if (!allowReplaced && p.deviceNo !== null && p.sessionId !== null && (sid ?? null) !== p.sessionId) return null;
+  return { id: p.id, name: p.name, role: asRole(p.role), area: asArea(p.area) };
 }

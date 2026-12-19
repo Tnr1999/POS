@@ -14,7 +14,7 @@ type Versioned = { v?: string };
  *  - an optional `merge(prev, next)` lets a screen keep what a slim answer left out;
  *  - `refresh()` forces a full re-read (call it right after a mutation).
  */
-export function useLive<T extends Versioned>(url: string, initial: T, intervalMs = 4000, merge?: (prev: T, next: T) => T) {
+export function useLive<T extends Versioned>(url: string, initial: T, intervalMs = 4000, merge?: (prev: T, next: T) => T, onReplaced?: () => void | Promise<void>) {
   const [data, setData] = useState<T>(initial);
   const [stale, setStale] = useState(false);
   const version = useRef<string | undefined>(initial.v);
@@ -23,6 +23,8 @@ export function useLive<T extends Versioned>(url: string, initial: T, intervalMs
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const alive = useRef(true);
   const router = useRouter();
+  const replaced = useRef(onReplaced);
+  useEffect(() => { replaced.current = onReplaced; });
 
   const run = useCallback(
     async (force = false) => {
@@ -42,7 +44,14 @@ export function useLive<T extends Versioned>(url: string, initial: T, intervalMs
           return;
         }
         if (!res.ok) throw new Error(String(res.status));
-        const body = (await res.json()) as T & { unchanged?: boolean };
+        const body = (await res.json()) as T & { unchanged?: boolean; replaced?: boolean };
+        if (body.replaced) {
+          // This person signed in on another device: let the screen finish what it owes first (e.g. send offline sales), then go to login.
+          alive.current = false;
+          await replaced.current?.();
+          router.push("/login?reason=moved");
+          return;
+        }
         if (!alive.current) return;
         failures.current = 0;
         setStale(false);

@@ -18,12 +18,14 @@ const onlineStore = {
  * once the server has confirmed it; the same submission id is reused so a lost answer can never book it twice.
  * A sale the server refuses stays in the queue as "held" with the reason, never silently dropped.
  */
-export function useOfflineSales(boothId: string, onSynced: () => void) {
+export function useOfflineSales(boothId: string, onSynced: () => void, lockedDeviceNo: number | null = null) {
   const rawQ = useSyncExternalStore((cb) => subscribeQueue(cb), () => rawQueue(boothId) ?? EMPTY, () => EMPTY);
   const rawS = useSyncExternalStore((cb) => subscribeQueue(cb), () => rawSynced(boothId) ?? EMPTY, () => EMPTY);
   const queue = useMemo(() => parseQueue(rawQ || null), [rawQ]);
   const synced = useMemo<SyncedSale[]>(() => { try { return JSON.parse(rawS || "[]"); } catch { return []; } }, [rawS]);
-  const deviceNo = parseDeviceNo(useSyncExternalStore((cb) => subscribeQueue(cb), () => rawDeviceNo() ?? EMPTY, () => EMPTY) || null);
+  const localNo = parseDeviceNo(useSyncExternalStore((cb) => subscribeQueue(cb), () => rawDeviceNo() ?? EMPTY, () => EMPTY) || null);
+  // A seller's own number (set by the owner, travels with the signed-in page) always wins over what this device remembers.
+  const deviceNo = lockedDeviceNo ?? localNo;
   const online = useSyncExternalStore(onlineStore.subscribe, () => navigator.onLine, () => true);
   const [syncing, setSyncing] = useState(false);
   const busy = useRef(false);
@@ -91,5 +93,11 @@ export function useOfflineSales(boothId: string, onSynced: () => void) {
     void syncOnce();
   }, [boothId, syncOnce]);
 
-  return { queue, synced, online, syncing, enqueue, retry, deviceNo, setDeviceNo: saveDeviceNo, acknowledge: () => acknowledgeSynced(boothId) };
+  /** Hand in whatever is waiting, then resolve (used just before this device is sent to the login page). */
+  const flush = useCallback(async () => {
+    for (let i = 0; i < 40 && busy.current; i++) await new Promise((r) => setTimeout(r, 500));
+    await syncOnce();
+  }, [syncOnce]);
+
+  return { flush, queue, synced, online, syncing, enqueue, retry, deviceNo, setDeviceNo: saveDeviceNo, acknowledge: () => acknowledgeSynced(boothId) };
 }

@@ -396,6 +396,8 @@ export type BoothSaleInput = {
   /** Who to name in the audit trail (a discount); falls back to soldBy. */
   by?: Actor | null;
   /** Set when the sale was made offline and is only now arriving. `expectedTotal` is what the device charged (satang). */
+  /** the sale was handed in from a sign-in that a newer login elsewhere had replaced */
+  fromReplacedLogin?: boolean;
   offline?: { at: number; expectedTotal: number; /** the number on the customer's slip */ ticket?: string; /** book it at the prices charged even though the menu changed */ accept?: boolean };
 };
 export type BoothSaleResult = PayResult & { queueNo: number; queueLabel: string; duplicate: boolean; /** something the cashier should know about this sale (offline) */ notice?: string };
@@ -460,6 +462,9 @@ export async function boothSale(input: BoothSaleInput): Promise<BoothSaleResult>
           await writeAudit(tx, { action: "OFFLINE_REPRICED", orderId: id, by: actor, amount: paid.total, reason: `ขายออฟไลน์ตามราคาที่เก็บจริง (ราคาเมนูตอนนี้ต่างไป ยอดควรเป็น ฿${(off.expectedTotal / 100).toLocaleString("en-US")})` });
         } else if (off.accept) {
           await writeAudit(tx, { action: "OFFLINE_REPRICED", orderId: id, by: actor, amount: paid.total, reason: "บันทึกบิลออฟไลน์ตามที่เก็บจริง" });
+        }
+        if (input.fromReplacedLogin) {
+          await writeAudit(tx, { action: "OFFLINE_OTHER_DEVICE", orderId: id, by: actor, amount: paid.total, reason: "ขายตอนออฟไลน์ แล้วส่งหลังมีการล็อกอินชื่อเดียวกันที่เครื่องอื่น (บิลไม่หาย)" });
         }
         for (const sh of shortfalls) {
           await writeAudit(tx, { action: "OFFLINE_OVERSELL", orderId: id, by: actor, label: sh.name, amount: null, reason: `ขายออฟไลน์เกินสต็อก ${sh.qty} ชิ้น (สต็อกในระบบไม่พอ ตรวจนับของจริง)` });

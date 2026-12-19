@@ -18,9 +18,22 @@ export async function currentSession(): Promise<Session | null> {
   const jar = await cookies();
   const s = await verifySessionFull(jar.get(SESSION_COOKIE)?.value);
   if (!s || !s.staffId) return s;
-  const p = await stillActive(s.staffId);
+  const p = await stillActive(s.staffId, s.sid); // also false once a newer sign-in on another device replaced this one
   if (!p) return null;
   return { role: p.role, area: p.role === "OWNER" ? "ALL" : p.area, staffId: p.id, name: p.name };
+}
+
+/**
+ * A sign-in that a newer login on another device has replaced, but whose cookie is still genuine and whose person is still active.
+ * Only for letting a device hand in sales it made offline before it heard about the newer login: never for anything else.
+ */
+export async function replacedSession(): Promise<Session | null> {
+  const jar = await cookies();
+  const s = await verifySessionFull(jar.get(SESSION_COOKIE)?.value);
+  if (!s || !s.staffId) return null;
+  if (await stillActive(s.staffId, s.sid)) return null; // still the current sign-in: not "replaced"
+  const p = await stillActive(s.staffId, s.sid, true);
+  return p ? { role: p.role, area: p.role === "OWNER" ? "ALL" : p.area, staffId: p.id, name: p.name } : null;
 }
 
 export async function currentRole(): Promise<Role | null> {
@@ -47,12 +60,12 @@ export async function hasRole(need: Role, area?: "SHOP" | "EVENT"): Promise<bool
   return !!s && canAccess(s.role, need) && (!area || canWorkIn(s.area, area));
 }
 
-type Who = { id: string; name: string; area?: Area };
+type Who = { id: string; name: string; area?: Area; sid?: string | null };
 
 export async function startSession(role: Role, who?: Who) {
   const area: Area = who?.area ?? "ALL";
   const jar = await cookies();
-  jar.set(SESSION_COOKIE, await signSession(role, undefined, Date.now(), who ? { id: who.id, name: who.name, area } : undefined, who ? STAFF_TTL_SECONDS : SESSION_TTL_SECONDS), {
+  jar.set(SESSION_COOKIE, await signSession(role, undefined, Date.now(), who ? { id: who.id, name: who.name, area, sid: who.sid } : undefined, who ? STAFF_TTL_SECONDS : SESSION_TTL_SECONDS), {
     httpOnly: true,
     sameSite: "lax",
     secure: process.env.NODE_ENV === "production",

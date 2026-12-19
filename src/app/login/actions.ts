@@ -6,7 +6,7 @@ import { PIN_PATTERN } from "@/lib/pin";
 import { hit, resetLimit } from "@/lib/rateLimit";
 import type { ActionState } from "@/components/forms";
 import { clientIp, endSession, startSession } from "@/server/session";
-import { pinsEnabled, verifyPin } from "@/server/staff";
+import { beginStaffSession, pinsEnabled, verifyPin } from "@/server/staff";
 
 export async function loginAction(_prev: ActionState, fd: FormData): Promise<ActionState> {
   const ip = await clientIp();
@@ -25,7 +25,7 @@ export async function loginAction(_prev: ActionState, fd: FormData): Promise<Act
     // 2. A person's own PIN: it says who they are and which side(s) they may open.
     try {
       const p = await verifyPin(typed, ip);
-      await startSession(p.role, { id: p.id, name: p.name, area: p.area });
+      await startSession(p.role, { id: p.id, name: p.name, area: p.area, sid: await beginStaffSession(p.id) });
       signedIn = true;
     } catch {
       /* wrong PIN: same message as a wrong password */
