@@ -20,10 +20,10 @@ export async function boothVersion(boothId: string): Promise<string> {
   return [o._max.updatedAt?.getTime() ?? 0, n, st._sum.stock ?? 0, st._count, booth?.active ? 1 : 0, booth?.name, booth?.prefix, menu].join(".");
 }
 
-/** Fingerprint of everything on the menu screen EXCEPT stock (name, price, photo, options, order, category), so an edit reaches every device. */
+/** Fingerprint of everything on the menu screen EXCEPT stock (name, price, photo, icon, options, order, category), so an edit reaches every device. */
 async function menuHash(boothId: string): Promise<string> {
   const r = await prisma.$queryRaw<{ h: string }[]>`
-    SELECT md5(COALESCE(string_agg(concat_ws('|', m.id, m.name, m.price, m."imageUrl", m.options::text, m.sort, m."trackStock", c.id, c.name), ';' ORDER BY m.id), '')) AS h
+    SELECT md5(COALESCE(string_agg(concat_ws('|', m.id, m.name, m.price, m."imageUrl", m.options::text, m.sort, m."trackStock", c.id, c.name, COALESCE(m.icon, '-'), COALESCE(c.icon, '-')), ';' ORDER BY m.id), '')) AS h
     FROM "MenuItem" m LEFT JOIN "Category" c ON c.id = m."categoryId" WHERE m."boothId" = ${boothId} AND m.active`;
   return r[0]?.h ?? "";
 }
@@ -76,16 +76,16 @@ export async function boothData(boothId: string) {
     prisma.menuItem.findMany({
       where: { boothId, active: true },
       orderBy: [{ sort: "asc" }, { name: "asc" }],
-      select: { id: true, name: true, price: true, imageUrl: true, trackStock: true, stock: true, options: true, category: { select: { id: true, name: true } } },
+      select: { id: true, name: true, price: true, imageUrl: true, icon: true, trackStock: true, stock: true, options: true, category: { select: { id: true, name: true, icon: true } } },
     }),
     salesPart(booth),
   ]);
-  const categories = new Map<string, string>();
-  for (const i of items) if (i.category) categories.set(i.category.id, i.category.name);
+  const categories = new Map<string, { name: string; icon: string | null }>();
+  for (const i of items) if (i.category) categories.set(i.category.id, { name: i.category.name, icon: i.category.icon });
   return {
     booth,
-    categories: [...categories].map(([id, name]) => ({ id, name })),
-    items: items.map((i) => ({ id: i.id, name: i.name, price: i.price, imageUrl: i.imageUrl, trackStock: i.trackStock, stock: i.stock, options: readOptions(i.options), categoryId: i.category?.id ?? null })),
+    categories: [...categories].map(([id, c]) => ({ id, name: c.name, icon: c.icon })),
+    items: items.map((i) => ({ id: i.id, name: i.name, price: i.price, imageUrl: i.imageUrl, icon: i.icon, trackStock: i.trackStock, stock: i.stock, options: readOptions(i.options), categoryId: i.category?.id ?? null })),
     ...sales,
   };
 }

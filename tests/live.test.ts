@@ -29,6 +29,25 @@ describe("polling fingerprints", () => {
     expect(full?.items.length).toBe(1);
   });
 
+  it("booth: picking an icon reaches every device (menu part changes) and rides along in the menu", async () => {
+    const { boothVersion, menuPartOf, boothDataSlim } = await import("@/server/booth");
+    const { saveCategory, saveItem, listMenu } = await import("@/server/catalog");
+    const { beerBooth, beer } = await seedBooths();
+    const prisma = await db();
+    const v1 = await boothVersion(beerBooth.id);
+    await saveItem(beer.id, { name: beer.name, description: null, price: beer.price, imageUrl: null, categoryId: null, boothId: beerBooth.id, active: true, trackStock: true, icon: "beer-bottle" });
+    const v2 = await boothVersion(beerBooth.id);
+    expect(menuPartOf(v2)).not.toBe(menuPartOf(v1));
+    expect((await boothDataSlim(beerBooth.id, false))?.items[0].icon).toBe("beer-bottle");
+    // omitting icon leaves it; null clears it
+    await saveItem(beer.id, { name: beer.name, description: null, price: beer.price, imageUrl: null, categoryId: null, boothId: beerBooth.id, active: true, trackStock: true });
+    expect((await prisma.menuItem.findUnique({ where: { id: beer.id } }))?.icon).toBe("beer-bottle");
+    await saveItem(beer.id, { name: beer.name, description: null, price: beer.price, imageUrl: null, categoryId: null, boothId: beerBooth.id, active: true, trackStock: true, icon: null });
+    expect((await prisma.menuItem.findUnique({ where: { id: beer.id } }))?.icon).toBeNull();
+    await saveCategory(null, { name: "เบียร์", icon: "beer-bucket" });
+    expect((await listMenu()).categories.find((c) => c.name === "เบียร์")?.icon).toBe("beer-bucket");
+  });
+
   it("shop: renaming a table changes the version", async () => {
     const { liveVersion } = await import("@/server/live");
     const { table } = await seedMenu();

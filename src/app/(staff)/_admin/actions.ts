@@ -13,6 +13,7 @@ import { deleteImageByUrl, mockOn } from "@/server/storage";
 import { prisma } from "@/server/db";
 import { explain, isDomainError } from "@/server/errors";
 import { requireRole } from "@/server/session";
+import { isIconKey } from "@/lib/menuIcons";
 
 const ok = (message?: string): ActionState => ({ ok: true, message });
 const fail = (error: string): ActionState => ({ ok: false, error });
@@ -36,6 +37,14 @@ const flag = (fd: FormData, k: string) => fd.get(k) === "on";
 
 /* ---------------- menu ---------------- */
 
+/** "" = no pick (guess from the name); a known key = that icon; field absent or an unknown key = leave as is. */
+function iconOf(fd: FormData): string | null | undefined {
+  if (!fd.has("icon")) return undefined;
+  const v = text(fd, "icon");
+  if (v === "") return null;
+  return isIconKey(v) ? v : undefined;
+}
+
 const stationOf = (v: string) => (v === "KITCHEN" || v === "BAR" ? v : null);
 
 export async function saveCategoryAction(_p: ActionState, fd: FormData): Promise<ActionState> {
@@ -44,7 +53,8 @@ export async function saveCategoryAction(_p: ActionState, fd: FormData): Promise
   if (!name.success) return fail("ใส่ชื่อหมวด (ไม่เกิน 40 ตัวอักษร)");
   // Station is sent only from the shop menu page; the booth page leaves it as it is.
   const st = stationOf(text(fd, "station"));
-  return run("/shop/menu", () => catalog.saveCategory(text(fd, "id") || null, { name: name.data, ...(st ? { station: st } : {}) }), "บันทึกหมวดแล้ว");
+  const icon = iconOf(fd);
+  return run("/shop/menu", () => catalog.saveCategory(text(fd, "id") || null, { name: name.data, ...(st ? { station: st } : {}), ...(icon !== undefined ? { icon } : {}) }), "บันทึกหมวดแล้ว");
 }
 
 export async function deleteCategoryAction(id: string): Promise<ActionState> {
@@ -91,6 +101,7 @@ export async function saveItemAction(_p: ActionState, fd: FormData): Promise<Act
       imageUrl: parsed.data.imageUrl || null,
       price,
       categoryId: text(fd, "categoryId") || null,
+      ...(iconOf(fd) !== undefined ? { icon: iconOf(fd) } : {}),
       // Shop items only: "" = follow the category. Booth items have no kitchen, so the column is left alone.
       ...(area === "shop" && fd.has("station") ? { station: stationOf(text(fd, "station")) } : {}),
       boothId: boothId || null,

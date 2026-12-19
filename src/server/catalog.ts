@@ -6,13 +6,15 @@ import { Prisma, type StockReason, type Station } from "@/generated/prisma/clien
 import { prisma } from "./db";
 import { DomainError } from "./errors";
 
-export type CategoryInput = { name: string; /** shop kitchen/bar routing; omit = leave as is */ station?: Station };
+export type CategoryInput = { name: string; /** shop kitchen/bar routing; omit = leave as is */ station?: Station; /** icon key; null = guess from the name; omit = leave as is */ icon?: string | null };
 export type ItemInput = {
   name: string;
   description: string | null;
   price: number;
   imageUrl: string | null;
   categoryId: string | null;
+  /** icon key shown when there is no photo; null = use the category's; omit = leave as is */
+  icon?: string | null;
   /** null = follow the category; undefined = leave as is (booth items never use it) */
   station?: Station | null;
   boothId: string | null;
@@ -29,12 +31,12 @@ export type ItemInput = {
  */
 export async function listMenu(opts: { activeOnly?: boolean; boothId?: string | null } = {}) {
   const [categories, items] = await Promise.all([
-    prisma.category.findMany({ orderBy: [{ sort: "asc" }, { name: "asc" }], select: { id: true, name: true, station: true } }),
+    prisma.category.findMany({ orderBy: [{ sort: "asc" }, { name: "asc" }], select: { id: true, name: true, station: true, icon: true } }),
     prisma.menuItem.findMany({
       where: { ...(opts.activeOnly ? { active: true } : {}), ...(opts.boothId !== undefined ? { boothId: opts.boothId } : {}) },
       orderBy: [{ sort: "asc" }, { name: "asc" }],
       select: {
-        id: true, name: true, description: true, price: true, imageUrl: true,
+        id: true, name: true, description: true, price: true, imageUrl: true, icon: true,
         active: true, trackStock: true, stock: true, categoryId: true, station: true, boothId: true, options: true,
       },
     }),
