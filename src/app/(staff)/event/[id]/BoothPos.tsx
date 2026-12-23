@@ -45,7 +45,7 @@ function shopClock(ms: number) {
   const hm = `${String(d.getUTCHours()).padStart(2, "0")}:${String(d.getUTCMinutes()).padStart(2, "0")}`;
   return `วัน${DAYS[d.getUTCDay()]}ที่ ${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]} ${hm}`;
 }
-type Done = { orderId: string; queueLabel: string; total: number; change: number; /** saved on this device only, not sent yet */ offline?: boolean };
+type Done = { orderId: string; queueLabel: string; total: number; change: number; /** how it was paid: one entry per method, so the done screen can say cash or transfer */ paid: { method: "CASH" | "PROMPTPAY"; amount: number }[]; /** saved on this device only, not sent yet */ offline?: boolean };
 
 /** A slim answer ("menuSame") leaves the menu out and sends only each item's stock: put the held menu back and apply the new stock. */
 function mergeBooth(prev: Initial, next: Initial): Initial {
@@ -326,7 +326,14 @@ function DoneScreen({ done, onNext }: { done: Done; onNext: () => void }) {
           <p className="num display text-[7rem] font-bold leading-none">{done.queueLabel}</p>
         </div>
         <p className="num mt-7 text-lg">ยอด <span className="display text-3xl font-bold">฿{baht(done.total)}</span></p>
-        {done.change > 0 && <p className="mt-1 text-lg">เงินทอน <span className="num display text-5xl font-bold text-ok">฿{baht(done.change)}</span></p>}
+        <ul className="mt-3 flex flex-wrap justify-center gap-2" aria-label="จ่ายด้วย">
+          {done.paid.map((p) => (
+            <li key={p.method} className={`num inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-base font-semibold ${p.method === "CASH" ? "bg-herb-wash text-herb" : "bg-info-wash text-info"}`}>
+              {p.method === "CASH" ? "เงินสด" : "โอน"}{done.paid.length > 1 && <> ฿{baht(p.amount)}</>}
+            </li>
+          ))}
+        </ul>
+        {done.change > 0 && <p className="mt-3 text-lg">เงินทอน <span className="num display text-5xl font-bold text-ok">฿{baht(done.change)}</span></p>}
         {done.offline && <p className="mt-4 rounded-xl bg-mustard-wash px-4 py-2.5 text-sm font-medium">ออฟไลน์อยู่ — บิลนี้รออยู่ในเครื่อง ส่งของให้ลูกค้าได้เลย เรียกลูกค้าด้วยเลขนี้ตลอด ไม่ต้องแปลงเป็นเลขอื่นเมื่อสัญญาณกลับมา</p>}
         <div className="mt-8 flex gap-3">
           {!done.offline && <a className="btn btn-lg flex-1" href={`/receipt/${done.orderId}?print=1`} target="_blank" rel="noopener"><IconPrint width={20} height={20} aria-hidden="true" /> ใบเสร็จ</a>}
@@ -380,6 +387,13 @@ function PaySheet({ boothId, deviceNo, setDeviceNo, takenDeviceNos, lines, bill,
         ? { payments: parts.map((p) => ({ method: p.method, amount: p.amount, ...(p.method === "CASH" ? { received: p.received } : {}) })) }
         : { method, ...(method === "CASH" ? { received: received ?? t.total } : {}) };
       const send = { boothId, submissionId, lines, ...pay, ...(discount > 0 ? { discount } : {}) };
+      // for the done screen: each method once, with what it covered (a split bill may use the same method twice)
+      const paidOf: Done["paid"] = [];
+      for (const p of split ? parts : [{ method, amount: t.total }]) {
+        const m = p.method === "CASH" ? "CASH" : "PROMPTPAY";
+        const hit = paidOf.find((x) => x.method === m);
+        if (hit) hit.amount += p.amount; else paidOf.push({ method: m, amount: p.amount });
+      }
       let r;
       if (typeof navigator !== "undefined" && !navigator.onLine) r = null;
       else {
@@ -396,11 +410,11 @@ function PaySheet({ boothId, deviceNo, setDeviceNo, takenDeviceNos, lines, bill,
           ...("payments" in pay ? { payments: pay.payments } : { method: pay.method, ...(pay.method === "CASH" ? { received: pay.received } : {}) }),
         }, deviceNo, day);
         if (ticket === null) { setError("เครื่องนี้เก็บบิลไม่ได้ (พื้นที่เต็มหรือโหมดส่วนตัว) อย่าส่งของ รอสัญญาณกลับมาก่อน"); return; }
-        await onSold({ orderId: "", queueLabel: ticket, total: t.total, change: cashChange, offline: true });
+        await onSold({ orderId: "", queueLabel: ticket, total: t.total, change: cashChange, paid: paidOf, offline: true });
         return;
       }
       if (!r.ok) { setError(r.error); await onFail(); return; }
-      await onSold({ orderId: r.orderId, queueLabel: r.queueLabel, total: r.total, change: r.change });
+      await onSold({ orderId: r.orderId, queueLabel: r.queueLabel, total: r.total, change: r.change, paid: paidOf });
     });
   }
 
