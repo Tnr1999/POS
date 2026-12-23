@@ -111,9 +111,18 @@ export function BoothPos({ initial, shop, sellerName, staffDeviceNo, takenDevice
     setPayMode(m); setPaying((n) => (n ?? 0) + 1);
   };
   const count = lines.reduce((s, l) => s + l.qty, 0);
-  // what the frozen bill needs against what is on the shelf right now (checked while the pay sheet is open)
-  const snapShort = snap ? [...snap.lines.reduce((m, l) => m.set(l.menuItemId, (m.get(l.menuItemId) ?? 0) + l.qty), new Map<string, number>())].flatMap(([id, need]) => { const it = byId.get(id); return it && it.trackStock && need > Math.max(0, it.stock) ? [{ name: it.name, left: Math.max(0, it.stock) }] : []; }) : [];
   const totals = calcTotals({ lines: lines.map((l) => ({ price: l.unit, qty: l.qty })), serviceBp: shop.serviceBp });
+  // What the frozen bill needs against the shelf and the price list right now (checked while the pay sheet is open): stock short, or a price changed.
+  const snapIssues: string[] = snap ? [
+    ...[...snap.lines.reduce((m, l) => m.set(l.menuItemId, (m.get(l.menuItemId) ?? 0) + l.qty), new Map<string, number>())].flatMap(([id, need]) => { const it = byId.get(id); return it && it.trackStock && need > Math.max(0, it.stock) ? [`${it.name} เหลือ ${Math.max(0, it.stock)}`] : []; }),
+    ...snap.lines.flatMap((l) => {
+      const it = byId.get(l.menuItemId);
+      if (!it) return [`${l.menuItemId.slice(0, 4)}… ไม่มีในเมนูแล้ว`];
+      let now: number;
+      try { now = Math.max(0, it.price + resolvePicks(it.options, l.picks).delta); } catch { return [`${it.name} ตัวเลือกเปลี่ยน`]; }
+      return now !== l.unit ? [`${it.name} ราคาเปลี่ยนเป็น ฿${baht(now)}`] : [];
+    }),
+  ] : [];
 
   // Desktop keyboard: "/" search, F1 cash, F2 transfer, F3 split, P receipt on the done screen. Ignored while typing in a field or while a sheet is open.
   useEffect(() => {
@@ -265,7 +274,7 @@ export function BoothPos({ initial, shop, sellerName, staffDeviceNo, takenDevice
           lines={snap.lines}
           bill={snap.bill}
           subtotal={snap.subtotal}
-          stockShort={snapShort}
+          issues={snapIssues}
           shop={shop}
           onClose={() => setPaying(null)}
           onSold={async (r) => { setCart({}); setCleared(null); setPaying(null); setDone(r); await refresh(); }}
@@ -392,7 +401,7 @@ function CartBody({ lines, totals, shop, nextQueue, count, onQty, onClear, onPay
               {recent.slice(0, 4).map((b) => (
                 <tr key={b.id} className="border-t border-line first:border-t-0">
                   <td className="whitespace-nowrap py-1.5 font-semibold">{b.label}</td>
-                  <td className="py-1.5"><span className={`inline-flex rounded-md px-2 text-xs font-semibold leading-[1.6] ${b.method === "CASH" ? "bg-mustard-wash text-mustard" : "bg-info-wash text-info"}`}>{b.method === "CASH" ? "เงินสด" : "โอน"}</span></td>
+                  <td className="py-1.5">{b.method && <span className={`inline-flex rounded-md px-2 text-xs font-semibold leading-[1.6] ${b.method === "CASH" ? "bg-mustard-wash text-mustard" : b.method === "PROMPTPAY" ? "bg-info-wash text-info" : "bg-paper-deep text-ink-soft"}`}>{METHOD_LABEL[b.method as keyof typeof METHOD_LABEL] ?? b.method}</span>}</td>
                   <td className="whitespace-nowrap py-1.5 text-right font-semibold">฿{baht(b.total)}</td>
                   <td className="whitespace-nowrap py-1.5 text-right text-ink-faint">{clock(b.paidAt)}</td>
                 </tr>
@@ -453,10 +462,10 @@ function DoneScreen({ done, onNext }: { done: Done; onNext: () => void }) {
   );
 }
 
-function PaySheet({ initialMode, stockShort, boothId, deviceNo, setDeviceNo, takenDeviceNos, lines, bill, subtotal, shop, onClose, onSold, onFail, saveOffline }: {
+function PaySheet({ initialMode, issues, boothId, deviceNo, setDeviceNo, takenDeviceNos, lines, bill, subtotal, shop, onClose, onSold, onFail, saveOffline }: {
   deviceNo: number | null; setDeviceNo: (n: number) => void; takenDeviceNos: number[];
   saveOffline: (sale: Omit<OfflineSale, "ticket" | "state" | "boothId">, device: number, day: string) => string | null;
-  initialMode: "CASH" | "PROMPTPAY" | "SPLIT"; stockShort: { name: string; left: number }[]; boothId: string; lines: { menuItemId: string; qty: number; picks: Pick[]; unit: number }[]; subtotal: number; shop: ShopPay;
+  initialMode: "CASH" | "PROMPTPAY" | "SPLIT"; issues: string[]; boothId: string; lines: { menuItemId: string; qty: number; picks: Pick[]; unit: number }[]; subtotal: number; shop: ShopPay;
   bill: { key: string; name: string; qty: number; sum: number }[];
   onClose: () => void; onSold: (r: Done) => Promise<void>; onFail: () => Promise<void>;
 }) {
@@ -487,7 +496,10 @@ function PaySheet({ initialMode, stockShort, boothId, deviceNo, setDeviceNo, tak
   );
   const received = receivedText === "" ? null : parseBaht(receivedText);
   const tooMuch = (split ? parts.some((p) => p.method === "CASH" && (p.received ?? 0) > MAX_CASH_RECEIVED) : method === "CASH" && (received ?? 0) > MAX_CASH_RECEIVED);
-  const short = stockShort.length > 0 || tooMuch || (split ? parts.length === 0 || remainingOf(t.total, parts) !== 0 : method === "CASH" && (received === null ? t.total : received) < t.total);
+  const [maybeSent, setMaybeSent] = useState(false); // an answer never arrived: the sale may exist, so only a retry with the same id is safe
+  const blocked = !pending && !maybeSent && issues.length > 0; // while our own sale is being saved (or may have been) stock/price moves are our own doing
+  const badReceived = !split && method === "CASH" && receivedText !== "" && parseBaht(receivedText) === null;
+  const short = blocked || badReceived || tooMuch || (split ? parts.length === 0 || remainingOf(t.total, parts) !== 0 : method === "CASH" && (received === null ? t.total : received) < t.total);
   const change = method === "CASH" && received !== null ? received - t.total : 0;
   const payload = method === "PROMPTPAY" && shop.promptPayId ? promptPayPayload(shop.promptPayId, t.total) : null;
 
@@ -511,6 +523,7 @@ function PaySheet({ initialMode, stockShort, boothId, deviceNo, setDeviceNo, tak
         try { r = await withTimeout(boothSaleAction(send), 8000); } catch { r = null; } // no answer: treat as offline, the same id makes a retry safe
       }
       if (r === null) {
+        setMaybeSent(true);
         // Offline: keep the sale on this device. Goods are handed over now; the real queue number comes when it is sent.
         const cashChange = !split && method === "CASH" ? Math.max(0, (received ?? t.total) - t.total) : split ? parts.reduce((s, p) => s + (p.method === "CASH" ? Math.max(0, (p.received ?? p.amount) - p.amount) : 0), 0) : 0;
         const day = new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 10);
@@ -635,10 +648,11 @@ function PaySheet({ initialMode, stockShort, boothId, deviceNo, setDeviceNo, tak
             </div>
           )}
 
-          {stockShort.length > 0 && (
+          {badReceived && <p role="alert" className="text-center text-sm font-semibold text-chili-deep">จำนวนเงินที่รับไม่ใช่ตัวเลข ล้างแล้วพิมพ์ใหม่ (ตรวจว่าแป้นพิมพ์ไม่ใช่ภาษาไทย)</p>}
+          {blocked && (
             <div role="alert" className="rounded-xl bg-chili-wash px-3 py-2.5 text-sm font-semibold text-chili-deep">
-              ของไม่พอแล้ว: {stockShort.map((x) => `${x.name} เหลือ ${x.left}`).join(" · ")}
-              <button type="button" className="btn btn-sm mt-2 block w-full" onClick={onClose}>กลับไปแก้ตะกร้า</button>
+              มีการเปลี่ยนแปลงระหว่างเก็บเงิน: {issues.join(" · ")} — ปิดแล้วเปิดใหม่ให้ยอดตรงกับข้อมูลล่าสุด
+              <button type="button" className="btn btn-sm mt-2 block w-full" disabled={pending} onClick={onClose}>กลับไปแก้ตะกร้า</button>
             </div>
           )}
           {error && <p role="alert" className="font-bold text-chili-deep">{error}</p>}
