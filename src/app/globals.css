@@ -320,14 +320,15 @@ dialog.sheet::backdrop { background: rgb(43 33 26 / .5); }
 .hscroll[data-l="1"][data-r="1"] { -webkit-mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent); }
 
 /* floor plan table cards (shop home): free / bill / ready / late */
-.table-card { display: flex; flex-direction: column; align-items: flex-start; gap: .125rem; width: 100%; min-height: 6rem; padding: .75rem .875rem; border-radius: 16px; text-align: left; transition: transform .1s; }
+.table-card { display: flex; flex-direction: column; align-items: flex-start; gap: .125rem; width: 100%; min-height: 7rem; padding: .875rem 1rem; border-radius: 18px; text-align: left; transition: transform .1s; }
 .table-card:active { transform: scale(.98); }
-.table-free { background: transparent; box-shadow: inset 0 0 0 1.5px var(--color-edge); color: var(--color-ink-faint); }
+.table-free { background: transparent; border: 1.5px dashed var(--color-edge); color: var(--color-ink-faint); }
+.table-free b { color: var(--color-ink-soft); }
 .table-bill { background: var(--color-accent-wash); color: var(--color-ink); box-shadow: 0 1px 2px rgb(47 39 32 / .06), 0 0 0 1px rgb(47 39 32 / .05); }
 .table-ready { background: var(--color-slip); color: var(--color-ink); box-shadow: inset 0 0 0 2px var(--color-herb); }
-.table-late { background: var(--color-chili); color: #fcfaf6; }
+.table-late { background: var(--color-slip); color: var(--color-ink); box-shadow: inset 0 0 0 2px var(--color-chili); }
 .table-pill { display: inline-flex; align-items: center; min-height: 1.375rem; padding: 0 .5rem; border-radius: 8px; font-size: .75rem; font-weight: 600; line-height: 1.4; white-space: nowrap; background: var(--color-herb-wash); color: var(--color-herb); }
-.table-late .table-pill { background: rgb(252 250 246 / .22); color: #fcfaf6; }
+.table-late .table-pill { background: var(--color-chili-wash); color: var(--color-chili-deep); }
 
 /* the dark table chip on the sell screen: tap to go back to the floor plan */
 .k-dest { display: inline-flex; align-items: center; gap: .375rem; height: 2.75rem; padding: 0 .875rem 0 .75rem; border-radius: 999px; background: var(--color-ink); color: var(--color-slip); font-size: .9063rem; font-weight: 600; line-height: 1.45; white-space: nowrap; }
