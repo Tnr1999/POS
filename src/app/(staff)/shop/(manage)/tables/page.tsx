@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import QRCode from "qrcode";
 import { AddTable, TablesBoard } from "@/app/(staff)/_admin/tables/TableForms";
-import { PageHeader } from "@/components/PageHeader";
 import { PrintButton } from "@/components/PrintButton";
 import { IconTable } from "@/components/icons";
 import { baseUrl } from "@/server/baseUrl";
@@ -28,12 +27,15 @@ export default async function TablesAdmin({ searchParams }: { searchParams: Prom
   return (
     <PageContainer width={print ? "lg" : "wide"}>
       <div className="no-print">
-        <PageHeader
-          title="โต๊ะและ QR"
-          hint="ลูกค้าสแกน QR ที่โต๊ะเพื่อดูเมนูและสั่งอาหาร ออเดอร์จะเข้าบิลของโต๊ะนั้นอัตโนมัติ"
-          actions={print ? <Link href="/shop/tables" className="btn">กลับไปรายการโต๊ะ</Link> : <AddTable />}
-        />
-        {!print && tables.length > 0 && <p className="-mt-2 mb-4"><Link href="/shop/tables?view=print" className="inline-flex min-h-11 items-center text-sm font-medium text-brand-deep underline underline-offset-2">พิมพ์ QR ทั้งหมด (A4)</Link></p>}
+        <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-2">
+          <p className="mr-auto min-w-0 text-ink-soft">ลูกค้าสแกน QR ที่โต๊ะเพื่อดูเมนูและสั่งอาหาร ออเดอร์จะเข้าบิลของโต๊ะนั้นอัตโนมัติ</p>
+          {print ? <Link href="/shop/tables" className="btn">กลับไปรายการโต๊ะ</Link> : (
+            <>
+              {tables.length > 0 && <Link href="/shop/tables?view=print" className="btn">พิมพ์ QR ทั้งหมด (A4)</Link>}
+              <AddTable />
+            </>
+          )}
+        </div>
       </div>
 
       {print ? (
