@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useRef, useState } from "react";
-import { IconBag, IconCheck, IconChevronLeft, IconPlus } from "@/components/icons";
+import { IconBag, IconCheck, IconChevronLeft, IconPlus, IconPot } from "@/components/icons";
 import { OnlineBanner } from "@/components/OnlineBanner";
 import { Sheet } from "@/components/Sheet";
 import { EmptyState } from "@/components/ui";
@@ -193,15 +193,14 @@ export function CustomerApp({ token, shopName, menu, initial, extras }: { token:
         return (
           <li key={id} className="py-3">
             <div className="flex items-center gap-3">
-              {thumb(it, it.name)}
               <div className="min-w-0 flex-1">
                 <p className="font-semibold leading-snug [overflow-wrap:anywhere]">{it.name}</p>
                 <p className="num text-sm text-ink-faint">฿{baht(it.price)} × {l.qty} = <span className="font-semibold text-ink">฿{baht(it.price * l.qty)}</span></p>
               </div>
-              <span className="flex h-10 shrink-0 items-center rounded-full bg-paper-deep">
-                <button type="button" className="grid h-10 w-10 place-items-center rounded-full hover:bg-line" onClick={() => setQty(id, l.qty - 1)} aria-label={`ลด ${it.name}`}><span aria-hidden="true" className="text-xl leading-none">−</span></button>
-                <b className="num min-w-6 text-center" aria-live="polite">{l.qty}</b>
-                <button type="button" className="grid h-10 w-10 place-items-center rounded-full hover:bg-line disabled:opacity-40" disabled={l.qty >= Math.min(stockOf(id), 20)} onClick={() => setQty(id, l.qty + 1)} aria-label={`เพิ่ม ${it.name}`}><IconPlus width={18} height={18} aria-hidden="true" /></button>
+              <span className="flex shrink-0 items-center gap-1">
+                <button type="button" className="grid h-11 w-11 place-items-center rounded-xl bg-paper-deep active:scale-95 transition-transform" onClick={() => setQty(id, l.qty - 1)} aria-label={`ลด ${it.name}`}><span aria-hidden="true" className="text-xl leading-none">−</span></button>
+                <b className="num min-w-7 text-center" aria-live="polite">{l.qty}</b>
+                <button type="button" className="grid h-11 w-11 place-items-center rounded-xl bg-paper-deep active:scale-95 transition-transform disabled:opacity-40" disabled={l.qty >= Math.min(stockOf(id), 20)} onClick={() => setQty(id, l.qty + 1)} aria-label={`เพิ่ม ${it.name}`}><IconPlus width={18} height={18} aria-hidden="true" /></button>
               </span>
             </div>
             <input
@@ -219,25 +218,21 @@ export function CustomerApp({ token, shopName, menu, initial, extras }: { token:
   );
 
   const sendBlock = (
-    <div className="space-y-2">
-      {lines.length > 0 && <p className="flex items-start gap-2 text-sm text-ink-soft"><span aria-hidden="true">ⓘ</span>ส่งแล้วแก้ไขหรือยกเลิกเองไม่ได้ ถ้าอยากเปลี่ยน เรียกพนักงานได้เลย</p>}
+    <div className="space-y-3">
       {error && <p role="alert" className="rounded-md bg-chili-wash px-3 py-2 text-sm font-semibold text-chili-deep">{error}</p>}
-      <p className="flex items-baseline justify-between"><span className="font-semibold">รวม <small className="font-normal text-ink-faint">{count} ชิ้น</small></span><span className="num display text-3xl">฿{baht(total)}</span></p>
+      <p className="flex items-baseline justify-between"><span className="text-lg font-bold">รวม <small className="text-sm font-normal text-ink-faint">{count} ชิ้น</small></span><span className="num display text-3xl font-bold">฿{baht(total)}</span></p>
+      {lines.length > 0 && <p className="flex items-start gap-2 rounded-xl bg-paper-deep px-3 py-2.5 text-sm text-ink-soft"><span aria-hidden="true">ⓘ</span>ส่งแล้วแก้ไขหรือยกเลิกเองไม่ได้ ถ้าอยากเปลี่ยน เรียกพนักงานได้เลย</p>}
       <button className="btn btn-brand btn-lg w-full" onClick={send} disabled={sending || count === 0} aria-busy={sending}>
-        {sending ? "กำลังส่ง…" : error ? "ลองส่งอีกครั้ง" : "ส่งให้ครัวเลย"}
+        {sending ? "กำลังส่ง…" : error ? "ลองส่งอีกครั้ง" : count > 0 ? `สั่ง ${count} รายการ` : "ส่งให้ครัวเลย"}
       </button>
     </div>
   );
 
   const menuView = (
     <>
-      <header className="flex items-center gap-3 px-4 pb-1.5 pt-5 sm:px-7 sm:pt-6">
-        <span className="grid h-11 w-11 shrink-0 place-items-center rounded-[14px] bg-brand text-lg font-bold text-onbrand" aria-hidden="true">{shopName.trim().charAt(0) || "ร"}</span>
-        <div className="min-w-0 flex-1">
-          <p className="text-xs font-medium text-ink-faint">สั่งอาหารที่โต๊ะ</p>
-          <h1 className="truncate text-xl font-bold leading-[1.45] sm:text-[1.375rem]">{shopName}</h1>
-        </div>
-        <span className="flex h-10 shrink-0 items-center rounded-full bg-brand-wash px-4 font-bold text-brand-deep">{data.table.name}</span>
+      <header className="px-4 pb-1.5 pt-5 sm:px-7 sm:pt-6">
+        <h1 className="truncate text-[1.375rem] font-bold leading-[1.45]">{shopName}</h1>
+        <p className="text-sm text-ink-soft">{data.table.name} · สั่งอาหารที่โต๊ะ</p>
       </header>
 
       {tracked === 0 && count === 0 && (
@@ -248,17 +243,14 @@ export function CustomerApp({ token, shopName, menu, initial, extras }: { token:
       )}
 
       {tracked > 0 && (
-        <button type="button" onClick={() => setView("track")} className="mx-4 mt-2 flex min-h-14 w-[calc(100%-2rem)] items-center gap-3 rounded-2xl bg-ink px-4 py-2 text-left text-paper sm:mx-7 sm:w-[calc(100%-3.5rem)] lg:hidden">
+        <div className="mx-4 mt-2 flex items-center gap-3 rounded-[18px] bg-slip px-3.5 py-3 shadow-[0_1px_2px_rgb(43_33_26/.07),0_0_0_1px_rgb(43_33_26/.08)] sm:mx-7">
+          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-sun-wash text-brand" aria-hidden="true"><IconPot width={22} height={22} /></span>
           <span className="min-w-0 flex-1">
-            <b className="block text-sm font-semibold">ออเดอร์ของโต๊ะ · {tracked} รายการ</b>
-            <span className="flex flex-wrap gap-x-3 text-[0.8125rem] text-paper/75">
-              {cook.length > 0 && <span><i className={`mr-1.5 inline-block h-2 w-2 rounded-full ${dot.cook}`} aria-hidden="true" />กำลังทำ {cook.length}</span>}
-              {ready.length > 0 && <span><i className={`mr-1.5 inline-block h-2 w-2 rounded-full ${dot.ready}`} aria-hidden="true" />กำลังยกมา {ready.length}</span>}
-              {served.length > 0 && <span><i className={`mr-1.5 inline-block h-2 w-2 rounded-full ${dot.done}`} aria-hidden="true" />เสิร์ฟแล้ว {served.length}</span>}
-            </span>
+            <b className="block text-[0.9375rem] font-bold leading-[1.4]">{cook.length > 0 ? `ครัวกำลังทำ ${cook.length} รายการ` : ready.length > 0 ? `กำลังยกมา ${ready.length} รายการ` : `เสิร์ฟแล้ว ${served.length} รายการ`}</b>
+            <span className="block truncate text-[0.8125rem] text-ink-soft">{[ready.length > 0 && cook.length > 0 ? `กำลังยกมา ${ready.length}` : null, served.length > 0 && (cook.length > 0 || ready.length > 0) ? `เสิร์ฟแล้ว ${served.length}` : null].filter(Boolean).join(" · ") || `ทั้งหมด ${tracked} รายการ`}</span>
           </span>
-          <span className="shrink-0 rounded-xl bg-paper/15 px-3 py-2 text-sm font-semibold">ดู</span>
-        </button>
+          <button type="button" onClick={() => { setSide("order"); setView("track"); }} className="inline-flex min-h-11 shrink-0 items-center rounded-[12px] border border-edge bg-slip px-3.5 text-sm font-bold">ดู</button>
+        </div>
       )}
 
       <div className="sticky top-0 z-20 bg-paper px-4 pb-2 pt-3 sm:px-7">
@@ -299,21 +291,23 @@ export function CustomerApp({ token, shopName, menu, initial, extras }: { token:
                     </div>
                     {!out && left <= 3 && <span className="num absolute bottom-2 left-2 whitespace-nowrap rounded-full bg-chili-wash px-2.5 py-1 text-xs font-semibold leading-none text-chili-deep">เหลือ {left}</span>}
                     {out && <span className="absolute bottom-2 left-2 whitespace-nowrap rounded-full bg-ink px-2.5 py-1 text-xs font-semibold leading-none text-paper">หมดแล้ว</span>}
-                    {!out && qty === 0 && (
-                      <button type="button" className="absolute right-2 bottom-2 grid h-11 w-11 place-items-center rounded-full bg-slip text-brand shadow-[0_6px_14px_-6px_rgba(43,34,25,.45)] ring-1 ring-line active:scale-95" onClick={() => setQty(it.id, 1)} aria-label={`เพิ่ม ${it.name}`}>
-                        <IconPlus width={22} height={22} aria-hidden="true" />
-                      </button>
-                    )}
-                    {!out && qty > 0 && (
-                      <span className="absolute right-2 bottom-2 flex h-11 items-center rounded-full bg-brand text-white shadow-[0_8px_16px_-8px_rgba(176,74,36,.9)]">
-                        <button type="button" className="grid h-11 w-11 place-items-center rounded-full" onClick={() => setQty(it.id, qty - 1)} aria-label={`ลด ${it.name}`}><span aria-hidden="true" className="text-xl leading-none">−</span></button>
-                        <b className="num min-w-[1.125rem] text-center" aria-live="polite">{qty}</b>
-                        <button type="button" className="grid h-11 w-11 place-items-center rounded-full disabled:opacity-40" disabled={qty >= Math.min(left, 20)} onClick={() => setQty(it.id, qty + 1)} aria-label={`เพิ่ม ${it.name}`}><IconPlus width={20} height={20} aria-hidden="true" /></button>
-                      </span>
-                    )}
                     </div>
                     <h3 className={`line-clamp-2 min-h-[2.375rem] px-3 pt-2 text-[0.9375rem] font-semibold leading-snug ${out ? "text-ink-faint" : ""}`}>{it.name}</h3>
-                    <p className={`num px-3 pb-3 pt-0.5 text-sm font-medium ${out ? "text-ink-faint line-through" : "text-ink-soft"}`}>฿{baht(it.price)}</p>
+                    <div className="flex items-center justify-between gap-2 px-3 pb-3 pt-1">
+                      <p className={`num whitespace-nowrap text-base font-bold ${out ? "text-ink-faint line-through" : ""}`}>฿{baht(it.price)}</p>
+                      {!out && qty === 0 && (
+                        <button type="button" className="grid h-10 w-10 place-items-center rounded-xl bg-brand text-onbrand active:scale-95 transition-transform motion-reduce:transition-none" onClick={() => setQty(it.id, 1)} aria-label={`เพิ่ม ${it.name}`}>
+                          <IconPlus width={20} height={20} aria-hidden="true" />
+                        </button>
+                      )}
+                      {!out && qty > 0 && (
+                        <span className="flex h-10 items-center rounded-full bg-brand text-onbrand">
+                          <button type="button" className="grid h-10 w-10 place-items-center rounded-full" onClick={() => setQty(it.id, qty - 1)} aria-label={`ลด ${it.name}`}><span aria-hidden="true" className="text-xl leading-none">−</span></button>
+                          <b className="num min-w-[1.125rem] text-center" aria-live="polite">{qty}</b>
+                          <button type="button" className="grid h-10 w-10 place-items-center rounded-full disabled:opacity-40" disabled={qty >= Math.min(left, 20)} onClick={() => setQty(it.id, qty + 1)} aria-label={`เพิ่ม ${it.name}`}><IconPlus width={18} height={18} aria-hidden="true" /></button>
+                        </span>
+                      )}
+                    </div>
                   </li>
                 );
               })}
@@ -361,10 +355,9 @@ export function CustomerApp({ token, shopName, menu, initial, extras }: { token:
       {/* phone: the cart bar */}
       {view === "menu" && count > 0 && (
         <div className="no-print safe-b fixed inset-x-0 bottom-0 z-40 bg-gradient-to-t from-paper from-70% to-transparent px-3 pt-3 lg:hidden">
-          <button type="button" className="mx-auto flex h-[3.75rem] w-full max-w-[35rem] items-center gap-3 rounded-[18px] bg-brand pl-3.5 pr-2.5 font-semibold text-white shadow-[0_12px_26px_-12px_rgba(176,74,36,.95)]" onClick={openCart}>
-            <span className="num grid h-[2.125rem] w-[2.125rem] place-items-center rounded-full bg-white/20">{count}</span>
-            <span className="flex-1 text-left leading-tight">ดูตะกร้า<small className="block text-xs font-medium opacity-85">ยังไม่ได้สั่ง</small></span>
-            <span className="num flex h-11 items-center rounded-[13px] bg-white/15 px-3.5 text-[0.9375rem]">฿{baht(total)}</span>
+          <button type="button" className="mx-auto flex h-16 w-full max-w-[35rem] items-center justify-between gap-3 rounded-[18px] bg-brand px-5 text-lg font-bold text-onbrand" onClick={openCart}>
+            <span className="whitespace-nowrap">ดูตะกร้า · {count} รายการ</span>
+            <span className="num whitespace-nowrap text-xl">฿{baht(total)}</span>
           </button>
         </div>
       )}
