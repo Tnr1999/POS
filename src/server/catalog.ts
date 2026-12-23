@@ -115,7 +115,7 @@ export async function stockOverview(area: Area) {
   const items = await prisma.menuItem.findMany({
     where: { trackStock: true, ...areaBooth(area) },
     orderBy: [{ stock: "asc" }, { name: "asc" }],
-    select: { id: true, name: true, stock: true, active: true, booth: { select: { name: true } } },
+    select: { id: true, name: true, stock: true, active: true, imageUrl: true, icon: true, booth: { select: { name: true } } },
   });
   // History: the newest 8 entries of EACH item in one query (a quiet item never loses its entries to busy ones).
   const ids = items.map((i) => i.id);
