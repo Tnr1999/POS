@@ -7,6 +7,7 @@ import { IconBag, IconChart, IconGear, IconPot, IconReceipt, IconReport, IconSto
 import { useLastBooth } from "@/lib/lastBooth";
 import type { Role } from "@/lib/auth";
 import { AccountMenu } from "./AccountMenu";
+import { letterOf } from "@/lib/letter";
 
 export type Area = "shop" | "event";
 type Item = { /** false: not on the phone bar */ phone?: boolean; href: string; label: string; icon: React.ReactNode; owner?: boolean; /** wears the red low-stock count */ stock?: boolean; /** wears the red count of dishes waiting to be carried out */ serve?: boolean; active: (p: string) => boolean };
@@ -93,7 +94,7 @@ function TopBar({ title, me }: { title: string; me: string }) {
       <p role="presentation" className="mr-auto min-w-0 truncate text-[1.375rem] font-bold leading-[1.4] lg:text-[1.625rem]">{title}</p>
       <span className="num hidden whitespace-nowrap text-sm text-ink-soft sm:inline">{info.date}</span>
       <span className="hidden whitespace-nowrap text-sm text-ink-soft sm:inline">{me}{info.device}</span>
-      <span aria-hidden="true" className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-paper-deep text-sm font-bold text-ink-soft max-sm:hidden">{me.trim().charAt(0)}</span>
+      <span aria-hidden="true" className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-paper-deep text-sm font-bold text-ink-soft max-sm:hidden">{letterOf(me)}</span>
       <span className="num whitespace-nowrap text-sm text-ink-soft sm:hidden">{info.date}</span>
     </div>
   );

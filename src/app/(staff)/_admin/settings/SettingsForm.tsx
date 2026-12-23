@@ -74,13 +74,13 @@ function ReceiptPreview({ name, service, footer }: { name: string; service: stri
   return (
     <div aria-label="ตัวอย่างใบเสร็จ">
       <p className="label">หน้าตาใบเสร็จ</p>
-      <div className="mx-auto max-w-[17rem] rounded-xl border border-line bg-white p-4 text-sm shadow-[0_1px_3px_rgb(47_39_32/.14)]">
+      <div className="mx-auto max-w-[17rem] rounded-xl border border-[#e4dccf] bg-white p-4 text-sm text-[#2b2118] shadow-[0_1px_3px_rgb(47_39_32/.14)] [&_.text-ink-faint]:!text-[#7a6a5c]">
         <p className="text-center text-base font-semibold">{name || "ชื่อร้าน"}</p>
         <p className="text-center text-xs text-ink-faint">โต๊ะ 5 · บิล A042</p>
         <ul className="num mt-3 space-y-1">
           {rows.map(([n, v]) => <li key={n} className="flex justify-between gap-2"><span>{n}</span><span>{baht(v)}</span></li>)}
         </ul>
-        <div className="num mt-3 space-y-1 border-t border-dashed border-line-strong pt-2">
+        <div className="num mt-3 space-y-1 border-t border-dashed border-[#cfc4b3] pt-2">
           <p className="flex justify-between"><span>รวม</span><span>{baht(sub)}</span></p>
           {pct > 0 && <p className="flex justify-between"><span>ค่าบริการ {pct}%</span><span>{baht(svc)}</span></p>}
           <p className="flex justify-between font-bold"><span>ยอดสุทธิ</span><span>฿{baht(sub + svc)}</span></p>

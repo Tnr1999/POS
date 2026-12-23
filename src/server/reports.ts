@@ -37,7 +37,7 @@ export async function salesReport(from: string, to: string, boothId?: string, ar
   // The raw queries below take the same filter. `IS NOT DISTINCT FROM` with a null parameter means "any booth".
   const booth = boothId ?? null;
 
-  const [sum, byMethod, splitRows, byBooth, cashByBooth, series, top, sold, recent] = await Promise.all([
+  const [sum, byMethod, splitRows, byBooth, cashByBooth, series, top, sold, recent, cancelled] = await Promise.all([
     prisma.order.aggregate({ where, _sum: { total: true, discount: true, serviceAmount: true }, _count: true }),
     // Money by method comes from the payments, so a bill paid half cash / half transfer counts in both.
     // Bill counts count a split bill once, under "split", not once per method.
@@ -81,6 +81,8 @@ export async function salesReport(from: string, to: string, boothId?: string, ar
       where, orderBy: { paidAt: "desc" }, take: 8,
       select: { id: true, no: true, queueNo: true, total: true, payMethod: true, paidAt: true, booth: { select: { prefix: true } }, table: { select: { name: true } }, payments: { select: { method: true } } },
     }),
+    // read only: bills cancelled in this period (cancelled-or-refunded bills keep the time they were last touched)
+    prisma.order.count({ where: { status: "CANCELLED", updatedAt: { gte, lt }, ...areaWhere, ...(boothId ? { boothId } : {}) } }),
   ]);
 
   const bills = sum._count;
@@ -100,6 +102,7 @@ export async function salesReport(from: string, to: string, boothId?: string, ar
     })),
     average: bills ? Math.round(total / bills) : 0,
     discount: sum._sum.discount ?? 0,
+    cancelled,
     service: sum._sum.serviceAmount ?? 0,
     /** `count` = bills paid ONLY this way; bills paid in several ways are counted once in `splitBills`, their money sits in each method. */
     byMethod: byMethod.map((m) => ({ method: m.method, count: Number(m.bills), total: Number(m.amount) })),

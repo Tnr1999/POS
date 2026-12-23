@@ -24,6 +24,7 @@ export function Panel({ title, aside, children, className = "" }: { title: strin
  */
 export function Dashboard({ r, period, showTable = false, aside, lead, chartAside }: { r: Report; period: string; /** a panel beside the charts on wide screens (booth: the closing count) */ aside?: React.ReactNode; /** a block above the charts in the main column (shop close: the day's bills) */ lead?: React.ReactNode; /** shop report: the recent-bills list also names the table (or takeaway) */ showTable?: boolean; /** a panel beside the daily-sales chart (owner report: sales by person) */ chartAside?: React.ReactNode }) {
   const methodTotal = r.byMethod.reduce((s, m) => s + m.total, 0) || 1;
+  const methods = (r.byMethod.some((x) => x.method === "CARD" && x.total > 0) ? ["CASH", "PROMPTPAY", "CARD"] : ["CASH", "PROMPTPAY"]) as ("CASH" | "PROMPTPAY" | "CARD")[]; // no card row of ฿0
   const topMax = Math.max(1, ...r.top.map((t) => t.qty));
   return (
     <div className="space-y-3 md:space-y-4">
@@ -44,9 +45,9 @@ export function Dashboard({ r, period, showTable = false, aside, lead, chartAsid
           <span className="mt-1 inline-block rounded-md bg-info-wash px-2 py-0.5 text-xs font-semibold text-info">โอน</span>
         </div>
         <div className="card min-w-0 p-4 md:p-5">
-          <p className="text-sm text-ink-soft">ส่วนลดที่ให้</p>
+          <p className="text-sm text-ink-soft">ยกเลิก / ส่วนลด</p>
           <p className="num display mt-1 whitespace-nowrap text-2xl font-bold leading-tight md:text-[2rem]">฿{baht(r.discount)}</p>
-          {r.service > 0 && <p className="num mt-0.5 text-sm text-ink-soft">ค่าบริการ ฿{baht(r.service)}</p>}
+          <p className="num mt-0.5 text-sm text-ink-soft">ยกเลิก {r.cancelled} บิล{r.service > 0 && <> · ค่าบริการ ฿{baht(r.service)}</>}</p>
         </div>
       </section>
 
@@ -88,10 +89,10 @@ export function Dashboard({ r, period, showTable = false, aside, lead, chartAsid
 
             <Panel title="ช่องทางชำระเงิน" className="2xl:order-2">
               <div className="mb-3 flex h-2.5 overflow-hidden rounded-full bg-paper-deep" aria-hidden="true">
-                {(["CASH", "PROMPTPAY", "CARD"] as const).map((k, i) => <span key={k} className={i === 0 ? "bg-ink" : i === 1 ? "bg-brand" : "bg-line-strong"} style={{ width: `${((r.byMethod.find((x) => x.method === k)?.total ?? 0) / methodTotal) * 100}%` }} />)}
+                {methods.map((k, i) => <span key={k} className={i === 0 ? "bg-ink" : i === 1 ? "bg-brand" : "bg-line-strong"} style={{ width: `${((r.byMethod.find((x) => x.method === k)?.total ?? 0) / methodTotal) * 100}%` }} />)}
               </div>
               <ul className="num space-y-3">
-                {(["CASH", "PROMPTPAY", "CARD"] as const).map((k) => {
+                {methods.map((k) => {
                   // always show all three so the layout is the same every day; 0 when nobody paid that way
                   const found = r.byMethod.find((x) => x.method === k);
                   const m = { method: k, count: found?.count ?? 0, total: found?.total ?? 0 };
