@@ -236,9 +236,9 @@ export function CustomerApp({ token, shopName, menu, initial, extras }: { token:
       </header>
 
       {tracked === 0 && count === 0 && (
-        <p className="mx-4 mt-1 flex items-start gap-2.5 rounded-2xl bg-slip px-4 py-3 text-sm text-ink-soft ring-1 ring-line sm:mx-7">
+        <p className="mx-4 mt-1 flex items-center gap-2 rounded-xl bg-slip px-3 py-2 text-[0.8125rem] leading-snug text-ink-soft ring-1 ring-line sm:mx-7">
           <span aria-hidden="true" className="text-brand">ⓘ</span>
-          <span>เลือกเมนูได้เลย กด + ใส่ตะกร้า แล้วกดสั่ง ครัวจะได้รับทันที อาหารมาเสิร์ฟที่ <b>{data.table.name}</b></span>
+          <span>กด + ใส่ตะกร้า แล้วกดสั่ง · เสิร์ฟที่ <b>{data.table.name}</b></span>
         </p>
       )}
 
@@ -253,14 +253,16 @@ export function CustomerApp({ token, shopName, menu, initial, extras }: { token:
         </div>
       )}
 
-      <div className="sticky top-0 z-20 bg-paper px-4 pb-2 pt-3 sm:px-7">
+      <div className="px-4 pt-3 sm:px-7">
         <label className="flex h-11 items-center gap-2 rounded-full border border-line bg-slip pl-4 pr-1.5 text-ink-faint">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5" /><path d="m16 16 4 4" /></svg>
           <input type="search" inputMode="search" enterKeyHint="search" className="h-11 min-w-0 flex-1 bg-transparent text-base text-ink outline-none placeholder:text-ink-faint" placeholder="ค้นหาเมนู" aria-label="ค้นหาเมนู" value={q} onChange={(e) => setQ(e.target.value)} />
           {q && <button type="button" className="grid h-9 w-9 place-items-center rounded-full bg-paper-deep text-ink-soft" onClick={() => setQ("")} aria-label="ล้างคำค้น">✕</button>}
         </label>
+      </div>
+      <div className="sticky top-0 z-20 bg-paper px-4 pb-2 pt-2 sm:px-7">
         {allSections.length > 1 && (
-          <div className="hscroll -mx-4 mt-2.5 flex gap-2 overflow-x-auto px-4 pb-0.5 sm:-mx-7 sm:px-7" role="toolbar" aria-label="หมวด">
+          <div className="hscroll -mx-4 flex gap-2 overflow-x-auto px-4 pb-0.5 sm:-mx-7 sm:px-7" role="toolbar" aria-label="หมวด">
             {[{ id: "all", name: "ทั้งหมด", n: menu.items.length }, ...allSections.map((g) => ({ id: g.id, name: g.name, n: g.items.length }))].map((c) => (
               <button key={c.id} type="button" aria-pressed={cat === c.id} onClick={() => setCat(c.id)}
                 className={`inline-flex h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-4 text-sm font-semibold ${cat === c.id ? "bg-ink text-paper" : "bg-slip text-ink-soft ring-1 ring-line"}`}>
@@ -275,8 +277,8 @@ export function CustomerApp({ token, shopName, menu, initial, extras }: { token:
         {allSections.length === 0 && <div className="mt-8"><EmptyState icon={<IconBag />} title="ร้านยังไม่ได้ใส่เมนู" hint="กรุณาเรียกพนักงานเพื่อสั่งอาหาร" /></div>}
         {allSections.length > 0 && sections.length === 0 && <p className="my-10 text-center text-ink-faint"><b className="mb-1 block text-base text-ink">ไม่เจอ “{q}”</b>ลองพิมพ์คำอื่น หรือถามพนักงานได้เลย</p>}
         {sections.map((c) => (
-          <section key={c.id} className="pt-3" aria-labelledby={`h-${c.id}`}>
-            <h2 id={`h-${c.id}`} className="mb-2.5 flex items-baseline gap-2 px-0.5 text-lg font-bold">{c.name} <span className="text-[0.8125rem] font-medium text-ink-faint">{c.items.length} เมนู</span></h2>
+          <section key={c.id} className="pt-2 [&:first-child>h2]:border-0 [&:first-child>h2]:pt-0" aria-labelledby={`h-${c.id}`}>
+            <h2 id={`h-${c.id}`} className="mb-3 flex items-baseline gap-2 border-t border-line px-0.5 pt-4 text-lg font-bold">{c.name} <span className="text-[0.8125rem] font-medium text-ink-faint">{c.items.length} เมนู</span></h2>
             <ul className="grid grid-cols-2 gap-3 sm:gap-3.5 sm:[grid-template-columns:repeat(auto-fill,minmax(min(100%,10.5rem),1fr))] lg:[grid-template-columns:repeat(auto-fill,minmax(min(100%,11.25rem),1fr))]">
               {c.items.map((it) => {
                 const qty = qtyOf(it.id);
