@@ -320,7 +320,7 @@ export function CheckoutSheet({ order, latest, shop, onClose, onPaid, doneLabel 
   const goEl = goBtn && <div className="sticky bottom-0 z-10 -mx-4 bg-paper px-4 pb-1 pt-1 max-lg:shadow-[0_-8px_12px_-8px_var(--color-paper)] lg:static lg:mx-0 lg:bg-transparent lg:p-0">{goBtn}</div>;
   const modeBody = split ? splitEl : method === "CASH" ? meterCash : null;
   const needsPad = split || method === "CASH" || (discountOpen && focused === "discount");
-  const kh = discountOpen ? "[--kh:clamp(2.75rem,calc((100dvh-38.4rem)/4),4.5rem)]" : "[--kh:clamp(3.125rem,calc((100dvh-34.4rem)/4),4.5rem)]";
+  const kh = discountOpen ? "[--kh:clamp(2.75rem,calc((100dvh-38.4rem)/4),4.5rem)]" : "[--kh:clamp(3.125rem,calc(3.375rem+(100dvh-41.5rem)*0.1333),4.875rem)]";
   const root = `pay relative flex h-full min-h-0 flex-col gap-2.5 overflow-y-auto px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3 [--bh:clamp(2.875rem,calc((100dvh-33rem)/6),3.25rem)] ${kh} lg:px-7 lg:py-5 lg:[--bh:3.75rem] lg:[--kh:4.875rem] xl:[--kh:5.375rem] lowh:max-lg:gap-2 lowh:max-lg:pt-2.5`;
   return (
     <Sheet open page bare dismissible={!pending} onClose={() => !pending && onClose()} title={`คิดเงิน · ${title}`}>
