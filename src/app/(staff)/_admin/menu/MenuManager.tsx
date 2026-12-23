@@ -15,6 +15,7 @@ import { isLow } from "@/lib/stock";
 import { setItemActiveAction } from "../actions";
 import { DeleteItem, ItemForm } from "./MenuForms";
 import { CategoryManager } from "./MenuSheets";
+import { ReorderSheet, type ReorderGroup } from "./ReorderSheet";
 
 type Station = "KITCHEN" | "BAR";
 type Cat = { id: string; name: string; icon?: string | null; station?: Station };
@@ -44,6 +45,7 @@ export function MenuManager({ area, items, categories, booths, canUpload = false
   const [q, setQ] = useState("");
   const [filter, setFilter] = useState("all");
   const [sel, setSel] = useState<string | null>(null); // item id, "new", or null
+  const [sorting, setSorting] = useState(false);
   const [flips, setFlips] = useState<Record<string, boolean>>({}); // optimistic on/off-sale while the save is in flight
   const [, startFlip] = useTransition();
   const router = useRouter();
@@ -79,6 +81,11 @@ export function MenuManager({ area, items, categories, booths, canUpload = false
     if (area === "event") return i.boothId === filter;
     return filter === "none" ? !i.categoryId : i.categoryId === filter;
   });
+  // "จัดลำดับ" works on the menu you are looking at (the chosen category or booth; search is ignored). The shop menu is one list; booths each have their own.
+  const inFilter = items.filter((i) => (filter === "all" ? true : area === "event" ? i.boothId === filter : filter === "none" ? !i.categoryId : i.categoryId === filter));
+  const sortGroups: ReorderGroup[] = area === "shop"
+    ? [{ boothId: "", title: filter === "all" ? null : pills.find((p) => p.id === filter)?.label ?? null, items: inFilter }]
+    : booths.map((b) => ({ boothId: b.id, title: b.name, items: inFilter.filter((i) => i.boothId === b.id) })).filter((g) => g.items.length > 0);
   const closed = items.filter((i) => !i.active).length;
   const withPhoto = items.filter((i) => !!i.imageUrl).length;
   // On a wide screen the first item is open by default, like the design, so the right pane is never an empty box.
@@ -95,7 +102,7 @@ export function MenuManager({ area, items, categories, booths, canUpload = false
       <PageHeader
         title="เมนู"
         hint={`${items.length} รายการ${withPhoto > 0 ? ` · มีรูป ${withPhoto}` : ""}${closed > 0 ? ` · ปิดขาย ${closed}` : ""}`}
-        actions={<button type="button" className="btn btn-brand" onClick={() => setSel("new")} disabled={area === "event" && booths.length === 0}><IconPlus width={20} height={20} aria-hidden="true" /> เพิ่มเมนู</button>}
+        actions={<div className="flex gap-2"><button type="button" className="btn" onClick={() => setSorting(true)} disabled={sortGroups.every((g) => g.items.length < 2)}>จัดลำดับ</button><button type="button" className="btn btn-brand" onClick={() => setSel("new")} disabled={area === "event" && booths.length === 0}><IconPlus width={20} height={20} aria-hidden="true" /> เพิ่มเมนู</button></div>}
       />
 
       {area === "event" && booths.length === 0 ? (
@@ -170,6 +177,8 @@ export function MenuManager({ area, items, categories, booths, canUpload = false
           </aside>
         </div></div>
       )}
+
+      <ReorderSheet key={`${filter}`} open={sorting} onClose={() => setSorting(false)} groups={sortGroups} />
 
       {/* <1024: the same form in a bottom sheet */}
       <Sheet open={!wide && form !== null} onClose={close} title={active === "new" ? "เพิ่มเมนูใหม่" : current?.name ?? ""}>

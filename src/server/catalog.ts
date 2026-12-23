@@ -67,6 +67,24 @@ export async function saveItem(id: string | null, data: ItemInput): Promise<stri
   return created.id;
 }
 
+/**
+ * Put some dishes of ONE menu (the shop's, or one booth's) in the order the owner chose. `orderedIds` is the new order of just
+ * those dishes (e.g. one category's); they swap among the places they already held, everything else stays where it was.
+ * The whole menu is then numbered 1..n, so ties (items never ordered by hand) are settled once and stay settled.
+ */
+export async function reorderMenu(boothId: string | null, orderedIds: string[]): Promise<void> {
+  if (new Set(orderedIds).size !== orderedIds.length) throw new DomainError("INVALID", "รายการซ้ำ");
+  await prisma.$transaction(async (tx) => {
+    const current = await tx.menuItem.findMany({ where: { boothId }, orderBy: [{ sort: "asc" }, { name: "asc" }, { id: "asc" }], select: { id: true } });
+    const inMenu = new Set(current.map((c) => c.id));
+    if (orderedIds.some((id) => !inMenu.has(id))) throw new DomainError("INVALID", "มีเมนูที่ไม่อยู่ในรายการนี้ (อาจถูกลบไปแล้ว) โหลดหน้าใหม่แล้วลองอีกครั้ง");
+    const moving = new Set(orderedIds);
+    let next = 0;
+    const full = current.map((c) => (moving.has(c.id) ? orderedIds[next++] : c.id));
+    for (let i = 0; i < full.length; i++) await tx.menuItem.updateMany({ where: { id: full[i], boothId }, data: { sort: i + 1 } });
+  });
+}
+
 export async function deleteItem(id: string) {
   // Past orders keep their own name/price snapshot, so deleting is safe.
   await prisma.menuItem.delete({ where: { id } });
