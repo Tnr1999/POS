@@ -108,3 +108,27 @@ export async function boothDataSlim(boothId: string, menuSame: boolean) {
   ]);
   return { booth, categories: [], items: [], ...sales, menuSame: true as const, stock: Object.fromEntries(stock.map((i) => [i.id, i.stock])) };
 }
+
+/** Read only: older bills of today for the bills list (the live feed carries only the latest 15). `before` = paidAt of the last bill shown; `queue` = a queue number to look up. */
+export async function boothBillsMore(boothId: string, before: Date | null, queue: number | null) {
+  const booth = await boothRow(boothId);
+  if (!booth) return [];
+  const since = dayStart(todayInShop());
+  const rows = await prisma.order.findMany({
+    where: { boothId, status: "PAID", paidAt: { gte: since, ...(before && !queue ? { lt: before } : {}) }, ...(queue ? { queueNo: queue } : {}) },
+    orderBy: { paidAt: "desc" },
+    take: 30,
+    select: {
+      id: true, queueNo: true, total: true, payMethod: true, paidAt: true, payments: { select: { method: true } },
+      items: { where: { status: { not: "CANCELLED" } }, select: { name: true, qty: true, note: true } },
+    },
+  });
+  return rows.map((o) => ({
+    id: o.id,
+    label: `${booth.prefix}${o.queueNo ?? ""}`,
+    total: o.total ?? 0,
+    method: o.payments.length > 1 ? ("SPLIT" as const) : o.payMethod,
+    paidAt: (o.paidAt ?? new Date()).toISOString(),
+    summary: o.items.map((i) => `${i.name}${i.note ? ` (${i.note})` : ""}${i.qty > 1 ? ` ×${i.qty}` : ""}`).join(", "),
+  }));
+}

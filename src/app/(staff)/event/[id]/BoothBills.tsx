@@ -7,6 +7,7 @@ import { baht } from "@/lib/money";
 import { clock } from "@/lib/time";
 import { VOID_REASONS } from "@/lib/voidReasons";
 import { PayIconClose } from "./BoothPay";
+import { boothBillsMoreAction } from "../actions";
 
 type Bill = { id: string; label: string; total: number; method: string | null; paidAt: string; summary: string };
 const LABEL: Record<string, string> = { CASH: "เงินสด", PROMPTPAY: "โอน", CARD: "บัตร", SPLIT: "แบ่งจ่าย" };
@@ -14,11 +15,20 @@ const tone = (m: string | null) => (m === "CASH" ? "bg-mustard-wash text-mustard
 const card = "shadow-[0_1px_2px_rgb(43_33_26/.07),0_0_0_1px_rgb(43_33_26/.08)]";
 
 /** "บิลวันนี้": the day's bills as a list; picking one opens the cancel panel (beside the list on a wide screen, a bottom card on a phone). */
-export function BoothBills({ bills, count, onClose, onVoid }: {
-  bills: Bill[]; count: number; onClose: () => void;
+export function BoothBills({ boothId, bills: live, count, onClose, onVoid }: {
+  boothId: string; bills: Bill[]; count: number; onClose: () => void;
   onVoid: (b: Bill, reason: string) => Promise<{ ok: boolean; error?: string; message?: string }>;
 }) {
   const [sel, setSel] = useState<Bill | null>(null);
+  const [older, setOlder] = useState<Bill[]>([]);
+  const [found, setFound] = useState<Bill[] | null>(null);
+  const [qText, setQText] = useState("");
+  const [loading, startLoad] = useTransition();
+  const seen = new Set(live.map((b) => b.id));
+  const bills = found ?? [...live, ...older.filter((b) => !seen.has(b.id))];
+  const last = bills[bills.length - 1];
+  const loadMore = () => startLoad(async () => { if (!last) return; const r = await boothBillsMoreAction(boothId, last.paidAt, null); setOlder((o) => [...o, ...(r as Bill[])]); });
+  const search = (v: string) => { setQText(v); const n = Number(v.replace(/\D/g, "")); if (!v.trim() || !n) { setFound(null); return; } startLoad(async () => { setFound((await boothBillsMoreAction(boothId, null, n)) as Bill[]); }); };
   const [reason, setReason] = useState("");
   const [other, setOther] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -66,23 +76,30 @@ export function BoothBills({ bills, count, onClose, onVoid }: {
           <button type="button" aria-label="ปิด" onClick={onClose} className={`grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-slip ${card}`}><PayIconClose /></button>
         </header>
         <div className="grid items-start gap-4 px-4 py-5 lg:grid-cols-[minmax(0,1fr)_25rem] lg:px-7">
+          <div className="min-w-0">
+            <label className="sr-only" htmlFor="bill-q">ค้นเลขคิว</label>
+            <input id="bill-q" className="field mb-3 w-full" inputMode="numeric" placeholder="ค้นเลขคิว เช่น 25" value={qText} onChange={(e) => search(e.target.value)} />
           {bills.length === 0 ? (
-            <p className="py-16 text-center text-ink-faint">ยังไม่มีบิลวันนี้</p>
-          ) : (
-            <ul className={`rounded-[18px] bg-slip px-1.5 py-1 ${card}`}>
-              {bills.map((b, i) => (
-                <li key={b.id} className={i > 0 ? "border-t border-line" : ""}>
-                  <button type="button" aria-pressed={sel?.id === b.id} onClick={() => pick(b)} className={`flex min-h-14 w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition-colors duration-150 ${sel?.id === b.id ? "bg-paper-deep" : ""}`}>
-                    <span className="num w-16 shrink-0 whitespace-nowrap text-[1.1875rem] font-bold">{b.label}</span>
-                    {b.method && <span className={`inline-flex min-h-6 shrink-0 items-center whitespace-nowrap rounded-lg px-2 text-xs font-semibold ${tone(b.method)}`}>{LABEL[b.method] ?? b.method}</span>}
-                    <span className="hidden min-w-0 flex-1 truncate text-sm text-ink-soft md:block" title={b.summary}>{b.summary}</span>
-                    <span className="num ml-auto whitespace-nowrap text-sm text-ink-faint">{clock(b.paidAt)}</span>
-                    <b className="num w-24 shrink-0 whitespace-nowrap text-right text-[1.0625rem]">฿{baht(b.total)}</b>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
+              <p className="py-16 text-center text-ink-faint">{found ? "ไม่พบเลขคิวนี้วันนี้" : "ยังไม่มีบิลวันนี้"}</p>
+            ) : (
+              <ul className={`rounded-[18px] bg-slip px-1.5 py-1 ${card}`}>
+                {bills.map((b, i) => (
+                  <li key={b.id} className={i > 0 ? "border-t border-line" : ""}>
+                    <button type="button" aria-pressed={sel?.id === b.id} onClick={() => pick(b)} className={`flex min-h-14 w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition-colors duration-150 ${sel?.id === b.id ? "bg-paper-deep" : ""}`}>
+                      <span className="num w-16 shrink-0 whitespace-nowrap text-[1.1875rem] font-bold">{b.label}</span>
+                      {b.method && <span className={`inline-flex min-h-6 shrink-0 items-center whitespace-nowrap rounded-lg px-2 text-xs font-semibold ${tone(b.method)}`}>{LABEL[b.method] ?? b.method}</span>}
+                      <span className="hidden min-w-0 flex-1 truncate text-sm text-ink-soft md:block" title={b.summary}>{b.summary}</span>
+                      <span className="num ml-auto whitespace-nowrap text-sm text-ink-faint">{clock(b.paidAt)}</span>
+                      <b className="num w-24 shrink-0 whitespace-nowrap text-right text-[1.0625rem]">฿{baht(b.total)}</b>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {!found && count > bills.length && (
+              <button type="button" className="btn mt-3 w-full" disabled={loading} onClick={loadMore}>{loading ? "กำลังโหลด…" : `ดูบิลก่อนหน้า (เหลือ ${count - bills.length})`}</button>
+            )}
+          </div>
           {panel && <div className="max-lg:fixed max-lg:inset-x-0 max-lg:bottom-0 max-lg:z-30 max-lg:max-h-[88dvh] max-lg:overflow-y-auto max-lg:rounded-t-[28px] max-lg:bg-paper max-lg:p-3 max-lg:shadow-[0_-8px_28px_rgb(43_33_26/.22)]">{panel}</div>}
         </div>
       </div>

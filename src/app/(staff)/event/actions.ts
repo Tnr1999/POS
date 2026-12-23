@@ -3,6 +3,7 @@
 import { z } from "zod";
 import { explain, isDomainError } from "@/server/errors";
 import { saveBoothClose } from "@/server/closing";
+import { boothBillsMore } from "@/server/booth";
 import { boothSale, boothSaleStatus, voidBoothOrder } from "@/server/orders";
 import { canWorkIn } from "@/lib/auth";
 import { currentSession, replacedSession, requireRole } from "@/server/session";
@@ -65,6 +66,15 @@ export async function boothSaleStatusAction(boothId: unknown, submissionId: unkn
   } catch (e) {
     return { ok: false, error: explain(e) };
   }
+}
+
+/** Read only: older bills for the bills list (30 at a time), or one queue number. */
+export async function boothBillsMoreAction(boothId: unknown, before: unknown, queue: unknown) {
+  await requireRole("STAFF", "EVENT");
+  if (typeof boothId !== "string") return [];
+  const b = typeof before === "string" && !Number.isNaN(Date.parse(before)) ? new Date(before) : null;
+  const q = typeof queue === "number" && Number.isInteger(queue) && queue > 0 ? queue : null;
+  return boothBillsMore(boothId, b, q);
 }
 
 export async function voidBoothAction(orderId: string, reason?: string): Promise<Result<{ changed: boolean }>> {

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, useTransition } from "react";
 import { useNow } from "@/lib/useNow";
 import { QrSvg } from "@/components/QrSvg";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { Sheet } from "@/components/Sheet";
 import { Stepper } from "@/components/Stepper";
 import { OnlineBanner, useOnline } from "@/components/OnlineBanner";
@@ -84,7 +84,12 @@ export function BoothPos({ initial, shop, sellerName, staffDeviceNo, takenDevice
   const searchRef = useRef<HTMLInputElement>(null);
   const [hi, setHi] = useState(-1); // highlighted search result (arrow keys); Enter adds it
   const params = useSearchParams();
+  const router = useRouter();
   const [bills, setBills] = useState(() => params.get("bills") === "1"); // the "บิล" entry of the menu opens the list
+  const wantBills = params.get("bills") === "1";
+  const [seenWant, setSeenWant] = useState(wantBills);
+  if (seenWant !== wantBills) { setSeenWant(wantBills); setBills(wantBills); } // pressing "บิล" while already on this page changes only the address
+  const closeBills = () => { setBills(false); if (wantBills) router.replace(`/event/${initial.booth.id}`); };
   const [done, setDone] = useState<Done | null>(null);
   const [cleared, setCleared] = useState<Cart | null>(null); // the cart just cleared, so one tap brings it back
   const [choosing, setChoosing] = useState<string | null>(null); // item whose options are being picked
@@ -311,9 +316,10 @@ export function BoothPos({ initial, shop, sellerName, staffDeviceNo, takenDevice
 
       {bills && (
         <BoothBills
+          boothId={data.booth.id}
           bills={data.recent}
           count={data.today.bills}
-          onClose={() => setBills(false)}
+          onClose={closeBills}
           onVoid={async (b, reason) => {
             const r = await voidBoothAction(b.id, reason);
             if (!r.ok) return { ok: false, error: r.error };
@@ -523,7 +529,8 @@ function PaySheet({ unsettled, onDiscard, initialMode, issues, boothId, boothNam
       return "found";
     } catch { return "unknown"; }
   };
-  useEffect(() => { if (unsettled.current?.fp === fp) void askBooked(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, []);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { if (unsettled.current?.fp === fp) void askBooked(); }, []);
   const dropBill = async () => {
     const r = await askBooked();
     if (r === "found") return;
