@@ -58,7 +58,7 @@ export default async function Home() {
           </section>
         )}
 
-        <div className="mt-auto flex gap-3 pt-8 md:mt-6 md:pt-0 [&>*]:flex-1 [&_.btn]:w-full [&_svg]:shrink-0">
+        <div className="mt-auto flex gap-3 pt-8 md:mt-6 md:pt-0 [&>*]:min-w-0 [&>*]:flex-1 [&>*]:basis-0 [&_.btn]:w-full [&_svg]:shrink-0">
           <ThemeButton className="btn" />
           <form action={logoutAction}><button className="btn"><IconLogout width={20} height={20} aria-hidden="true" /> ออกจากระบบ</button></form>
         </div>

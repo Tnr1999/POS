@@ -103,9 +103,9 @@ export function KitchenBoard({ initial }: { initial: Initial }) {
     <>
       <OnlineBanner stale={stale} />
       <PageContainer width="tool">
-        <header className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-2">
+        <header className="mb-4 flex items-center gap-x-3 gap-y-2 sm:flex-wrap">
           <h1 className="sr-only">ครัว</h1>
-          <div className="hscroll flex min-w-0 gap-1 rounded-[14px] bg-paper-deep p-1" role="group" aria-label="สถานี">
+          <div className="hscroll flex min-w-0 flex-1 gap-1 rounded-[14px] bg-paper-deep p-1 sm:flex-none" role="group" aria-label="สถานี">
             {([["ALL", "ทั้งหมด"], ["KITCHEN", STATION_TEXT.KITCHEN], ["BAR", STATION_TEXT.BAR]] as const).map(([k, label]) => {
               const n = data.items.filter((i) => i.status !== "READY" && (k === "ALL" || i.station === k)).length;
               return (
@@ -117,10 +117,10 @@ export function KitchenBoard({ initial }: { initial: Initial }) {
             })}
           </div>
           <p className="hidden text-sm text-ink-soft xl:block">เรียงเก่าสุดก่อน แตะ เสร็จ แล้วจานส่งไปที่เด็กเสิร์ฟ</p>
-          <span className="mr-auto" />
-          <button className={`btn ${sound ? "btn-brand" : ""}`} onClick={() => { setSound((s) => !s); if (!sound) chime(); }} aria-pressed={sound} aria-label={`เสียงเตือน ${sound ? "เปิด" : "ปิด"}`}>
+          <span className="mr-auto max-sm:hidden" />
+          <button className={`btn shrink-0 max-sm:!px-3 ${sound ? "btn-brand" : ""}`} onClick={() => { setSound((s) => !s); if (!sound) chime(); }} aria-pressed={sound} aria-label={`เสียงเตือน ${sound ? "เปิด" : "ปิด"}`}>
             {sound ? <IconSound width={20} height={20} /> : <IconSoundOff width={20} height={20} />}
-            <span className="max-sm:hidden">เสียงเตือน {sound ? "เปิด" : "ปิด"}</span>
+            <span className="max-sm:hidden">เสียงเตือน {sound ? "เปิด" : "ปิด"}</span><span className="sm:hidden">{sound ? "เปิด" : "ปิด"}</span>
           </button>
         </header>
 

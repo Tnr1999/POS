@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, useTransition } from "react";
 import { QrSvg } from "@/components/QrSvg";
 import { Sheet } from "@/components/Sheet";
-import { IconCheck, IconPrint, IconQr } from "@/components/icons";
+import { IconCheck, IconPrint, IconQr, IconTable } from "@/components/icons";
 import { baht, parseBaht } from "@/lib/money";
 import { MAX_CASH_RECEIVED } from "@/lib/cashLimit";
 import { promptPayPayload } from "@/lib/promptpay";
@@ -192,7 +192,7 @@ export function CheckoutSheet({ order: opened, latest, shop, onClose, onPaid, do
       </dl>
     </>
   );
-  const tableChip = <span className="inline-flex min-h-8 items-center whitespace-nowrap rounded-full bg-brand-wash px-3 text-sm font-bold text-brand-deep">{title}</span>;
+  const tableChip = <span className="inline-flex min-h-8 items-center gap-1.5 whitespace-nowrap rounded-full bg-brand-wash px-3 text-sm font-bold text-brand-deep"><IconTable width={16} height={16} aria-hidden="true" />{title}</span>;
   const topBar = (
     <div className="relative flex min-h-11 items-center gap-2.5">
       <button type="button" aria-label="ปิด" disabled={pending} onClick={askClose} className={`grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-slip ${EDGE}`}><PayIconClose /></button>
@@ -293,7 +293,7 @@ export function CheckoutSheet({ order: opened, latest, shop, onClose, onPaid, do
         <div role="group" aria-label="หารเท่ากัน" className="flex flex-wrap items-center gap-1.5">
           <span className="mr-1 text-sm font-semibold text-ink-soft">หารเท่า</span>
           {[2, 3, 4, 5].map((n) => (
-            <button key={n} type="button" aria-label={`หาร ${n} คน`} onMouseDown={keep} onClick={() => setSplitText(String(Math.ceil(t.total / n) / 100))} className={`num inline-flex min-h-11 items-center gap-1 whitespace-nowrap rounded-full bg-slip px-3.5 text-[0.9375rem] ${EDGE}`}>÷{n}</button>
+            <button key={n} type="button" aria-label={`หาร ${n} คน`} onMouseDown={keep} onClick={() => setSplitText(String(Math.ceil(t.total / n) / 100))} className={`num inline-flex min-h-11 items-center gap-1 whitespace-nowrap rounded-full bg-slip px-3.5 text-[0.9375rem] ${EDGE}`}>{n} คน</button>
           ))}
         </div>
       )}
