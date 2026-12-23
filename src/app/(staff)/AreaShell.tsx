@@ -89,7 +89,7 @@ export function AreaShell({ area, role, shopName, userName, switchable = false, 
   const me = userName || (owner ? "เจ้าของ" : "พนักงาน");
 
   return (
-    <div data-area={area} className="min-h-dvh short:grid short:max-lg:grid-cols-[4rem_1fr] lg:grid lg:grid-cols-[5.25rem_1fr] min-[1700px]:grid-cols-[5.5rem_1fr] print:block">
+    <div data-area={area} className="min-h-dvh short:grid short:max-lg:grid-cols-[4rem_1fr] lg:grid lg:grid-cols-[6rem_1fr] print:block">
       <a href="#main" className="skip-link no-print">ข้ามไปเนื้อหา</a>
 
       {/* tablet / desktop rail */}

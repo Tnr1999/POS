@@ -136,7 +136,7 @@ export function BoothPos({ initial, shop, sellerName, staffDeviceNo, takenDevice
   const inCart = (id: string) => lines.filter((l) => l.item.id === id).reduce((s, l) => s + l.qty, 0);
 
   const cartBody = (
-    <CartBody lines={lines} totals={totals} shop={shop} nextQueue={data.nextQueue} count={count} onQty={setQty} onClear={() => { setCleared(cart); setCart({}); }} undo={cleared ? () => { setCart(cleared); setCleared(null); } : undefined} onPay={() => { setPhoneCart(false); openPay("CASH"); }} />
+    <CartBody lines={lines} totals={totals} shop={shop} nextQueue={data.nextQueue} count={count} onQty={setQty} onClear={() => { setCleared(cart); setCart({}); }} undo={cleared ? () => { setCart(cleared); setCleared(null); } : undefined} onPay={(m) => { setPhoneCart(false); openPay(m); }} recent={data.recent} />
   );
 
   return (
@@ -145,11 +145,11 @@ export function BoothPos({ initial, shop, sellerName, staffDeviceNo, takenDevice
       <OfflineBar online={offline.online} syncing={offline.syncing} queue={offline.queue} synced={offline.synced} onRetry={offline.retry} deviceNo={offline.deviceNo} onDevice={offline.setDeviceNo} locked={staffDeviceNo !== null} taken={takenDeviceNos} onAck={offline.acknowledge} />
       <BoothTint prefix={data.booth.prefix} />
       <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_min(21.25rem,40vw)] 2xl:grid-cols-[minmax(0,1fr)_clamp(340px,22vw,420px)]" style={boothStyle(data.booth.prefix)}>
-        <section className="min-w-0 px-4 pb-[calc(var(--nav-h)+6rem)] pt-3 lg:px-6 lg:pb-8 short:pb-24 short:pt-2">
+        <section className="flex min-w-0 flex-col px-4 pb-[calc(var(--nav-h)+6rem)] pt-3 lg:min-h-dvh lg:px-6 lg:pb-0 short:pb-24 short:pt-2">
           <header>
             <div className="flex items-center gap-2">
-              <h1 className="min-w-0 truncate text-xl font-semibold leading-[1.45] lg:text-2xl">{data.booth.name}</h1>
-              <Link href="/event?pick=1" className="btn btn-sm shrink-0 !rounded-full !px-3" aria-label={`บูธ ${data.booth.name} เปลี่ยนบูธ`}><span className="bg-booth num grid h-6 min-w-6 place-items-center rounded px-1 text-sm font-bold" aria-hidden="true">{data.booth.prefix}</span>เปลี่ยน ▾</Link>
+              <h1 className="min-w-0 truncate text-xl font-semibold leading-[1.45] lg:sr-only">{data.booth.name}</h1>
+              <Link href="/event?pick=1" className="btn btn-sm shrink-0 !rounded-full !px-3 lg:!min-h-14 lg:min-w-0 lg:max-w-[22.5rem] lg:!justify-start lg:!rounded-2xl lg:!bg-paper-deep lg:!px-4 lg:!shadow-none" aria-label={`บูธ ${data.booth.name} เปลี่ยนบูธ`}><span className="bg-booth num grid h-6 min-w-6 place-items-center rounded px-1 text-sm font-bold lg:hidden" aria-hidden="true">{data.booth.prefix}</span><span className="lg:hidden">เปลี่ยน ▾</span><span className="hidden min-w-0 items-center gap-2.5 lg:flex"><i className="bg-booth h-2.5 w-2.5 shrink-0 rounded-full" aria-hidden="true" /><span className="truncate font-semibold">{data.booth.name}</span><span aria-hidden="true">▾</span></span></Link>
               <p className="ml-auto shrink-0 text-right leading-tight lg:hidden"><span className="block text-xs text-ink-soft">{offline.online ? "คิวถัดไป" : "คิวถัดไป (เก่า)"}</span><span className="num display block text-2xl font-bold">{data.nextQueue}</span></p>
             </div>
             <div className="num flex flex-wrap items-center gap-x-3 text-[0.8125rem] leading-5 text-ink-soft" suppressHydrationWarning>
@@ -203,6 +203,11 @@ export function BoothPos({ initial, shop, sellerName, staffDeviceNo, takenDevice
               })}
             </ul>
           )}
+          <div aria-hidden="true" className="no-print sticky bottom-0 -mx-6 mt-auto hidden gap-5 border-t border-line bg-paper px-6 py-3 text-[0.8125rem] text-ink-faint lg:flex">
+            {([["/", "ค้นหา"], ["↵", "เพิ่มเมนูที่เลือก"], ["F1", "รับเงินสด"], ["F2", "พร้อมเพย์"], ["F3", "แบ่งจ่าย"], ["Esc", "ล้างค้นหา"]] as const).map(([k, t]) => (
+              <span key={k} className="flex items-center gap-1.5 whitespace-nowrap"><kbd className="rounded-md bg-paper-deep px-1.5 py-0.5 text-xs font-semibold text-ink-soft">{k}</kbd>{t}</span>
+            ))}
+          </div>
         </section>
 
         {/* tablet / desktop: the cart sits beside the menu */}
@@ -300,19 +305,20 @@ export function BoothPos({ initial, shop, sellerName, staffDeviceNo, takenDevice
   );
 }
 
-function CartBody({ lines, totals, shop, nextQueue, count, onQty, onClear, onPay, undo }: {
+function CartBody({ lines, totals, shop, nextQueue, count, onQty, onClear, onPay, undo, recent }: {
   lines: { key: string; item: { id: string; name: string; trackStock: boolean; stock: number }; label: string; unit: number; qty: number }[];
   totals: { subtotal: number; discount: number; serviceAmount: number; total: number };
-  shop: ShopPay; nextQueue: string; count: number; onQty: (key: string, n: number) => void; onClear: () => void; onPay: () => void; undo?: () => void;
+  shop: ShopPay; nextQueue: string; count: number; onQty: (key: string, n: number) => void; onClear: () => void; onPay: (m: "CASH" | "PROMPTPAY" | "SPLIT") => void; undo?: () => void;
+  recent: { id: string; label: string; total: number; paidAt: string | Date; method?: string | null }[];
 }) {
   const pct = (bp: number) => `${bp / 100}`;
   return (
     <>
       <div className="flex items-center justify-between gap-2 px-5 pb-3 pt-5">
-        <h2 className="text-xl font-semibold">{count > 0 ? <>ออเดอร์ <span className="num text-sm font-normal text-ink-faint">{count} ชิ้น</span></> : "ออเดอร์ใหม่"}</h2>
-        <div className="flex items-center gap-1">
-          <span className="num rounded-full bg-brand-wash px-2.5 py-0.5 text-sm font-semibold text-accent-deep" aria-label={`คิวถัดไป ${nextQueue}`}>คิว {nextQueue}</span>
-          {count > 0 && <button className="btn btn-sm btn-quiet text-ink-soft" onClick={onClear}>ล้าง</button>}
+        <h2 className="text-lg font-semibold leading-[1.4]">{count > 0 ? <>ตะกร้า · <span className="num">{count}</span> ชิ้น</> : "ตะกร้า"}</h2>
+        <div className="flex items-center gap-2">
+          <span className="num whitespace-nowrap rounded-lg bg-brand-wash px-2.5 py-0.5 text-sm font-semibold text-accent-deep" aria-label={`คิวถัดไป ${nextQueue}`}>คิว {nextQueue}</span>
+          {count > 0 && <button className="min-h-11 whitespace-nowrap px-1 text-sm text-ink-soft underline underline-offset-2" onClick={onClear}>ล้างตะกร้า</button>}
         </div>
       </div>
       <ul className="min-h-0 min-w-0 flex-1 divide-y divide-line overflow-y-auto px-5" aria-live="polite">
@@ -324,13 +330,12 @@ function CartBody({ lines, totals, shop, nextQueue, count, onQty, onClear, onPay
           </li>
         )}
         {lines.map(({ key, item, label, unit, qty }) => (
-          <li key={key} className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 gap-y-2 py-3">
-            {/* the full name gets the whole row (two rows per line): a long name never squeezes into a one-word column beside the stepper */}
+          <li key={key} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 py-3">
             <span className="min-w-0">
               <span className="block break-words font-medium leading-[1.5] [overflow-wrap:anywhere]">{item.name}</span>
               {label && <span className="block break-words text-sm leading-[1.5] text-ink-soft [overflow-wrap:anywhere]">{label}</span>}
+              <span className="num block whitespace-nowrap text-[0.8125rem] leading-[1.6] text-ink-soft">฿{baht(unit)} × {qty} = ฿{baht(unit * qty)}</span>
             </span>
-            <span className="num shrink-0 whitespace-nowrap font-bold leading-[1.5]">฿{baht(unit * qty)}</span>
             <Stepper value={qty} onChange={(n) => onQty(key, n)} max={item.trackStock ? item.stock : 99} label={label ? `${item.name} ${label}` : item.name} />
           </li>
         ))}
@@ -346,9 +351,30 @@ function CartBody({ lines, totals, shop, nextQueue, count, onQty, onClear, onPay
           <span className="text-xl font-semibold">รวม</span>
           <span className="num display text-4xl font-bold leading-none">฿{baht(totals.total)}</span>
         </div>
-        <button className="btn btn-brand btn-lg w-full" onClick={onPay} disabled={count === 0}>{count === 0 ? "ยังไม่มีรายการ" : `เก็บเงิน ฿${baht(totals.total)}`}</button>
-        <p className="mt-2 text-center text-sm text-ink-faint">ไม่มีส่งครัว ตัดแล้วขึ้นได้เลย</p>
+        <div className="grid grid-cols-2 gap-2.5">
+          <button className="btn btn-brand btn-lg !px-2 whitespace-nowrap" onClick={() => onPay("CASH")} disabled={count === 0}>รับเงินสด<kbd aria-hidden="true" className="ml-2 hidden rounded-md bg-black/15 px-1.5 text-xs font-semibold lg:inline">F1</kbd></button>
+          <button className="btn btn-brand btn-lg !px-2 whitespace-nowrap" onClick={() => onPay("PROMPTPAY")} disabled={count === 0}>รับโอน<kbd aria-hidden="true" className="ml-2 hidden rounded-md bg-black/15 px-1.5 text-xs font-semibold lg:inline">F2</kbd></button>
+        </div>
+        <button className="mx-auto mt-1 flex min-h-11 items-center whitespace-nowrap px-2 text-base font-semibold text-accent-deep underline underline-offset-2 disabled:opacity-50" onClick={() => onPay("SPLIT")} disabled={count === 0}>แบ่งจ่าย / หารบิล<kbd aria-hidden="true" className="ml-2 hidden rounded-md bg-paper-deep px-1.5 text-xs font-semibold text-ink-faint no-underline lg:inline">F3</kbd></button>
+        <p className="mt-1 text-center text-sm text-ink-faint">ไม่มีส่งครัว ตัดแล้วขึ้นได้เลย</p>
       </div>
+      {recent.length > 0 && (
+        <div className="hidden border-t border-line px-5 pb-3 pt-3 xl:block">
+          <h3 className="mb-1 text-[0.8125rem] font-semibold text-ink-soft">บิลล่าสุด</h3>
+          <table className="num w-full border-collapse text-sm leading-[1.5]">
+            <tbody>
+              {recent.slice(0, 4).map((b) => (
+                <tr key={b.id} className="border-t border-line first:border-t-0">
+                  <td className="whitespace-nowrap py-1.5 font-semibold">{b.label}</td>
+                  <td className="py-1.5"><span className={`inline-flex rounded-md px-2 text-xs font-semibold leading-[1.6] ${b.method === "CASH" ? "bg-mustard-wash text-mustard" : "bg-info-wash text-info"}`}>{b.method === "CASH" ? "เงินสด" : "โอน"}</span></td>
+                  <td className="whitespace-nowrap py-1.5 text-right font-semibold">฿{baht(b.total)}</td>
+                  <td className="whitespace-nowrap py-1.5 text-right text-ink-faint">{clock(b.paidAt)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
     </>
   );
 }
