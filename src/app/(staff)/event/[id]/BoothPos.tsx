@@ -482,6 +482,8 @@ function PaySheet({ unsettled, initialMode, issues, boothId, boothName, deviceNo
   // The on-screen keypad types into whichever amount field is in use: received (cash), the discount, or this person's share (split).
   const [focused, setFocused] = useState<"received" | "discount">("received");
   const [splitText, setSplitText] = useState("");
+  const [flt, setFlt] = useState<{ id: number; v: number; c: string } | null>(null); // the +฿ badge that floats out of "รับมา" when a note is tapped
+  const floatSeq = useRef(0);
   const wide = useSyncExternalStore((cb) => { const m = window.matchMedia("(min-width: 1024px)"); m.addEventListener("change", cb); return () => m.removeEventListener("change", cb); }, () => window.matchMedia("(min-width: 1024px)").matches, () => false);
   const target: "received" | "discount" | "split" = discountOpen && focused === "discount" ? "discount" : split ? "split" : "received";
   // typing digits works at once: the amount field is focused when the sheet opens (the on-screen pad stays; no system keyboard because the field is inputMode=none)
@@ -553,6 +555,7 @@ function PaySheet({ unsettled, initialMode, issues, boothId, boothName, deviceNo
 
   const lineCount = bill.reduce((n, b) => n + b.qty, 0);
   const left = remainingOf(t.total, parts);
+  const splitChange = parts.reduce((n, x) => n + Math.max(0, x.received - x.amount), 0);
   const splitTyped = splitText === "" ? null : parseBaht(splitText);
   const splitBad = splitText !== "" && splitTyped === null;
   const used = new Set(parts.map((x) => x.method));
@@ -638,7 +641,7 @@ function PaySheet({ unsettled, initialMode, issues, boothId, boothName, deviceNo
     <div className="flex items-end justify-between gap-3">
       <div className="flex min-w-0 flex-1 flex-col">
         <span className="whitespace-nowrap text-sm leading-normal text-ink-soft lowh:max-lg:text-[0.8125rem]">ยอดที่ต้องชำระ{t.discount > 0 && <s className="num ml-1.5 text-ink-faint">฿{baht(subtotal)}</s>}</span>
-        <b className="num block whitespace-nowrap text-[2.5rem] font-bold leading-[1.15] tracking-[-0.01em] lowh:max-lg:text-[2.125rem] lg:text-[3rem]">฿{baht(t.total)}</b>
+        <b key={t.total} className="num rise block whitespace-nowrap text-[2.5rem] font-bold leading-[1.15] tracking-[-0.01em] lowh:max-lg:text-[2.125rem] lg:text-[3rem]">฿{baht(t.total)}</b>
       </div>
       {!wide && t.total + t.discount > 0 && discountToggle}
     </div>
@@ -662,12 +665,13 @@ function PaySheet({ unsettled, initialMode, issues, boothId, boothName, deviceNo
     <div className="grid grid-cols-2 gap-2" aria-live="polite">
       <div className={`${cell} bg-slip ${ring(target === "received")}`}>
         <label htmlFor="received" className={`${kcls} text-ink-soft`}>รับมา</label>
+        {flt && <span key={flt.id} aria-hidden="true" className="note-float pointer-events-none absolute -top-3 left-3 z-10 rounded-full px-2.5 py-0.5 text-xs font-bold text-white" style={{ background: flt.c }}>+฿{flt.v / 100}</span>}
         {clearBtn(() => { setReceivedText(""); document.getElementById("received")?.focus({ preventScroll: true }); })}
         <div className="flex items-baseline justify-end gap-0.5">
           <input id="received" className={field} inputMode="none" autoComplete="off" onFocus={() => setFocused("received")} placeholder="เว้นว่าง = รับพอดี" value={receivedText === "" ? "" : `฿${fmt(receivedText)}`} onChange={(e) => setReceivedText(e.target.value.replace(/[,฿\s]/g, ""))} aria-invalid={receivedText !== "" && received === null} />
         </div>
       </div>
-      <div className={`${cell} ${change > 0 ? "bg-mustard-wash text-mustard" : cashShort ? "bg-chili-wash text-chili" : "bg-paper-deep text-ink-soft"}`}>
+      <div className={`${cell} ${cashShort ? "bg-chili-wash text-chili" : "bg-mustard-wash text-mustard"}`}>
         <span className={kcls}>{cashShort ? "ยังขาดอีก" : "เงินทอน"}</span>
         <b key={received === null ? "x" : change} className="num rise block text-right text-[1.875rem] font-bold leading-[1.15] lowh:max-lg:text-[1.625rem] lg:text-[2rem]">฿{baht(received === null ? 0 : Math.abs(change))}</b>
       </div>
@@ -684,16 +688,16 @@ function PaySheet({ unsettled, initialMode, issues, boothId, boothName, deviceNo
       )}
     </div>
   );
-  const notesEl = <PayNotes wide={wide} onExact={() => { setFocused("received"); setReceivedText(String(t.total / 100)); }} onAdd={(v) => { setFocused("received"); setReceivedText(String(((received ?? 0) + v) / 100)); }} />;
+  const notesEl = <PayNotes wide={wide} onExact={() => { setFocused("received"); setReceivedText(String(t.total / 100)); }} onAdd={(v, c) => { setFocused("received"); setReceivedText(String(((received ?? 0) + v) / 100)); const id = ++floatSeq.current; setFlt({ id, v, c }); setTimeout(() => setFlt((f) => (f?.id === id ? null : f)), 600); }} />;
 
   // split bill: what was received, what is left, this person's share
   const splitEl = (
     <div className="flex flex-col gap-2.5">
       <SplitParts parts={parts} onRemove={(i) => setParts(parts.filter((_, j) => j !== i))} />
       <div className="grid grid-cols-2 gap-2" aria-live="polite">
-        <div className={`${cell} bg-paper-deep ${left <= 0 ? "col-span-2" : ""}`}>
-          <span className={`${kcls} text-ink-soft`}>{left < 0 ? "ยอดบิลเปลี่ยน" : left === 0 ? "รับครบแล้ว" : "เหลืออีก"}</span>
-          <b className={`num block text-right text-[1.875rem] font-bold leading-[1.15] lg:text-[2rem] ${left === 0 ? "text-herb" : ""}`}>฿{baht(Math.max(0, left))}</b>
+        <div className={`${cell} ${left <= 0 ? `col-span-2 ${"bg-mustard-wash text-mustard"}` : "bg-paper-deep"}`}>
+          <span className={`${kcls} ${left > 0 ? "text-ink-soft" : ""}`}>{left < 0 ? "ยอดบิลเปลี่ยน" : left === 0 ? (splitChange > 0 ? "ทอน" : "รับครบแล้ว") : "เหลืออีก"}</span>
+          <b key={left} className="num rise block text-right text-[1.875rem] font-bold leading-[1.15] lg:text-[2rem]">฿{baht(left === 0 ? (splitChange > 0 ? splitChange : t.total) : Math.max(0, left))}</b>
         </div>
         {left > 0 && (
           <div className={`${cell} bg-slip ${ring(true)}`}>
@@ -719,6 +723,7 @@ function PaySheet({ unsettled, initialMode, issues, boothId, boothName, deviceNo
     </div>
   );
   const typedAmt = splitTyped === null ? left : Math.min(splitTyped, left);
+  const cashShown = splitTyped !== null && splitTyped > left ? splitTyped : typedAmt; // cash may be handed over more than what is left: show what was typed
   const splitAdds = split && left > 0 && (
     <div className="grid grid-cols-2 gap-2">
       {(["CASH", "PROMPTPAY"] as const).map((m) => {
@@ -727,7 +732,7 @@ function PaySheet({ unsettled, initialMode, issues, boothId, boothName, deviceNo
         return (
           <button key={m} type="button" disabled={dis} onClick={() => addPart(m)} className={`flex min-h-[52px] items-center justify-center gap-2 whitespace-nowrap rounded-[14px] px-3 text-base font-bold ${u ? "bg-paper-deep text-ink-faint" : `bg-slip shadow-[inset_0_0_0_1.5px_var(--color-edge)] ${m === "CASH" ? "text-mustard" : "text-info"}`} disabled:opacity-60`}>
             {m === "CASH" ? <PayIconCash /> : <IconQr width={20} height={20} aria-hidden="true" />}
-            {u ? <>{m === "CASH" ? "เงินสด" : "พร้อมเพย์"} <small className="font-medium">ใช้แล้ว</small></> : <>+ {m === "CASH" ? "เงินสด" : "พร้อมเพย์"} <span className="num">฿{baht(typedAmt)}</span></>}
+            {u ? <>{m === "CASH" ? "เงินสด" : "พร้อมเพย์"} <small className="font-medium">ใช้แล้ว</small></> : <>+ {m === "CASH" ? "เงินสด" : "พร้อมเพย์"} <span className="num">฿{baht(m === "CASH" ? cashShown : typedAmt)}</span></>}
           </button>
         );
       })}
@@ -773,17 +778,19 @@ function PaySheet({ unsettled, initialMode, issues, boothId, boothName, deviceNo
     </>
   );
   const goLabel = pending ? "กำลังบันทึก…" : cashShort && !blocked ? `ยังขาดอีก ฿${baht(-change)}` : !split && method === "PROMPTPAY" ? "ได้รับเงินแล้ว" : `ยืนยันรับเงิน ฿${baht(t.total)}`;
-  const goEl = !(split && left > 0) && (
+  const goBtn = !(split && left > 0) && (
     <button type="button" onClick={confirm} disabled={!canGo} className={`flex min-h-[60px] w-full items-center justify-center gap-2 whitespace-nowrap rounded-2xl text-lg font-bold transition-colors duration-150 lowh:max-lg:min-h-[54px] lg:min-h-16 ${canGo ? "bg-brand text-onbrand" : "bg-paper-deep text-ink-faint"}`}>
       {goLabel}
     </button>
   );
+  const goEl = goBtn && <div className="sticky bottom-0 z-10 -mx-4 bg-paper px-4 pb-1 pt-1 max-lg:shadow-[0_-8px_12px_-8px_var(--color-paper)] lg:static lg:mx-0 lg:bg-transparent lg:p-0">{goBtn}</div>;
   const modeBody = split ? splitEl : method === "CASH" ? <>{meterCash}{brkEl}</> : null;
   const kbCaption = (
     <p className="mt-2 hidden text-center text-[0.8125rem] text-ink-faint lg:block"><span className="xl:hidden">แตะช่องที่จะพิมพ์ แล้วใช้แป้นนี้</span><span className="hidden xl:inline">พิมพ์ตัวเลขจากคีย์บอร์ดได้ · <kbd className="rounded-md bg-paper-deep px-1.5 font-semibold text-ink-soft">Enter</kbd> ยืนยัน</span></p>
   );
   const needsPad = split || method === "CASH" || (discountOpen && focused === "discount");
-  const root = "pay relative flex h-full min-h-0 flex-col gap-2.5 overflow-y-auto px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3 [--bh:clamp(2.875rem,calc((100dvh-33rem)/6),3.25rem)] [--kh:clamp(3.125rem,calc((100dvh-35rem)/4),4.5rem)] lg:px-7 lg:py-5 lg:[--bh:3.75rem] lg:[--kh:4.875rem] xl:[--kh:5.375rem] lowh:max-lg:gap-2 lowh:max-lg:pt-2.5";
+  const kh = discountOpen ? "[--kh:clamp(2.75rem,calc((100dvh-39rem)/4),4.5rem)]" : "${kh}"; // the discount row takes room: shorter keys so the confirm button stays on screen
+  const root = `pay relative flex h-full min-h-0 flex-col gap-2.5 overflow-y-auto px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3 [--bh:clamp(2.875rem,calc((100dvh-33rem)/6),3.25rem)] ${kh} lg:px-7 lg:py-5 lg:[--bh:3.75rem] lg:[--kh:4.875rem] xl:[--kh:5.375rem] lowh:max-lg:gap-2 lowh:max-lg:pt-2.5`;
   return (
     <Sheet open page bare dismissible={!pending} onClose={() => !pending && onClose()} title="เก็บเงิน · บูธ">
       {wide ? (

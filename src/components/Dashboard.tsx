@@ -22,7 +22,7 @@ export function Panel({ title, aside, children, className = "" }: { title: strin
  * The summary screen shared by the owner's report and each booth's "สรุปยอดวันนี้":
  * four numbers, the hour-by-hour bars, best sellers, latest bills and how people paid.
  */
-export function Dashboard({ r, period, showTable = false, aside, lead }: { r: Report; period: string; /** a panel beside the charts on wide screens (booth: the closing count) */ aside?: React.ReactNode; /** a block above the charts in the main column (shop close: the day's bills) */ lead?: React.ReactNode; /** shop report: the recent-bills list also names the table (or takeaway) */ showTable?: boolean }) {
+export function Dashboard({ r, period, showTable = false, aside, lead, chartAside }: { r: Report; period: string; /** a panel beside the charts on wide screens (booth: the closing count) */ aside?: React.ReactNode; /** a block above the charts in the main column (shop close: the day's bills) */ lead?: React.ReactNode; /** shop report: the recent-bills list also names the table (or takeaway) */ showTable?: boolean; /** a panel beside the daily-sales chart (owner report: sales by person) */ chartAside?: React.ReactNode }) {
   const methodTotal = r.byMethod.reduce((s, m) => s + m.total, 0) || 1;
   const topMax = Math.max(1, ...r.top.map((t) => t.qty));
   return (
@@ -57,9 +57,18 @@ export function Dashboard({ r, period, showTable = false, aside, lead }: { r: Re
         <p className="card border-dashed px-4 py-10 text-center text-ink-faint">ไม่มีบิลที่ชำระในช่วงนี้</p>
       ) : (
         <div className="grid gap-3 md:gap-4 lg:grid-cols-2 2xl:grid-cols-[2fr_1fr]">
+          {chartAside ? (
+            <div className="grid items-start gap-3 md:gap-4 lg:col-span-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,26rem)]">
+              <Panel title={r.singleDay ? "ยอดขายรายชั่วโมง" : "ยอดขายรายวัน"}>
+                <SalesChart series={r.series} hourly={r.singleDay} from={r.from} to={r.to} />
+              </Panel>
+              {chartAside}
+            </div>
+          ) : (
           <Panel title={r.singleDay ? "ยอดขายรายชั่วโมง" : "ยอดขายรายวัน"} className="lg:col-span-2 2xl:order-1 2xl:col-span-1">
             <SalesChart series={r.series} hourly={r.singleDay} from={r.from} to={r.to} />
           </Panel>
+          )}
 
             <Panel title="เมนูขายดี" className="2xl:order-3">
               <ol className="divide-y divide-line">

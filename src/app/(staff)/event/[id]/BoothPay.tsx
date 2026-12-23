@@ -4,7 +4,6 @@
  * Booth pay screen pieces (booth only; the shop checkout keeps its own look):
  * number pad, banknote buttons, split-bill block. State and money logic stay in PaySheet (BoothPos.tsx).
  */
-import { useRef, useState } from "react";
 import { baht, parseBaht } from "@/lib/money";
 import { remainingOf, type SplitPart } from "@/components/pos/SplitPay";
 
@@ -57,33 +56,23 @@ const NOTES = [
   { v: 2000, c: "#4a6b32" }, { v: 5000, c: "#3b5f8a" }, { v: 10000, c: "#c0392b" }, { v: 50000, c: "#6c3f8f" }, { v: 100000, c: "#7d6a55" },
 ];
 /** "พอดี" + the five notes. Tapping a note adds it; a small +฿x floats up from the button. */
-export function PayNotes({ onExact, onAdd, wide, className = "" }: { onExact: () => void; onAdd: (satang: number) => void; wide: boolean; className?: string }) {
-  const [floats, setFloats] = useState<{ id: number; at: number; v: number }[]>([]);
-  const seq = useRef(0);
-  const add = (i: number, v: number) => {
-    onAdd(v);
-    const id = ++seq.current;
-    setFloats((f) => [...f.slice(-6), { id, at: i, v }]);
-    setTimeout(() => setFloats((f) => f.filter((x) => x.id !== id)), 460);
-  };
+export function PayNotes({ onExact, onAdd, wide, className = "" }: { onExact: () => void; onAdd: (satang: number, color: string) => void; wide: boolean; className?: string }) {
+  const add = (v: number, c: string) => onAdd(v, c);
   return (
     <div role="group" aria-label="รับเป็นแบงก์ กดแล้วบวกเพิ่ม" className={`grid gap-1.5 ${wide ? "grid-cols-3 !gap-2" : "grid-cols-6"} ${className}`}>
       <button type="button" aria-label="รับพอดี" onMouseDown={keep} onClick={onExact} className="flex h-[var(--bh)] touch-manipulation items-center justify-center whitespace-nowrap rounded-xl bg-ink px-1 text-base font-bold text-paper transition-transform duration-[90ms] active:scale-[.95] lg:text-lg">พอดี</button>
-      {NOTES.map((n, i) => (
+      {NOTES.map((n) => (
         <button
           key={n.v}
           type="button"
           aria-label={`เพิ่ม ${n.v / 100} บาท`}
           onMouseDown={keep}
-          onClick={() => add(i + 1, n.v)}
+          onClick={() => add(n.v, n.c)}
           style={{ background: n.c, boxShadow: `inset 0 0 0 3px ${n.c}, inset 0 0 0 4.5px rgb(255 255 255 / .3)` }}
           className="num relative flex h-[var(--bh)] touch-manipulation flex-col items-center justify-center gap-px whitespace-nowrap rounded-xl p-1 font-bold leading-[1.2] tracking-[-0.01em] text-white transition-transform duration-[90ms] active:scale-[.95]"
         >
           <span className={`${n.v === 100000 && !wide ? "text-[0.9375rem]" : "text-[1.0625rem]"} lg:text-[1.1875rem]`}>{n.v / 100}</span>
           <small className="text-[0.6875rem] font-medium leading-[1.2] opacity-90 lowh:max-lg:hidden">+ เพิ่ม</small>
-          {floats.filter((f) => f.at === i + 1).map((f) => (
-            <span key={f.id} aria-hidden="true" className="note-float pointer-events-none absolute -top-1 left-1/2 z-10 -translate-x-1/2 rounded-full bg-ink px-2 py-0.5 text-xs font-bold text-paper">+฿{f.v / 100}</span>
-          ))}
         </button>
       ))}
     </div>
@@ -108,7 +97,7 @@ export function SplitParts({ parts, onRemove }: { parts: SplitPart[]; onRemove: 
   return (
     <ul aria-label="ที่รับแล้ว" className="num rounded-[14px] bg-slip px-3 pr-1 shadow-[0_1px_2px_rgb(43_33_26/.07),0_0_0_1px_rgb(43_33_26/.08)]">
       {parts.map((p, i) => (
-        <li key={p.method} className={`flex min-h-[52px] items-center gap-2 text-[0.9375rem] ${i > 0 ? "border-t border-line" : ""}`}>
+        <li key={p.method} className={`rise flex min-h-[52px] items-center gap-2 text-[0.9375rem] ${i > 0 ? "border-t border-line" : ""}`}>
           <span className="w-5 text-ink-faint">{i + 1}</span>
           <span className={`inline-flex min-h-9 items-center gap-1.5 whitespace-nowrap rounded-xl px-3 font-bold ${p.method === "CASH" ? "bg-mustard-wash text-mustard" : "bg-info-wash text-info"}`}>{p.method === "CASH" ? <PayIconCash /> : null}{LABEL[p.method]}</span>
           {p.received > p.amount && <small className="whitespace-nowrap text-[0.8125rem] text-ink-faint">รับมา ฿{baht(p.received)}</small>}
