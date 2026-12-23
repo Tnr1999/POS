@@ -823,7 +823,7 @@ function PaySheet({ unsettled, onDiscard, initialMode, issues, boothId, boothNam
     <p className="mt-2 hidden text-center text-[0.8125rem] text-ink-faint lg:block"><span className="xl:hidden">แตะช่องที่จะพิมพ์ แล้วใช้แป้นนี้</span><span className="hidden xl:inline">พิมพ์ตัวเลขจากคีย์บอร์ดได้ · <kbd className="rounded-md bg-paper-deep px-1.5 font-semibold text-ink-soft">Enter</kbd> ยืนยัน</span></p>
   );
   const needsPad = split || method === "CASH" || (discountOpen && focused === "discount");
-  const kh = discountOpen ? "[--kh:clamp(2.625rem,calc((100dvh-39rem)/4),4.5rem)] max-lg:!gap-1.5" : "[--kh:clamp(3.125rem,calc(3.5rem+(100dvh-41.5rem)*0.1556),5.25rem)]"; // the discount row takes room: shorter keys so the confirm button stays on screen
+  const kh = discountOpen ? "[--kh:clamp(2.625rem,calc((100dvh-35.25rem)/4),4.375rem)] max-lg:!gap-1.5" : "[--kh:clamp(3.125rem,calc(3.5rem+(100dvh-41.5rem)*0.1556),5.25rem)]"; // the discount row takes room: shorter keys so the confirm button stays on screen
   const root = `pay relative flex h-full min-h-0 flex-col gap-2.5 overflow-y-auto px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3 [--bh:clamp(2.875rem,calc((100dvh-33rem)/6),3.25rem)] ${kh} lg:px-7 lg:py-5 lg:[--bh:3.75rem] lg:[--kh:4.75rem] xl:[--kh:5.25rem] lowh:max-lg:gap-2 lowh:max-lg:pt-2.5`;
   return (
     <Sheet open page bare dismissible={!pending} onClose={() => !pending && askClose()} title="เก็บเงิน · บูธ">
