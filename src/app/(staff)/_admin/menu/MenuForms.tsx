@@ -117,7 +117,7 @@ function ImageField({ k, itemId, url, setUrl, canUpload, busy, setBusy }: { k: s
   const showImg = !!url && broken !== url;
   const fileInput = <input type="file" accept="image/*" className="sr-only" onChange={pick} disabled={busy} />;
   const focusRing = "has-[:focus-visible]:outline has-[:focus-visible]:outline-[3px] has-[:focus-visible]:outline-[var(--color-focus)]";
-  const urlOpen = !canUpload || showUrl;
+  const urlOpen = showUrl || (!canUpload && !showImg); // a picture shows as a picture; the raw link only when asked for (or when there is nothing to show)
   return (
     <div className="sm:col-span-2">
       <p className="label">รูปเมนู</p>
