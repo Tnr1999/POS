@@ -40,14 +40,16 @@ export function ShopCloseBills({ bills }: { bills: Bill[] }) {
         ) : (
           <ul className="num divide-y divide-line">
             {bills.map((b) => (
-              <li key={b.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-2.5">
-                <span className="min-w-0 flex-1">
-                  <b className="font-semibold">{b.table ?? `กลับบ้าน #${b.no}`}</b>
-                  <span className="block text-sm text-ink-faint">{clock(b.paidAt)} · {payText(b.payments)}</span>
-                </span>
-                <span className="display w-24 text-right">฿{baht(b.total)}</span>
-                <a className="btn btn-sm" href={`/receipt/${b.id}?print=1`} target="_blank" rel="noopener">ใบเสร็จ</a>
-                <button type="button" className="btn btn-sm btn-quiet !text-chili-deep" onClick={() => setRefund(b)}>คืนเงิน</button>
+              <li key={b.id} className="py-2.5">
+                <div className="flex items-baseline justify-between gap-3">
+                  <b className="min-w-0 truncate font-semibold">{b.table ?? `กลับบ้าน #${b.no}`}</b>
+                  <span className="display shrink-0 whitespace-nowrap text-right">฿{baht(b.total)}</span>
+                </div>
+                <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-2">
+                  <span className="mr-auto min-w-0 text-sm text-ink-faint">{clock(b.paidAt)} · {payText(b.payments)}</span>
+                  <a className="btn btn-sm" href={`/receipt/${b.id}?print=1`} target="_blank" rel="noopener">ใบเสร็จ</a>
+                  <button type="button" className="btn btn-sm btn-quiet !text-chili-deep" onClick={() => setRefund(b)}>คืนเงิน</button>
+                </div>
               </li>
             ))}
           </ul>

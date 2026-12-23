@@ -51,7 +51,7 @@ export function Dashboard({ r, period, showTable = false, aside, lead, chartAsid
         </div>
       </section>
 
-      <div className={aside ? "grid items-start gap-3 md:gap-4 lg:grid-cols-[minmax(0,1fr)_25rem]" : undefined}>
+      <div className={aside ? "grid items-start gap-3 md:gap-4 xl:grid-cols-[minmax(0,1fr)_25rem]" : undefined}>
         <div className="min-w-0 space-y-3 md:space-y-4">
           {lead}
       {r.bills === 0 ? (
@@ -134,7 +134,7 @@ export function Dashboard({ r, period, showTable = false, aside, lead, chartAsid
         </div>
       )}
         </div>
-        {aside}
+        {aside && <div className="order-first min-w-0 xl:order-none">{aside}</div>}
       </div>
     </div>
   );

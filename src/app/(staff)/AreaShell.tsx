@@ -47,7 +47,7 @@ const railOn = "!bg-paper-deep !text-ink font-bold";
 /** A red count dot on the corner of an icon, like an app-icon notification badge; nothing is drawn for 0. */
 function CountBadge({ n, what = "เมนูใกล้หมดหรือหมด" }: { n: number; what?: string }) {
   if (n <= 0) return null;
-  return <span className="num absolute -right-1.5 -top-1.5 grid h-[1.125rem] min-w-[1.125rem] place-items-center rounded-full bg-[#d32f2f] px-1 text-[0.6875rem] font-bold leading-none text-white ring-2 ring-rail"><span aria-hidden="true">{n > 99 ? "99+" : n}</span><span className="sr-only">{what} {n} รายการ</span></span>;
+  return <span className="num absolute -right-3.5 -top-2.5 grid h-[1.125rem] min-w-[1.125rem] place-items-center rounded-full bg-[#d32f2f] px-1 text-[0.6875rem] font-bold leading-none text-white ring-2 ring-rail"><span aria-hidden="true">{n > 99 ? "99+" : n}</span><span className="sr-only">{what} {n} รายการ</span></span>;
 }
 
 /** Dishes waiting to be carried out (shop only), refreshed every 10 seconds while the tab is visible. */
