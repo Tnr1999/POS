@@ -517,6 +517,7 @@ function PaySheet({ unsettled, onDiscard, initialMode, issues, boothId, boothNam
   const change = method === "CASH" && received !== null ? received - t.total : 0;
   const payload = method === "PROMPTPAY" && shop.promptPayId ? promptPayPayload(shop.promptPayId, t.total) : null;
 
+  const askClose = () => { if (split && parts.length > 0 && !window.confirm("ยกเลิกยอดที่รับไว้แล้วในโหมดแบ่งจ่าย?")) return; onClose(); };
   const busy = useRef(false); // Enter held down or tapped fast must not send twice
   function confirm() {
     if (busy.current) return;
@@ -524,7 +525,7 @@ function PaySheet({ unsettled, onDiscard, initialMode, issues, boothId, boothNam
     setError(null);
     start(async () => {
      try {
-      const pay = split
+      const pay = split && t.total > 0 // a bill discounted to ฿0 has nothing to split: close it as one empty cash part
         ? { payments: parts.map((p) => ({ method: p.method, amount: p.amount, ...(p.method === "CASH" ? { received: p.received } : {}) })) }
         : { method, ...(method === "CASH" ? { received: received ?? t.total } : {}) };
       const send = { boothId, submissionId, lines, expectedTotal: t.total, ...pay, ...(discount > 0 ? { discount } : {}) };
@@ -617,7 +618,7 @@ function PaySheet({ unsettled, onDiscard, initialMode, issues, boothId, boothNam
   );
   const topBar = (
     <div className="relative flex min-h-11 items-center gap-2.5">
-      <button type="button" aria-label="ปิด" disabled={pending} onClick={onClose} className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-slip shadow-[0_1px_2px_rgb(43_33_26/.07),0_0_0_1px_rgb(43_33_26/.08)]"><PayIconClose /></button>
+      <button type="button" aria-label="ปิด" disabled={pending} onClick={askClose} className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-slip shadow-[0_1px_2px_rgb(43_33_26/.07),0_0_0_1px_rgb(43_33_26/.08)]"><PayIconClose /></button>
       <h2 className="min-w-0 truncate text-[1.1875rem] font-bold leading-[1.4]">เก็บเงิน{wide && <span className="font-medium text-ink-soft"> · {boothName}</span>}</h2>
       <span className="flex-1" />
       {wide ? (
@@ -633,7 +634,7 @@ function PaySheet({ unsettled, onDiscard, initialMode, issues, boothId, boothNam
     </div>
   );
   const discountToggle = (
-    <button type="button" aria-expanded={discountOpen} onClick={() => { setDiscountOpen((o) => !o); setFocused("discount"); }} className={`inline-flex min-h-11 shrink-0 items-center gap-1.5 whitespace-nowrap px-1 text-[0.9375rem] font-semibold text-accent-deep ${wide ? "-ml-1" : ""}`}>
+    <button type="button" aria-expanded={discountOpen} disabled={maybeSent} title={maybeSent ? "บิลนี้อาจเข้าระบบแล้ว แก้ส่วนลดไม่ได้" : undefined} onClick={() => { setDiscountOpen((o) => !o); setFocused("discount"); }} className={`inline-flex min-h-11 shrink-0 items-center gap-1.5 whitespace-nowrap px-1 text-[0.9375rem] font-semibold text-accent-deep ${wide ? "-ml-1" : ""}`}>
       {t.discount > 0 || discountOpen ? <PayIconPencil /> : <PayIconPlus />}{t.discount > 0 ? `ส่วนลด −฿${baht(t.discount)}` : discountOpen ? "ปิดส่วนลด" : "ใส่ส่วนลด"}
     </button>
   );
@@ -650,7 +651,7 @@ function PaySheet({ unsettled, onDiscard, initialMode, issues, boothId, boothNam
   const dueEl = (
     <div className="flex items-end justify-between gap-3">
       <div className="flex min-w-0 flex-1 flex-col">
-        <span className="whitespace-nowrap text-sm leading-normal text-ink-soft lowh:max-lg:text-[0.8125rem]">ยอดที่ต้องชำระ{t.discount > 0 && <s className="num ml-1.5 text-ink-faint">฿{baht(subtotal)}</s>}</span>
+        <span className="whitespace-nowrap text-sm leading-normal text-ink-soft lowh:max-lg:text-[0.8125rem]">ยอดที่ต้องชำระ{t.discount > 0 && <s className="num ml-1.5 text-ink-faint">฿{baht(calcTotals({ lines: [{ price: subtotal, qty: 1 }], serviceBp: shop.serviceBp }).total)}</s>}</span>
         <b key={t.total} className="num rise block whitespace-nowrap text-[2.5rem] font-bold leading-[1.15] tracking-[-0.01em] lowh:max-lg:text-[2.125rem] lg:text-[3rem]">฿{baht(t.total)}</b>
       </div>
       {!wide && t.total + t.discount > 0 && discountToggle}
@@ -798,7 +799,7 @@ function PaySheet({ unsettled, onDiscard, initialMode, issues, boothId, boothNam
   const kh = discountOpen ? "[--kh:clamp(2.625rem,calc((100dvh-39rem)/4),4.5rem)] max-lg:!gap-1.5" : "[--kh:clamp(3.125rem,calc(3.5rem+(100dvh-41.5rem)*0.1556),5.25rem)]"; // the discount row takes room: shorter keys so the confirm button stays on screen
   const root = `pay relative flex h-full min-h-0 flex-col gap-2.5 overflow-y-auto px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3 [--bh:clamp(2.875rem,calc((100dvh-33rem)/6),3.25rem)] ${kh} lg:px-7 lg:py-5 lg:[--bh:3.75rem] lg:[--kh:4.75rem] xl:[--kh:5.25rem] lowh:max-lg:gap-2 lowh:max-lg:pt-2.5`;
   return (
-    <Sheet open page bare dismissible={!pending} onClose={() => !pending && onClose()} title="เก็บเงิน · บูธ">
+    <Sheet open page bare dismissible={!pending} onClose={() => !pending && askClose()} title="เก็บเงิน · บูธ">
       {wide ? (
         <div className={root}>
           {topBar}

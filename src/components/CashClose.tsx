@@ -53,7 +53,7 @@ export function CashClosePanel({ save: saveFn, cashSales, closes, today, what = 
     <section className="card p-4 md:p-5" aria-labelledby="close-h">
       <div className="flex items-center justify-between gap-3">
         <h2 id="close-h" className="text-lg font-bold leading-normal">ปิดยอด{what}</h2>
-        <span className={`shrink-0 whitespace-nowrap rounded-md px-2 py-0.5 text-xs font-semibold ${todays.length ? "bg-herb-wash text-ok" : "bg-paper-deep text-ink-soft"}`}>{todays.length ? "บันทึกแล้ว" : "ยังไม่เคยบันทึก"}</span>
+        <span className={`shrink-0 whitespace-nowrap rounded-md px-2 py-0.5 text-xs font-semibold ${todays.length ? "bg-herb-wash text-ok" : "bg-paper-deep text-ink-soft"}`}>{todays.length ? "บันทึกแล้ว" : closes.length ? "วันนี้ยังไม่บันทึก" : "ยังไม่เคยบันทึก"}</span>
       </div>
       <dl className="num mt-3 divide-y divide-line border-b border-line">
         <div className="flex items-center justify-between gap-3 py-3">
@@ -79,7 +79,7 @@ export function CashClosePanel({ save: saveFn, cashSales, closes, today, what = 
       <p className="mt-2 text-xs text-ink-faint">บันทึกแล้วแก้ไขไม่ได้ — ถ้านับผิดให้บันทึกใหม่ ระบบใช้ครั้งล่าสุด</p>
       <h3 className="label mt-4">ที่บันทึกไว้</h3>
       {closes.length === 0 ? (
-        <p className="text-sm text-ink-faint">วันนี้ยังไม่บันทึก</p>
+        <p className="text-sm text-ink-faint">ยังไม่เคยบันทึก</p>
       ) : (
         <ul className="divide-y divide-line text-sm">
           {closes.slice(0, 8).map((c) => (

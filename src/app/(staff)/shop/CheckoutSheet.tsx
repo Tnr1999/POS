@@ -15,7 +15,7 @@ import { payOrderAction } from "./actions";
 
 export type ShopPay = { serviceBp: number; promptPayId: string | null };
 type Method = "CASH" | "PROMPTPAY";
-type Done = { orderId: string; total: number; paid: { method: Method; amount: number }[] };
+type Done = { orderId: string; total: number; /** another device had already closed this bill: what we chose here was not used */ already?: boolean; paid: { method: Method; amount: number }[] };
 
 const EDGE = "shadow-[0_1px_2px_rgb(43_33_26/.07),0_0_0_1px_rgb(43_33_26/.08)]";
 
@@ -31,6 +31,7 @@ export function CheckoutSheet({ order, latest, shop, onClose, onPaid, doneLabel 
   const [splitText, setSplitText] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<Done | null>(null);
+  const doneAt = useRef(0); // a held Enter that confirmed must not also press the button on the next screen
   const [pending, start] = useTransition();
   const [discountOpen, setDiscountOpen] = useState(false);
   const [recapOpen, setRecapOpen] = useState(false);
@@ -65,6 +66,8 @@ export function CheckoutSheet({ order, latest, shop, onClose, onPaid, doneLabel 
   const used = new Set(parts.map((x) => x.method));
   const lineCount = order.items.reduce((n, i) => n + i.qty, 0);
 
+  const askClose = () => { if (split && parts.length > 0 && !window.confirm("ยกเลิกยอดที่รับไว้แล้วในโหมดแบ่งจ่าย?")) return; onClose(); };
+
   function confirm() {
     if (busy.current) return;
     busy.current = true;
@@ -75,19 +78,23 @@ export function CheckoutSheet({ order, latest, shop, onClose, onPaid, doneLabel 
           orderId: order.id,
           discount: t.discount,
           expectedTotal: t.total,
-          ...(split
+          ...(split && t.total > 0 // a bill discounted to ฿0 has nothing to split
             ? { payments: parts.map((p) => ({ method: p.method, amount: p.amount, ...(p.method === "CASH" ? { received: p.received } : {}) })) }
             : { method, ...(method === "CASH" ? { received: received ?? t.total } : {}) }),
         });
         if (!r.ok) { setError(r.error); return; }
         // What the server actually charged - not what this screen predicted.
         const paid: Done["paid"] = [];
-        for (const p of split ? parts : [{ method, amount: r.total }]) {
+        for (const p of split && t.total > 0 ? parts : [{ method, amount: r.total }]) {
           const hit = paid.find((x) => x.method === p.method);
           if (hit) hit.amount += p.amount; else paid.push({ method: p.method, amount: p.amount });
         }
-        setDone({ orderId: r.orderId, total: r.total, paid });
+        doneAt.current = Date.now();
+        setDone({ orderId: r.orderId, total: r.total, paid, ...(r.alreadyPaid ? { already: true } : {}) });
         await onPaid();
+      } catch {
+        // the connection dropped: say so here instead of the whole page failing. Paying again is safe: a bill that did close is not charged twice.
+        setError("เชื่อมต่อไม่ได้ ยังไม่รู้ว่าบิลปิดแล้วหรือยัง กดยืนยันอีกครั้งได้ (ถ้าปิดไปแล้วระบบจะไม่คิดซ้ำ)");
       } finally { busy.current = false; }
     });
   }
@@ -114,7 +121,9 @@ export function CheckoutSheet({ order, latest, shop, onClose, onPaid, doneLabel 
           <span className="check-pop grid h-[4.5rem] w-[4.5rem] place-items-center rounded-full bg-herb-wash text-herb"><IconCheck width={32} height={32} aria-hidden="true" /></span>
           <p className="text-[1.375rem] font-semibold text-ink-soft">ปิดบิลเรียบร้อย</p>
           <p className="num whitespace-nowrap text-[3.75rem] font-bold leading-none tracking-[-0.02em] sm:text-[4.5rem]">฿{baht(done.total)}</p>
-          {done.paid.length > 1 ? (
+          {done.already ? (
+            <p role="status" className="max-w-[22rem] rounded-xl bg-mustard-wash px-3 py-2.5 text-sm font-semibold leading-[1.5] text-mustard">บิลนี้ถูกปิดไปแล้วจากอีกเครื่อง ยอดข้างบนคือยอดที่ปิดจริง วิธีจ่ายดูที่ใบเสร็จ</p>
+          ) : done.paid.length > 1 ? (
             <ul className={`mt-1 w-full max-w-[22rem] divide-y divide-line rounded-[14px] bg-slip text-left ${EDGE}`} aria-label="จ่ายด้วย">
               {done.paid.map((p) => (
                 <li key={p.method} className="flex min-h-12 items-center gap-2.5 px-4 text-base font-semibold">
@@ -137,7 +146,7 @@ export function CheckoutSheet({ order, latest, shop, onClose, onPaid, doneLabel 
         </div>
         <div className="mx-auto flex w-full max-w-[26.25rem] gap-2.5 px-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] max-lg:fixed max-lg:inset-x-0 max-lg:bottom-0 max-lg:max-w-none lg:-mt-24 lg:mb-24">
           <a className="btn btn-lg flex-1 whitespace-nowrap" href={`/receipt/${done.orderId}?print=1`} target="_blank" rel="noopener"><IconPrint width={20} height={20} aria-hidden="true" /> พิมพ์ใบเสร็จ</a>
-          <button className="btn btn-lg flex-1 whitespace-nowrap !bg-paper-deep" onClick={onClose} autoFocus>{doneLabel}</button>
+          <button className="btn btn-lg flex-1 whitespace-nowrap !bg-paper-deep" onClick={() => { if (Date.now() - doneAt.current > 700) onClose(); }} autoFocus>{doneLabel}</button>
         </div>
       </Sheet>
     );
@@ -176,7 +185,7 @@ export function CheckoutSheet({ order, latest, shop, onClose, onPaid, doneLabel 
   const tableChip = <span className="inline-flex min-h-8 items-center whitespace-nowrap rounded-full bg-brand-wash px-3 text-sm font-bold text-brand-deep">{title}</span>;
   const topBar = (
     <div className="relative flex min-h-11 items-center gap-2.5">
-      <button type="button" aria-label="ปิด" disabled={pending} onClick={onClose} className={`grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-slip ${EDGE}`}><PayIconClose /></button>
+      <button type="button" aria-label="ปิด" disabled={pending} onClick={askClose} className={`grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-slip ${EDGE}`}><PayIconClose /></button>
       <h2 className="min-w-0 truncate text-[1.1875rem] font-bold leading-[1.4]">คิดเงิน</h2>
       {tableChip}
       <span className="flex-1" />
@@ -210,7 +219,7 @@ export function CheckoutSheet({ order, latest, shop, onClose, onPaid, doneLabel 
   const dueEl = (
     <div className="flex items-end justify-between gap-3">
       <div className="flex min-w-0 flex-1 flex-col">
-        <span className="whitespace-nowrap text-sm leading-normal text-ink-soft">ยอดที่ต้องชำระ{t.discount > 0 && <s className="num ml-1.5 text-ink-faint">฿{baht(t.subtotal + t.serviceAmount)}</s>}</span>
+        <span className="whitespace-nowrap text-sm leading-normal text-ink-soft">ยอดที่ต้องชำระ{t.discount > 0 && <s className="num ml-1.5 text-ink-faint">฿{baht(calcTotals({ lines: [{ price: t.subtotal, qty: 1 }], serviceBp: shop.serviceBp }).total)}</s>}</span>
         <b key={t.total} className="num rise block whitespace-nowrap text-[2.5rem] font-bold leading-[1.15] tracking-[-0.01em] lowh:max-lg:text-[2.125rem] lg:text-[3rem]">฿{baht(t.total)}</b>
         {t.serviceAmount > 0 && <span className="num text-[0.8125rem] text-ink-soft">รวมค่าบริการ {shop.serviceBp / 100}% ฿{baht(t.serviceAmount)}</span>}
       </div>
@@ -334,7 +343,7 @@ export function CheckoutSheet({ order, latest, shop, onClose, onPaid, doneLabel 
   const kh = discountOpen ? "[--kh:clamp(2.75rem,calc((100dvh-38.4rem)/4),4.5rem)]" : "[--kh:clamp(3.125rem,calc(3.375rem+(100dvh-41.5rem)*0.1333),4.875rem)]";
   const root = `pay relative flex h-full min-h-0 flex-col gap-2.5 overflow-y-auto px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3 [--bh:clamp(2.875rem,calc((100dvh-33rem)/6),3.25rem)] ${kh} lg:px-7 lg:py-5 lg:[--bh:3.75rem] lg:[--kh:4.875rem] xl:[--kh:5.375rem] lowh:max-lg:gap-2 lowh:max-lg:pt-2.5`;
   return (
-    <Sheet open page bare dismissible={!pending} onClose={() => !pending && onClose()} title={`คิดเงิน · ${title}`}>
+    <Sheet open page bare dismissible={!pending} onClose={() => !pending && askClose()} title={`คิดเงิน · ${title}`}>
       {wide ? (
         <div className={root}>
           {topBar}

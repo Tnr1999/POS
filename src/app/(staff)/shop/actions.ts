@@ -80,7 +80,7 @@ const payInput = z.object({
   })).min(1).max(3).optional(),
 }).refine((v) => v.method || v.payments, "method");
 
-export async function payOrderAction(input: unknown): Promise<Result<{ orderId: string; total: number; change: number }>> {
+export async function payOrderAction(input: unknown): Promise<Result<{ orderId: string; total: number; change: number; alreadyPaid: boolean }>> {
   await requireRole("STAFF", "SHOP");
   await denyKitchen();
   const p = payInput.safeParse(input);
@@ -88,7 +88,7 @@ export async function payOrderAction(input: unknown): Promise<Result<{ orderId: 
   return guarded(async () => {
     const { orderId, ...rest } = p.data;
     const r = await payOrder(orderId, { ...rest, by: await auditActor() });
-    return { orderId: r.orderId, total: r.total, change: r.change };
+    return { orderId: r.orderId, total: r.total, change: r.change, alreadyPaid: r.alreadyPaid };
   });
 }
 
