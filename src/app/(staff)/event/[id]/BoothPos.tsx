@@ -8,7 +8,8 @@ import { Keypad } from "@/components/Keypad";
 import { Sheet } from "@/components/Sheet";
 import { Stepper } from "@/components/Stepper";
 import { OnlineBanner, useOnline } from "@/components/OnlineBanner";
-import { CategoryTiles, MenuCard, menuGridClass } from "@/components/pos/MenuCard";
+import { CategoryTiles } from "@/components/pos/MenuCard";
+import { BoothTile } from "@/components/pos/BoothTile";
 import { BoothTint } from "@/components/BoothTint";
 import { IconCheck, IconPrint, IconSearch } from "@/components/icons";
 import { baht, parseBaht } from "@/lib/money";
@@ -162,12 +163,12 @@ export function BoothPos({ initial, shop, sellerName, staffDeviceNo, takenDevice
           ) : shown.length === 0 ? (
             <p className="mt-8 text-center text-ink-faint">ไม่พบเมนูที่ค้นหา</p>
           ) : (
-            <ul className={`mt-3 ${menuGridClass(true)}`}>
+            <ul className="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-[repeat(auto-fill,minmax(11.25rem,1fr))]">
               {shown.map((it) => {
                 const n = inCart(it.id);
                 return (
                   <li key={it.id}>
-                    <MenuCard cafe booth photo item={it} categories={data.categories} qty={n} hint={it.options.length > 0 ? "เลือกตัวเลือกได้" : undefined} maxed={it.trackStock && n >= it.stock} onAdd={() => add(it.id)} />
+                    <BoothTile item={it} categories={data.categories} qty={n} hint={it.options.length > 0 ? "เลือกตัวเลือกได้" : undefined} maxed={it.trackStock && n >= it.stock} onAdd={() => add(it.id)} />
                   </li>
                 );
               })}
@@ -290,13 +291,14 @@ function CartBody({ lines, totals, shop, nextQueue, count, onQty, onClear, onPay
           </li>
         )}
         {lines.map(({ key, item, label, unit, qty }) => (
-          <li key={key} className="flex items-center gap-3 py-3">
-            <Stepper value={qty} onChange={(n) => onQty(key, n)} max={item.trackStock ? item.stock : 99} label={label ? `${item.name} ${label}` : item.name} />
-            <span className="min-w-0 flex-1">
-              <span className="block break-words font-medium leading-tight [overflow-wrap:anywhere]">{item.name}</span>
-              {label && <span className="block break-words text-sm leading-snug text-ink-soft [overflow-wrap:anywhere]">{label}</span>}
+          <li key={key} className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 gap-y-2 py-3">
+            {/* the full name gets the whole row (two rows per line): a long name never squeezes into a one-word column beside the stepper */}
+            <span className="min-w-0">
+              <span className="block break-words font-medium leading-[1.5] [overflow-wrap:anywhere]">{item.name}</span>
+              {label && <span className="block break-words text-sm leading-[1.5] text-ink-soft [overflow-wrap:anywhere]">{label}</span>}
             </span>
-            <span className="num shrink-0 font-semibold">฿{baht(unit * qty)}</span>
+            <span className="num shrink-0 whitespace-nowrap font-bold leading-[1.5]">฿{baht(unit * qty)}</span>
+            <Stepper value={qty} onChange={(n) => onQty(key, n)} max={item.trackStock ? item.stock : 99} label={label ? `${item.name} ${label}` : item.name} />
           </li>
         ))}
       </ul>
@@ -320,27 +322,44 @@ function CartBody({ lines, totals, shop, nextQueue, count, onQty, onClear, onPay
 
 /** Full screen after a sale: the queue number is what staff call out, so it is the biggest thing on screen. */
 function DoneScreen({ done, onNext }: { done: Done; onNext: () => void }) {
+  const [at] = useState(() => clock(new Date()));
+  const shown = baht(done.total).length + 1; // "฿125,450" counts 8: up to 8 the big size, longer steps down, never wraps
+  const cashPaid = done.paid.filter((p) => p.method === "CASH").reduce((n, p) => n + p.amount, 0);
+  const received = cashPaid + done.change;
+  const q = done.queueLabel.length;
   return (
-    <div className="no-print fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-paper p-5" role="dialog" aria-modal="true" aria-label={`รับเงินแล้ว คิว ${done.queueLabel}`}>
-      <div className="w-full max-w-md text-center">
-        <p className="inline-flex items-center gap-2 text-lg font-semibold text-ok"><IconCheck width={22} height={22} aria-hidden="true" /> รับเงินแล้ว{done.offline ? " · เก็บไว้ในเครื่อง" : ""}</p>
-        <p className="mt-4 text-sm font-semibold text-ink-faint">ยอดที่รับ</p>
-        <p className={`num display mt-1 whitespace-nowrap font-bold leading-none ${baht(done.total).length <= 4 ? "text-[5.5rem]" : baht(done.total).length <= 6 ? "text-7xl" : "text-6xl"}`}>฿{baht(done.total)}</p>
-        <ul className="mt-4 flex flex-wrap justify-center gap-2" aria-label="จ่ายด้วย">
-          {done.paid.map((p) => (
-            <li key={p.method} className={`num inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-base font-semibold ${p.method === "CASH" ? "bg-herb-wash text-herb" : "bg-info-wash text-info"}`}>
-              {p.method === "CASH" ? "เงินสด" : "โอน"}{done.paid.length > 1 && <> ฿{baht(p.amount)}</>}
-            </li>
-          ))}
-        </ul>
-        {done.change > 0 && <p className="mt-3 text-lg">เงินทอน <span className="num display text-4xl font-bold text-ok">฿{baht(done.change)}</span></p>}
-        <p className="mt-6 text-sm font-semibold text-ink-faint">{done.offline ? "เลขคิวของลูกค้า (ออฟไลน์ ยังไม่ได้ส่งเข้าระบบ)" : "คิวของลูกค้า"}</p>
-        <div className="bg-booth mx-auto mt-2 w-fit min-w-32 max-w-full rounded-2xl px-6 py-3">
-          {/* one line however long the number gets: the size steps down with its length instead of wrapping */}
-          <p className={`num display whitespace-nowrap font-bold leading-none ${done.queueLabel.length <= 4 ? "text-6xl" : done.queueLabel.length === 5 ? "text-5xl" : "text-4xl"}`}>{done.queueLabel}</p>
+    <div className="no-print fixed inset-0 z-50 grid overflow-y-auto bg-paper p-5 sm:place-items-center" role="dialog" aria-modal="true" aria-label={`รับเงินแล้ว คิว ${done.queueLabel}`}>
+      <div className="mx-auto flex min-h-full w-full max-w-md flex-col justify-center py-4 sm:min-h-0">
+        <div className="flex items-center gap-3">
+          <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-brand-wash text-brand"><IconCheck width={24} height={24} aria-hidden="true" /></span>
+          <h1 className="min-w-0 text-[1.375rem] font-bold leading-[1.45]">รับเงินแล้ว{done.offline ? " · เก็บไว้ในเครื่อง" : ""}</h1>
+          <span className="num ml-auto whitespace-nowrap text-sm text-ink-faint">{at}</span>
         </div>
-        {done.offline && <p className="mt-4 rounded-xl bg-mustard-wash px-4 py-2.5 text-sm font-medium">ออฟไลน์อยู่ — บิลนี้รออยู่ในเครื่อง ส่งของให้ลูกค้าได้เลย เรียกลูกค้าด้วยเลขนี้ตลอด ไม่ต้องแปลงเป็นเลขอื่นเมื่อสัญญาณกลับมา</p>}
-        <div className="mt-7 flex gap-3">
+        <div className="flex flex-col items-start gap-3 pb-5 pt-6">
+          <span className="text-sm leading-normal text-ink-soft">ยอดบิล</span>
+          <span className={`num font-bold leading-none tracking-[-0.02em] whitespace-nowrap ${shown <= 8 ? "text-[3.5rem] sm:text-[5.5rem]" : shown <= 10 ? "text-[2.75rem] sm:text-[4.5rem]" : "text-4xl sm:text-6xl"}`}>฿{baht(done.total)}</span>
+          <ul className="flex flex-wrap gap-2" aria-label="จ่ายด้วย">
+            {done.paid.map((p) => (
+              <li key={p.method} className={`num inline-flex min-h-10 items-center gap-2 whitespace-nowrap rounded-xl px-3.5 text-base font-bold leading-[1.4] ${p.method === "CASH" ? "bg-mustard-wash text-mustard" : "bg-info-wash text-info"}`}>
+                {p.method === "CASH" ? "เงินสด" : "โอน"}{done.paid.length > 1 && <> ฿{baht(p.amount)}</>}
+              </li>
+            ))}
+          </ul>
+        </div>
+        {cashPaid > 0 && (
+          <div className="flex items-center justify-between gap-3 rounded-[18px] bg-slip px-[18px] py-4 shadow-[0_1px_2px_rgb(43_33_26/.07),0_0_0_1px_rgb(43_33_26/.08)]">
+            <div className="flex min-w-0 flex-col text-sm leading-normal text-ink-soft"><span className="num whitespace-nowrap">รับมา ฿{baht(received)}</span><b className="text-[1.0625rem] font-semibold text-ink">เงินทอน</b></div>
+            <span className="num whitespace-nowrap text-[2.5rem] font-bold leading-none">฿{baht(done.change)}</span>
+          </div>
+        )}
+        <div className="mt-3 flex items-center gap-3.5 rounded-2xl px-4 py-3 shadow-[inset_0_0_0_1.5px_var(--color-edge)]">
+          <span className="whitespace-nowrap text-sm text-ink-soft">{done.offline ? "คิว (ออฟไลน์)" : "คิว"}</span>
+          {/* one line however long the number gets: the size steps down with its length instead of wrapping */}
+          <span className={`num min-w-0 whitespace-nowrap font-bold leading-[1.1] ${q <= 5 ? "text-[1.875rem]" : "text-2xl"}`}>{done.queueLabel}</span>
+          <span className="ml-auto whitespace-nowrap text-sm text-ink-soft max-[360px]:hidden">เรียกตามเลขนี้</span>
+        </div>
+        {done.offline && <p className="mt-3 rounded-xl bg-mustard-wash px-4 py-2.5 text-sm font-medium leading-normal">ออฟไลน์อยู่ — บิลนี้รออยู่ในเครื่อง ส่งของให้ลูกค้าได้เลย เรียกลูกค้าด้วยเลขนี้ตลอด ไม่ต้องแปลงเป็นเลขอื่นเมื่อสัญญาณกลับมา</p>}
+        <div className="mt-6 flex gap-3">
           {!done.offline && <a className="btn btn-lg flex-1" href={`/receipt/${done.orderId}?print=1`} target="_blank" rel="noopener"><IconPrint width={20} height={20} aria-hidden="true" /> ใบเสร็จ</a>}
           <button className="btn btn-brand btn-lg flex-[1.4]" onClick={onNext} autoFocus>ขายต่อ</button>
         </div>

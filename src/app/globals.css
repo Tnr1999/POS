@@ -31,47 +31,47 @@
 @theme {
   --breakpoint-2xl: 90rem;
   --breakpoint-3xl: 100rem;
-  --color-paper: #f2ece2;
-  --color-paper-deep: #e8e0d2;
-  --color-slip: #fcfaf6;
-  --color-ink: #2f2720;
-  --color-ink-soft: #5c4f43;
-  --color-ink-faint: #6b5d4f;
-  --color-line: #e0d6c6;
+  --color-paper: #ede6da;
+  --color-paper-deep: #e4dbcc;
+  --color-slip: #fbf7f0;
+  --color-ink: #2b211a;
+  --color-ink-soft: #5c4e42;
+  --color-ink-faint: #6a5b4e;
+  --color-line: #d8cdbb;
   /* control outlines (text fields): 3:1 against white so they read as controls */
   --color-bd: #8c7c69;
   /* quiet outline for secondary buttons and cards, whose labels already say what they are */
   --color-edge: #cdbfa9;
   --color-line-strong: #cdbfa9;
-  --color-brand: #a24e2d;
-  --color-brand-deep: #8c4426;
-  --color-brand-wash: #f3e2d6;
+  --color-brand: #8a4f24;
+  --color-brand-deep: #6f3d19;
+  --color-brand-wash: #f3e3d3;
   --color-onbrand: #ffffff;
   /* selected category / highlighted tile */
   --color-sun: #e2b451;
   --color-sun-wash: #f5e6bf;
   --color-onsun: #3b2a06;
   /* small counters (quantity badges) */
-  --color-accent: #a24e2d;
-  --color-accent-deep: #7a381f;
-  --color-accent-wash: #f3e2d6;
+  --color-accent: #8a4f24;
+  --color-accent-deep: #6f3d19;
+  --color-accent-wash: #f3e3d3;
   --color-focus: #3d6264;
-  --color-rail: #fcfaf6;
-  --color-booth: #56653a;
+  --color-rail: #fbf7f0;
+  --color-booth: #4e5b2a;
   --color-ok: #56653a;
-  --color-chili: #962c23;
+  --color-chili: #a3341f;
   --color-chili-deep: #7a221b;
   --color-chili-wash: #f5dcd5;
-  --color-mustard: #6e500e;
+  --color-mustard: #8a5a12;
   --color-mustard-wash: #f5e6bf;
   --color-herb: #56653a;
   --color-herb-wash: #e5e9d3;
 
-  --font-display: "IBM Plex Sans Thai", ui-sans-serif, system-ui, sans-serif;
-  --font-sans: "IBM Plex Sans Thai", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Anuphan", "Noto Sans Thai", Thonburi, ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Anuphan", "Noto Sans Thai", Thonburi, ui-sans-serif, system-ui, sans-serif;
 
-  --color-info: #3d6264;
-  --color-info-wash: #dce6e5;
+  --color-info: #34527e;
+  --color-info-wash: #dde5f0;
 
   /* corners: 6 controls/tags, 8 cards/tickets, 12 sheets (rounded-xl and up all map here so nothing balloons) */
   --radius-xs: 4px;
@@ -85,127 +85,47 @@
 
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --color-paper: #1e1914;
-  --color-paper-deep: #352d24;
-  --color-slip: #2a231c;
-  --color-ink: #f3ebdf;
-  --color-ink-soft: #d0c2b0;
-  --color-ink-faint: #ab9c88;
-  --color-line: #3a3229;
+  --color-paper: #15110e;
+  --color-paper-deep: #28211b;
+  --color-slip: #1e1914;
+  --color-ink: #efe7da;
+  --color-ink-soft: #c9bba6;
+  --color-ink-faint: #a89a8a;
+  --color-line: #342b23;
   --color-bd: #85766a;
   --color-edge: #504436;
   --color-line-strong: #504436;
-  --color-brand: #e58a5c;
-  --color-brand-deep: #efa07a;
-  --color-brand-wash: #3a2118;
-  --color-onbrand: #2a1208;
+  --color-brand: #d9a066;
+  --color-brand-deep: #e5b583;
+  --color-brand-wash: #33231a;
+  --color-onbrand: #2b211a;
   --color-sun: #e8b84f;
   --color-sun-wash: #3a2e12;
   --color-onsun: #3b2a06;
-  --color-accent: #e58a5c;
-  --color-accent-deep: #efa07a;
-  --color-accent-wash: #3a2118;
+  --color-accent: #d9a066;
+  --color-accent-deep: #e5b583;
+  --color-accent-wash: #33231a;
   --color-focus: #7db0e0;
-  --color-rail: #171109;
-  --color-booth: #a9c47f;
+  --color-rail: #1e1914;
+  --color-booth: #a9b86e;
   --color-ok: #a3c47a;
-  --color-chili: #f5959a;
+  --color-chili: #f08a72;
   --color-chili-deep: #f2a39b;
   --color-chili-wash: #411e1c;
-  --color-mustard: #e8b654;
+  --color-mustard: #e2b35c;
   --color-mustard-wash: #3a2e12;
   --color-herb: #a3c47a;
   --color-herb-wash: #2b3419;
-  --color-info: #9cc3e8;
+  --color-info: #9db4da;
   --color-info-wash: #1b2b3b;
 }
 
-:root { --bw: 1px; --r-card: 16px; --r-ctl: 12px; --r-sheet: 20px; --shadow-overlay: 0 24px 48px -16px rgb(27 29 42 / .35); --text-hero: 3rem; }
+:root { --bw: 1px; --r-card: 18px; --r-ctl: 16px; --r-sheet: 28px; --shadow-overlay: 0 24px 48px -16px rgb(27 29 42 / .35); --text-hero: 3rem; }
 :root[data-theme="dark"] { --shadow-overlay: 0 24px 48px -16px rgb(0 0 0 / .7); }
 
-/*
- * Look "b": the brand-new direction (cool paper, ink-black type, one electric-blue "do it" colour). It is opt-in per
- * device (open any page with ?look=b, back with ?look=a) so the live booth keeps the look it knows until the owner
- * says switch. It only re-points the same tokens, so every screen follows without per-page styles.
- */
-:root[data-look="b"] {
-  --color-paper: #eef1f6;
-  --color-paper-deep: #e0e5ee;
-  --color-slip: #ffffff;
-  --color-ink: #0b1220;
-  --color-ink-soft: #364156;
-  --color-ink-faint: #525e75;
-  --color-line: #d6dce7;
-  --color-bd: #76839a;
-  --color-edge: #c1c9d8;
-  --color-line-strong: #c1c9d8;
-  --color-brand: #1f4fff;
-  --color-brand-deep: #1639c4;
-  --color-brand-wash: #e1e8ff;
-  --color-onbrand: #ffffff;
-  --color-sun: #ffd23f;
-  --color-sun-wash: #fff1b8;
-  --color-onsun: #1c1500;
-  --color-accent: #1f4fff;
-  --color-accent-deep: #1639c4;
-  --color-accent-wash: #e1e8ff;
-  --color-focus: #1f4fff;
-  --color-rail: #ffffff;
-  --color-booth: #0b1220;
-  --color-ok: #0b7a4b;
-  --color-chili: #c62828;
-  --color-chili-deep: #a11d1d;
-  --color-chili-wash: #fde3e1;
-  --color-mustard: #8a5a00;
-  --color-mustard-wash: #fff0cc;
-  --color-herb: #0b7a4b;
-  --color-herb-wash: #dcf3e7;
-  --color-info: #0b5cad;
-  --color-info-wash: #dbeafa;
-  --radius-lg: 14px;
-  --radius-xl: 20px;
-  --radius-2xl: 20px;
-  --radius-3xl: 24px;
-  --r-card: 20px;
-  --r-ctl: 14px;
-  --r-sheet: 24px;
-}
-:root[data-look="b"] .display { font-weight: 700; }
-:root[data-look="b"][data-theme="dark"] {
-  --color-paper: #0a0f1d;
-  --color-paper-deep: #1a2236;
-  --color-slip: #131a2c;
-  --color-ink: #eef2fb;
-  --color-ink-soft: #c5cde0;
-  --color-ink-faint: #99a4bd;
-  --color-line: #232c42;
-  --color-bd: #6f7c96;
-  --color-edge: #34405c;
-  --color-line-strong: #34405c;
-  --color-brand: #7c9bff;
-  --color-brand-deep: #9db4ff;
-  --color-brand-wash: #17224a;
-  --color-onbrand: #07102e;
-  --color-sun: #ffd23f;
-  --color-sun-wash: #3a3010;
-  --color-onsun: #1c1500;
-  --color-accent: #7c9bff;
-  --color-accent-deep: #9db4ff;
-  --color-accent-wash: #17224a;
-  --color-focus: #9db4ff;
-  --color-rail: #0e1424;
-  --color-booth: #eef2fb;
-  --color-ok: #5fd39a;
-  --color-chili: #ff8f8a;
-  --color-chili-deep: #ffa7a2;
-  --color-chili-wash: #3d1a1a;
-  --color-mustard: #ffc757;
-  --color-mustard-wash: #3a2e10;
-  --color-herb: #5fd39a;
-  --color-herb-wash: #12301f;
-  --color-info: #8ec1f5;
-  --color-info-wash: #12263b;
-}
+/* Booth side: moss primary (restaurant, customer QR, login and the area chooser keep the walnut defaults above), so the two areas cannot be mixed up. */
+[data-area="event"] { --color-brand: #4e5b2a; --color-brand-deep: #3d4821; --color-brand-wash: #e5e9d3; --color-accent: #4e5b2a; --color-accent-deep: #3d4821; --color-accent-wash: #e5e9d3; }
+:root[data-theme="dark"] [data-area="event"] { --color-brand: #a9b86e; --color-brand-deep: #bccb82; --color-brand-wash: #2a3016; --color-accent: #a9b86e; --color-accent-deep: #bccb82; --color-accent-wash: #2a3016; }
 
 html {
   background: var(--color-paper);
@@ -326,7 +246,6 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 600; line-height: 1.
 .text-booth { color: var(--color-booth); }
 :root[data-theme="dark"] .text-booth { color: color-mix(in srgb, var(--color-booth) 40%, white); }
 .bg-booth { background: var(--color-booth); color: #fff; }
-:root[data-look="b"][data-theme="dark"] .bg-booth { color: #0a0f1d; }
 
 
 
