@@ -321,22 +321,23 @@ function DoneScreen({ done, onNext }: { done: Done; onNext: () => void }) {
     <div className="no-print fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-paper p-5" role="dialog" aria-modal="true" aria-label={`รับเงินแล้ว คิว ${done.queueLabel}`}>
       <div className="w-full max-w-md text-center">
         <p className="inline-flex items-center gap-2 text-lg font-semibold text-ok"><IconCheck width={22} height={22} aria-hidden="true" /> รับเงินแล้ว{done.offline ? " · เก็บไว้ในเครื่อง" : ""}</p>
-        <p className="mt-4 text-sm font-semibold text-ink-faint">{done.offline ? "เลขคิวของลูกค้า (ออฟไลน์ ยังไม่ได้ส่งเข้าระบบ)" : "คิวของลูกค้า"}</p>
-        <div className="bg-booth mx-auto mt-2 w-fit min-w-56 max-w-full rounded-3xl px-6 py-6">
-          {/* one line however long the number gets: the size steps down with its length instead of wrapping */}
-          <p className={`num display whitespace-nowrap font-bold leading-none ${done.queueLabel.length <= 3 ? "text-[7rem]" : done.queueLabel.length === 4 ? "text-[5.5rem]" : done.queueLabel.length === 5 ? "text-[4.5rem]" : "text-[3.5rem]"}`}>{done.queueLabel}</p>
-        </div>
-        <p className="num mt-7 text-lg">ยอด <span className="display text-3xl font-bold">฿{baht(done.total)}</span></p>
-        <ul className="mt-3 flex flex-wrap justify-center gap-2" aria-label="จ่ายด้วย">
+        <p className="mt-4 text-sm font-semibold text-ink-faint">ยอดที่รับ</p>
+        <p className={`num display mt-1 whitespace-nowrap font-bold leading-none ${baht(done.total).length <= 4 ? "text-[5.5rem]" : baht(done.total).length <= 6 ? "text-7xl" : "text-6xl"}`}>฿{baht(done.total)}</p>
+        <ul className="mt-4 flex flex-wrap justify-center gap-2" aria-label="จ่ายด้วย">
           {done.paid.map((p) => (
             <li key={p.method} className={`num inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-base font-semibold ${p.method === "CASH" ? "bg-herb-wash text-herb" : "bg-info-wash text-info"}`}>
               {p.method === "CASH" ? "เงินสด" : "โอน"}{done.paid.length > 1 && <> ฿{baht(p.amount)}</>}
             </li>
           ))}
         </ul>
-        {done.change > 0 && <p className="mt-3 text-lg">เงินทอน <span className="num display text-5xl font-bold text-ok">฿{baht(done.change)}</span></p>}
+        {done.change > 0 && <p className="mt-3 text-lg">เงินทอน <span className="num display text-4xl font-bold text-ok">฿{baht(done.change)}</span></p>}
+        <p className="mt-6 text-sm font-semibold text-ink-faint">{done.offline ? "เลขคิวของลูกค้า (ออฟไลน์ ยังไม่ได้ส่งเข้าระบบ)" : "คิวของลูกค้า"}</p>
+        <div className="bg-booth mx-auto mt-2 w-fit min-w-32 max-w-full rounded-2xl px-6 py-3">
+          {/* one line however long the number gets: the size steps down with its length instead of wrapping */}
+          <p className={`num display whitespace-nowrap font-bold leading-none ${done.queueLabel.length <= 4 ? "text-6xl" : done.queueLabel.length === 5 ? "text-5xl" : "text-4xl"}`}>{done.queueLabel}</p>
+        </div>
         {done.offline && <p className="mt-4 rounded-xl bg-mustard-wash px-4 py-2.5 text-sm font-medium">ออฟไลน์อยู่ — บิลนี้รออยู่ในเครื่อง ส่งของให้ลูกค้าได้เลย เรียกลูกค้าด้วยเลขนี้ตลอด ไม่ต้องแปลงเป็นเลขอื่นเมื่อสัญญาณกลับมา</p>}
-        <div className="mt-8 flex gap-3">
+        <div className="mt-7 flex gap-3">
           {!done.offline && <a className="btn btn-lg flex-1" href={`/receipt/${done.orderId}?print=1`} target="_blank" rel="noopener"><IconPrint width={20} height={20} aria-hidden="true" /> ใบเสร็จ</a>}
           <button className="btn btn-brand btn-lg flex-[1.4]" onClick={onNext} autoFocus>ขายต่อ</button>
         </div>
