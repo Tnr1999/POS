@@ -30,7 +30,7 @@ export function Dashboard({ r, period, showTable = false, aside, lead, chartAsid
     <div className="space-y-3 md:space-y-4">
       <section className="grid grid-cols-2 gap-3 lg:grid-cols-4 md:gap-4" aria-label="ภาพรวม">
         <div className="card min-w-0 p-4 md:p-5">
-          <p className="text-sm text-ink-soft">ยอดขายรวม · <span className="num">{period}</span></p>
+          <p className="text-sm text-ink-soft">ยอดขายรวม · <span className="num whitespace-nowrap">{period}</span></p>
           <p className="num display mt-1 whitespace-nowrap text-[1.625rem] font-bold leading-tight sm:text-[2rem]">฿{baht(r.total)}</p>
           <p className="num mt-0.5 text-sm text-ink-soft">{r.bills} บิล · {r.itemsSold} ชิ้น</p>
         </div>

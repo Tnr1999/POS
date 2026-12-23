@@ -20,3 +20,10 @@ export function dateTime(iso: string | Date): string {
     day: "numeric", month: "short", year: "2-digit", hour: "2-digit", minute: "2-digit", timeZone: "Asia/Bangkok",
   });
 }
+
+const TH_MONTHS = ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."];
+/** "2026-12-24" -> "24 ธ.ค." (the year is left out: reports are about this week or month). */
+export function shortDay(ymd: string): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(ymd);
+  return m ? `${Number(m[3])} ${TH_MONTHS[Number(m[2]) - 1] ?? ""}` : ymd;
+}

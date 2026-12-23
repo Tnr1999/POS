@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { shortDay } from "@/lib/time";
 import { baht } from "@/lib/money";
 import { listBooths } from "@/server/catalog";
 import { boothColor, boothStyle } from "@/lib/boothColor";
@@ -69,7 +70,7 @@ export async function ReportView({ area, searchParams }: { area: ReportArea; sea
     if (b) q.set("booth", b);
     return `${base}?${q}`;
   };
-  const period = from === to ? from : `${from} ถึง ${to}`;
+  const period = from === to ? shortDay(from) : `${shortDay(from)} – ${shortDay(to)}`;
   const chips = [["today", "วันนี้"], ["yesterday", "เมื่อวาน"], ["7", "7 วัน"], ["30", "30 วัน"], ["month", "เดือนนี้"]] as const;
   const scope = area === "shop" ? "ร้านอาหาร" : boothId ? boothName.get(boothId) : "ทุกบูธ";
 
