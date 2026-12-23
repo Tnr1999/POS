@@ -6,7 +6,7 @@ import { SalesChart } from "@/components/report/SalesChart";
 const METHOD = { CASH: "เงินสด", PROMPTPAY: "พร้อมเพย์", CARD: "บัตร", SPLIT: "แบ่งจ่าย" } as const;
 
 /** Section card used by the whole dashboard. */
-export function Panel({ title, aside, children, className = "" }: { title: string; aside?: React.ReactNode; children: React.ReactNode; className?: string }) {
+export function Panel({ title, aside, children, className = "" }: { title: string; aside?: React.ReactNode; /** a block above the charts in the main column (shop close: today's bills) */ lead?: React.ReactNode; children: React.ReactNode; className?: string }) {
   return (
     <section className={`card min-w-0 p-4 md:p-5 ${className}`}>
       <div className="flex items-baseline justify-between gap-3">
@@ -22,7 +22,7 @@ export function Panel({ title, aside, children, className = "" }: { title: strin
  * The summary screen shared by the owner's report and each booth's "สรุปยอดวันนี้":
  * four numbers, the hour-by-hour bars, best sellers, latest bills and how people paid.
  */
-export function Dashboard({ r, period, showTable = false, aside }: { r: Report; period: string; /** a panel beside the charts on wide screens (booth: the closing count) */ aside?: React.ReactNode; /** shop report: the recent-bills list also names the table (or takeaway) */ showTable?: boolean }) {
+export function Dashboard({ r, period, showTable = false, aside, lead }: { r: Report; period: string; /** a panel beside the charts on wide screens (booth: the closing count) */ aside?: React.ReactNode; /** a block above the charts in the main column (shop close: the day's bills) */ lead?: React.ReactNode; /** shop report: the recent-bills list also names the table (or takeaway) */ showTable?: boolean }) {
   const methodTotal = r.byMethod.reduce((s, m) => s + m.total, 0) || 1;
   const topMax = Math.max(1, ...r.top.map((t) => t.qty));
   return (
@@ -51,7 +51,8 @@ export function Dashboard({ r, period, showTable = false, aside }: { r: Report; 
       </section>
 
       <div className={aside ? "grid items-start gap-3 md:gap-4 lg:grid-cols-[minmax(0,1fr)_25rem]" : undefined}>
-        <div className="min-w-0">
+        <div className="min-w-0 space-y-3 md:space-y-4">
+          {lead}
       {r.bills === 0 ? (
         <p className="card border-dashed px-4 py-10 text-center text-ink-faint">ไม่มีบิลที่ชำระในช่วงนี้</p>
       ) : (
