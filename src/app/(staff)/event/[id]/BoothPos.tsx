@@ -46,7 +46,7 @@ function shopClock(ms: number) {
   const hm = `${String(d.getUTCHours()).padStart(2, "0")}:${String(d.getUTCMinutes()).padStart(2, "0")}`;
   return `วัน${DAYS[d.getUTCDay()]}ที่ ${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]} ${hm}`;
 }
-type Done = { orderId: string; queueLabel: string; total: number; change: number; /** how it was paid: one entry per method, so the done screen can say cash or transfer */ paid: { method: "CASH" | "PROMPTPAY"; amount: number }[]; /** saved on this device only, not sent yet */ offline?: boolean };
+type Done = { orderId: string; queueLabel: string; total: number; change: number; /** how it was paid: one entry per method, so the done screen can say cash or transfer */ paid: { method: "CASH" | "PROMPTPAY"; amount: number }[]; /** saved on this device only, not sent yet */ offline?: boolean; /** the frozen bill, for the wide done screen */ bill?: { key: string; name: string; qty: number; sum: number }[] };
 
 /** A slim answer ("menuSame") leaves the menu out and sends only each item's stock: put the held menu back and apply the new stock. */
 function mergeBooth(prev: Initial, next: Initial): Initial {
@@ -276,7 +276,7 @@ export function BoothPos({ initial, shop, sellerName, staffDeviceNo, takenDevice
           issues={snapIssues}
           shop={shop}
           onClose={() => setPaying(null)}
-          onSold={async (r) => { setCart({}); setCleared(null); setPaying(null); setDone(r); await refresh(); }}
+          onSold={async (r) => { setCart({}); setCleared(null); setPaying(null); setDone({ ...r, bill: snap.bill }); await refresh(); }}
           onFail={async () => { await refresh(); }}
           saveOffline={offline.enqueue}
         />
@@ -422,7 +422,8 @@ function DoneScreen({ done, onNext }: { done: Done; onNext: () => void }) {
   const q = done.queueLabel.length;
   return (
     <div className="no-print fixed inset-0 z-50 grid overflow-y-auto bg-paper p-5 sm:place-items-center" role="dialog" aria-modal="true" aria-label={`รับเงินแล้ว คิว ${done.queueLabel}`}>
-      <div className="mx-auto flex min-h-full w-full max-w-md flex-col justify-center py-4 sm:min-h-0">
+      <div className="mx-auto w-full max-w-md py-4 sm:min-h-0 lg:max-w-[65rem] lg:overflow-hidden lg:rounded-[28px] lg:bg-slip lg:py-0 lg:shadow-[0_1px_2px_rgb(43_33_26/.07),0_0_0_1px_rgb(43_33_26/.08)] lg:grid lg:grid-cols-[minmax(0,1fr)_22rem]">
+      <div className="flex min-h-full min-w-0 flex-col justify-center sm:min-h-0 lg:p-10">
         <div className="flex items-center gap-3">
           <span className="check-pop grid h-11 w-11 shrink-0 place-items-center rounded-full bg-brand-wash text-brand"><IconCheck width={24} height={24} aria-hidden="true" /></span>
           <h1 className="min-w-0 text-[1.375rem] font-bold leading-[1.45]">รับเงินแล้ว{done.offline ? " · เก็บไว้ในเครื่อง" : ""}</h1>
@@ -440,7 +441,7 @@ function DoneScreen({ done, onNext }: { done: Done; onNext: () => void }) {
           </ul>
         </div>
         {cashPaid > 0 && (
-          <div style={{ "--i": 2 } as React.CSSProperties} className="float-in flex items-center justify-between gap-3 rounded-[18px] bg-slip px-[18px] py-4 shadow-[0_1px_2px_rgb(43_33_26/.07),0_0_0_1px_rgb(43_33_26/.08)]">
+          <div style={{ "--i": 2 } as React.CSSProperties} className="float-in flex items-center justify-between gap-3 rounded-[18px] bg-paper-deep px-[18px] py-4">
             <div className="flex min-w-0 flex-col text-sm leading-normal text-ink-soft"><span className="num whitespace-nowrap">รับมา ฿{baht(received)}</span><b className="text-[1.0625rem] font-semibold text-ink">เงินทอน</b></div>
             <span className="num whitespace-nowrap text-[2.5rem] font-bold leading-none">฿{baht(done.change)}</span>
           </div>
@@ -453,9 +454,24 @@ function DoneScreen({ done, onNext }: { done: Done; onNext: () => void }) {
         </div>
         {done.offline && <p className="mt-3 rounded-xl bg-mustard-wash px-4 py-2.5 text-sm font-medium leading-normal">ออฟไลน์อยู่ — บิลนี้รออยู่ในเครื่อง ส่งของให้ลูกค้าได้เลย เรียกลูกค้าด้วยเลขนี้ตลอด ไม่ต้องแปลงเป็นเลขอื่นเมื่อสัญญาณกลับมา</p>}
         <div className="mt-6 flex gap-3">
-          {!done.offline && <a className="btn btn-lg flex-1" href={`/receipt/${done.orderId}?print=1`} target="_blank" rel="noopener"><IconPrint width={20} height={20} aria-hidden="true" /> ใบเสร็จ</a>}
-          <button className="btn btn-brand btn-lg flex-[1.4]" onClick={onNext} autoFocus>ขายต่อ</button>
+          {!done.offline && <a className="btn btn-lg flex-1" href={`/receipt/${done.orderId}?print=1`} target="_blank" rel="noopener"><IconPrint width={20} height={20} aria-hidden="true" /> ใบเสร็จ<kbd aria-hidden="true" className="ml-2 hidden rounded-md bg-paper-deep px-1.5 text-xs font-semibold text-ink-soft lg:inline">P</kbd></a>}
+          <button className="btn btn-brand btn-lg flex-[1.4]" onClick={onNext} autoFocus>ขายต่อ<kbd aria-hidden="true" className="ml-2 hidden rounded-md bg-black/15 px-1.5 text-xs font-semibold lg:inline">↵</kbd></button>
         </div>
+      </div>
+      {done.bill && done.bill.length > 0 && (
+        <aside className="float-in hidden min-w-0 flex-col border-l border-line p-8 lg:flex" style={{ "--i": 2 } as React.CSSProperties} aria-label="รายการในบิล">
+          <h2 className="text-lg font-semibold leading-[1.4]">รายการในบิล</h2>
+          <ul className="mt-2 divide-y divide-line">
+            {done.bill.map((b) => (
+              <li key={b.key} className="flex items-baseline justify-between gap-3 py-2.5">
+                <span className="min-w-0 break-words leading-[1.5] [overflow-wrap:anywhere]">{b.name}<span className="num block text-[0.8125rem] text-ink-soft">{b.qty} ชิ้น</span></span>
+                <span className="num shrink-0 whitespace-nowrap font-bold">฿{baht(b.sum)}</span>
+              </li>
+            ))}
+          </ul>
+          <div className="mt-auto flex items-baseline justify-between border-t border-line pt-4"><span className="text-lg font-semibold">รวม</span><span className="num text-2xl font-bold">฿{baht(done.total)}</span></div>
+        </aside>
+      )}
       </div>
     </div>
   );
