@@ -73,9 +73,9 @@ function useServeCount(on: boolean) {
 
 /** What the top bar calls each top-level screen (the till and the floor draw their own header). */
 const TITLES: [RegExp, string][] = [
-  [/^\/(shop|event)\/reports/, "รายงาน"], [/^\/shop\/close/, "ปิดร้าน"], [/^\/(shop|event)\/stock/, "สต็อก"], [/^\/shop\/kitchen/, "ครัว"],
+  [/^\/shop\/?$/, "ผังโต๊ะ"], [/^\/event\/?$/, "เลือกบูธของเครื่องนี้"], [/^\/(shop|event)\/reports/, "รายงาน"], [/^\/shop\/close/, "ปิดร้าน"], [/^\/(shop|event)\/stock/, "สต็อก"], [/^\/shop\/kitchen/, "ครัว"],
   [/^\/(shop|event)\/manage/, "จัดการ"], [/^\/(shop|event)\/menu/, "เมนู"], [/^\/shop\/tables/, "โต๊ะและ QR"], [/^\/event\/booths/, "บูธ"],
-  [/^\/(shop|event)\/settings/, "ตั้งค่า"], [/^\/event\/[^/]+\/summary/, "สรุปบูธ"], [/^\/shop\/bills/, "บิล"],
+  [/^\/(shop|event)\/settings/, "ตั้งค่า"], [/^\/event\/[^/]+\/summary/, "สรุปยอดวันนี้"], [/^\/shop\/bills/, "บิล"],
 ];
 
 /** Title on the left; today's date, who is signed in (and which device) and their initial on the right. */
@@ -130,7 +130,7 @@ export function AreaShell({ area, role, shopName, userName, switchable = false, 
           {items.map((i) => {
             const on = i.active(path);
             return (
-              <Link key={i.href} href={i.href} aria-current={on ? "page" : undefined} className={`${rail} ${on ? railOn : ""}`}>
+              <Link key={i.label} href={i.href} aria-current={on ? "page" : undefined} className={`${rail} ${on ? railOn : ""}`}>
                 <span className="relative"><span aria-hidden="true" className="grid h-7 w-7 place-items-center">{i.icon}</span>{i.stock && <CountBadge n={lowStock} />}{i.serve && <CountBadge n={serveCount} what="จานรอเสิร์ฟ" />}</span>
                 <span className="text-center short:max-lg:sr-only">{i.label}</span>
               </Link>
@@ -152,7 +152,7 @@ export function AreaShell({ area, role, shopName, userName, switchable = false, 
         {items.filter((i) => i.phone !== false).map((i) => {
           const on = i.active(path);
           return (
-            <Link key={i.href} href={i.href} aria-current={on ? "page" : undefined}
+            <Link key={i.label} href={i.href} aria-current={on ? "page" : undefined}
               className={`relative flex h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 overflow-hidden rounded-2xl text-xs ${on ? "font-bold text-ink" : "font-medium text-ink-soft"}`}>
               {on && <span aria-hidden="true" className="absolute left-1/2 top-0 h-[3px] w-8 -translate-x-1/2 rounded-b-full bg-ink" />}
               <span className="relative"><span aria-hidden="true">{i.icon}</span>{i.stock && <CountBadge n={lowStock} />}{i.serve && <CountBadge n={serveCount} what="จานรอเสิร์ฟ" />}</span>

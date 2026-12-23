@@ -28,22 +28,22 @@ export function Dashboard({ r, period, showTable = false, aside, lead, chartAsid
   return (
     <div className="space-y-3 md:space-y-4">
       <section className="grid grid-cols-2 gap-3 lg:grid-cols-4 md:gap-4" aria-label="ภาพรวม">
-        <div className="card col-span-2 min-w-0 p-4 lg:col-span-1 md:p-5">
+        <div className="card min-w-0 p-4 md:p-5">
           <p className="text-sm text-ink-soft">ยอดขายรวม · <span className="num">{period}</span></p>
-          <p className="num display mt-1 whitespace-nowrap text-[2rem] font-bold leading-tight">฿{baht(r.total)}</p>
+          <p className="num display mt-1 whitespace-nowrap text-[1.625rem] font-bold leading-tight sm:text-[2rem]">฿{baht(r.total)}</p>
           <p className="num mt-0.5 text-sm text-ink-soft">{r.bills} บิล · {r.itemsSold} ชิ้น</p>
         </div>
         <div className="card min-w-0 p-4 md:p-5">
           <p className="text-sm text-ink-soft">เงินสด</p>
           <p className="num display mt-1 whitespace-nowrap text-2xl font-bold leading-tight md:text-[2rem]">฿{baht(r.byMethod.find((x) => x.method === "CASH")?.total ?? 0)}</p>
-          <span className="mt-1 inline-block rounded-md bg-sun-wash px-2 py-0.5 text-xs font-semibold text-ink">เงินสด</span>
+          <span className="mt-1 inline-block rounded-md bg-mustard-wash px-2 py-0.5 text-xs font-semibold text-mustard">เงินสด</span>
         </div>
         <div className="card min-w-0 p-4 md:p-5">
           <p className="text-sm text-ink-soft">พร้อมเพย์</p>
           <p className="num display mt-1 whitespace-nowrap text-2xl font-bold leading-tight md:text-[2rem]">฿{baht(r.byMethod.find((x) => x.method === "PROMPTPAY")?.total ?? 0)}</p>
           <span className="mt-1 inline-block rounded-md bg-info-wash px-2 py-0.5 text-xs font-semibold text-info">โอน</span>
         </div>
-        <div className="card col-span-2 min-w-0 p-4 lg:col-span-1 md:p-5">
+        <div className="card min-w-0 p-4 md:p-5">
           <p className="text-sm text-ink-soft">ส่วนลดที่ให้</p>
           <p className="num display mt-1 whitespace-nowrap text-2xl font-bold leading-tight md:text-[2rem]">฿{baht(r.discount)}</p>
           {r.service > 0 && <p className="num mt-0.5 text-sm text-ink-soft">ค่าบริการ ฿{baht(r.service)}</p>}

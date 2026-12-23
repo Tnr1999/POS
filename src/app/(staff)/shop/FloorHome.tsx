@@ -32,10 +32,10 @@ export function FloorHome({ initial }: { initial: Initial }) {
     <>
       <OnlineBanner stale={stale} />
       <main className="mx-auto w-full max-w-[96rem] px-4 pb-[calc(var(--nav-h)+1.5rem)] pt-4 lg:px-6 lg:pb-8">
-        <header className="mb-4 flex flex-wrap items-center gap-3 lg:mb-3">
-          <h1 className="mr-auto text-2xl font-semibold lg:sr-only">โต๊ะ</h1>
-          <Link href="/shop?takeaway=1" className="btn lg:!hidden">กลับบ้าน</Link>
+        <header className="mb-3 flex items-center justify-end gap-3 lg:hidden">
+          <Link href="/shop?takeaway=1" className="btn">+ กลับบ้าน</Link>
         </header>
+        <h1 className="sr-only">ผังโต๊ะ</h1>
 
         <div className="space-y-4">
           {data.tables.length > 0 && (

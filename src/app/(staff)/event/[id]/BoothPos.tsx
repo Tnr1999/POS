@@ -190,8 +190,8 @@ export function BoothPos({ initial, shop, sellerName, staffDeviceNo, takenDevice
           <div className="mt-1 lg:flex lg:items-start lg:gap-3">
           <header className="lg:max-w-[13rem] lg:shrink-0 xl:max-w-[24rem]">
             <div className="flex items-center gap-2">
-              <h1 className="min-w-0 truncate text-xl font-semibold leading-[1.45] lg:sr-only">{data.booth.name}</h1>
-              <Link href="/event?pick=1" className="btn btn-sm shrink-0 !rounded-full !px-3 lg:!min-h-14 lg:min-w-0 lg:max-w-[22.5rem] lg:!justify-start lg:!rounded-2xl lg:!bg-paper-deep lg:!px-4 lg:!shadow-none" aria-label={`บูธ ${data.booth.name} เปลี่ยนบูธ`}><span className="bg-booth num grid h-6 min-w-6 place-items-center rounded px-1 text-sm font-bold lg:hidden" aria-hidden="true">{data.booth.prefix}</span><span className="lg:hidden">เปลี่ยน ▾</span><span className="hidden min-w-0 items-center gap-2.5 lg:flex"><i className="bg-booth h-2.5 w-2.5 shrink-0 rounded-full" aria-hidden="true" /><span className="truncate font-semibold">{data.booth.name}</span><span aria-hidden="true">▾</span></span></Link>
+              <h1 className="sr-only">{data.booth.name}</h1>
+              <Link href="/event?pick=1" className="btn min-w-0 flex-1 !min-h-12 !justify-start !rounded-2xl !px-4 lg:max-w-[22.5rem] lg:!min-h-14 lg:!bg-paper-deep lg:!shadow-none" aria-label={`บูธ ${data.booth.name} เปลี่ยนบูธ`}><span className="flex min-w-0 items-center gap-2.5"><i className="bg-booth h-2.5 w-2.5 shrink-0 rounded-full" aria-hidden="true" /><span className="truncate font-semibold">{data.booth.name}</span><span aria-hidden="true">▾</span></span></Link>
               <p className="ml-auto shrink-0 text-right leading-tight lg:hidden"><span className="block text-xs text-ink-soft">{offline.online ? "คิวถัดไป" : "คิวถัดไป (เก่า)"}</span><span className="num display block text-2xl font-bold">{data.nextQueue}</span></p>
             </div>
             <div className="num flex flex-wrap items-center gap-x-3 text-[0.8125rem] leading-5 text-ink-soft" suppressHydrationWarning>
