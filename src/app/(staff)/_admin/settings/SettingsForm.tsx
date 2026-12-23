@@ -27,14 +27,14 @@ export function SettingsForm({ shop }: { shop: S }) {
   };
   return (
     <ActionForm action={saveSettingsAction} onSuccess={() => setDirty(false)}>
-      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_21rem]" onInput={(e) => { const f = (e.target as HTMLInputElement).form; if (f) check(f); }}>
+      <div className="grid items-start gap-3 md:gap-4" onInput={(e) => { const f = (e.target as HTMLInputElement).form; if (f) check(f); }}>
         <div className="space-y-4">
         <Group title="ข้อมูลร้าน">
           <div>
             <label className="label" htmlFor="s-name">ชื่อร้าน (แสดงบนหน้าสั่งอาหารและใบเสร็จ)</label>
             <input id="s-name" name="name" className="field display" defaultValue={shop.name} maxLength={60} required />
           </div>
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid gap-4">
           <div>
             <label className="label" htmlFor="s-service">ค่าบริการ (%)</label>
             <input id="s-service" name="service" className="field num max-w-40" inputMode="decimal" defaultValue={shop.service || ""} placeholder="0" />
@@ -54,7 +54,7 @@ export function SettingsForm({ shop }: { shop: S }) {
           </div>
         </Group>
         </div>
-        <aside className="card p-4 lg:sticky lg:top-4"><ReceiptPreview name={live.name} service={live.service} footer={live.footer} /></aside>
+        <aside className="card p-4"><ReceiptPreview name={live.name} service={live.service} footer={live.footer} /></aside>
       </div>
       {dirty && (
         <div className="sticky bottom-20 z-10 -mx-5 mt-2 border-t border-line bg-slip px-5 py-3 lg:bottom-0 short:bottom-0">

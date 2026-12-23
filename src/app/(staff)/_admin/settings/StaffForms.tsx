@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { ActionForm, ConfirmButton, SubmitButton } from "@/components/forms";
 import { Sheet } from "@/components/Sheet";
+import { IconEdit, IconPlus } from "@/components/icons";
 import { createStaffAction, deleteStaffAction, resetPinAction, setAccessAction, setUsernameAction, setStaffActiveAction, setStaffDeviceNoAction } from "../actions";
 
 type Person = { id: string; name: string; username: string; active: boolean; role: string; area: string; deviceNo: number | null };
@@ -31,6 +32,17 @@ function AccessSelect({ id, role, area }: { id: string; role: string; area: stri
     >
       {ACCESS.map((a) => <option key={a.label} value={`${a.role}:${a.area}`}>{a.label}</option>)}
     </select>
+  );
+}
+
+/** Header button of the staff card: the new-person form opens in a sheet. */
+export function AddStaffButton() {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button type="button" className="btn btn-brand" onClick={() => setOpen(true)}><IconPlus width={20} height={20} aria-hidden="true" /> เพิ่มพนักงาน</button>
+      <Sheet open={open} onClose={() => setOpen(false)} title="เพิ่มพนักงาน"><AddStaffForm /></Sheet>
+    </>
   );
 }
 
@@ -66,17 +78,14 @@ const SHORT = (role: string, area: string) => (role === "OWNER" ? "เจ้า�
 export function StaffRow({ p }: { p: Person }) {
   const [open, setOpen] = useState(false);
   return (
-    <li className="flex items-center gap-3 px-4 py-3">
+    <li className="flex items-center gap-3 py-3">
+      <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-paper-deep font-bold" aria-hidden="true">{p.name.trim().charAt(0)}</span>
       <span className="min-w-0 flex-1">
-        <span className={`block truncate font-medium ${p.active ? "" : "text-ink-faint line-through"}`}>{p.name}</span>
-        <span className="mt-0.5 flex gap-1.5 text-xs font-semibold">
-          <span className="rounded-md bg-paper-deep px-2 py-0.5 text-ink-soft">{SHORT(p.role, p.area)}</span>
-          <span className="rounded-md bg-paper-deep px-2 py-0.5 text-ink-soft">user: {p.username}</span>
-          {p.deviceNo !== null && <span className="num rounded-md bg-paper-deep px-2 py-0.5 text-ink-soft">เครื่อง {p.deviceNo}</span>}
-          {!p.active && <span className="rounded-md bg-chili-wash px-2 py-0.5 text-chili-deep">ปิดอยู่</span>}
-        </span>
+        <span className={`block truncate font-semibold ${p.active ? "" : "text-ink-faint"}`}>{p.name}</span>
+        <span className="block truncate text-sm text-ink-soft">{p.username} · {SHORT(p.role, p.area)}{p.deviceNo !== null ? ` · เครื่อง ${p.deviceNo}` : ""}</span>
       </span>
-      <button className="btn btn-sm" onClick={() => setOpen(true)}>จัดการ</button>
+      <span className={`shrink-0 rounded-md px-2 py-0.5 text-xs font-semibold ${p.active ? "bg-herb-wash text-ok" : "bg-paper-deep text-ink-soft"}`}>{p.active ? "ใช้งาน" : "ปิดอยู่"}</span>
+      <button type="button" className="grid h-11 w-11 shrink-0 place-items-center rounded-xl text-ink hover:bg-paper-deep" onClick={() => setOpen(true)} aria-label={`จัดการ ${p.name}`}><IconEdit width={20} height={20} aria-hidden="true" /></button>
       <Sheet open={open} onClose={() => setOpen(false)} title={p.name}>
         <div className="space-y-6">
           <section>
