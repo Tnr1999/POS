@@ -319,6 +319,8 @@ export function BoothPos({ initial, shop, sellerName, staffDeviceNo, takenDevice
           boothId={data.booth.id}
           bills={data.recent}
           count={data.today.bills}
+          queue={offline.queue}
+          onRetry={() => offline.queue.forEach((q) => offline.retry(q.submissionId))}
           onClose={closeBills}
           onVoid={async (b, reason) => {
             const r = await voidBoothAction(b.id, reason);

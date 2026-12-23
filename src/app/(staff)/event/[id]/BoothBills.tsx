@@ -7,6 +7,7 @@ import { baht } from "@/lib/money";
 import { clock } from "@/lib/time";
 import { VOID_REASONS } from "@/lib/voidReasons";
 import { PayIconClose } from "./BoothPay";
+import type { OfflineSale } from "@/lib/boothOffline";
 import { boothBillsMoreAction } from "../actions";
 
 type Bill = { id: string; label: string; total: number; method: string | null; paidAt: string; summary: string };
@@ -15,8 +16,8 @@ const tone = (m: string | null) => (m === "CASH" ? "bg-mustard-wash text-mustard
 const card = "shadow-[0_1px_2px_rgb(43_33_26/.07),0_0_0_1px_rgb(43_33_26/.08)]";
 
 /** "บิลวันนี้": the day's bills as a list; picking one opens the cancel panel (beside the list on a wide screen, a bottom card on a phone). */
-export function BoothBills({ boothId, bills: live, count, onClose, onVoid }: {
-  boothId: string; bills: Bill[]; count: number; onClose: () => void;
+export function BoothBills({ boothId, bills: live, count, onClose, onVoid, queue = [], onRetry }: {
+  boothId: string; bills: Bill[]; count: number; onClose: () => void; /** sales kept on this device, not sent yet */ queue?: OfflineSale[]; onRetry?: () => void;
   onVoid: (b: Bill, reason: string) => Promise<{ ok: boolean; error?: string; message?: string }>;
 }) {
   const [sel, setSel] = useState<Bill | null>(null);
@@ -37,9 +38,16 @@ export function BoothBills({ boothId, bills: live, count, onClose, onVoid }: {
   const why = reason === "อื่นๆ" ? other.trim() : reason;
   const pick = (b: Bill) => { setSel(b); setReason(""); setOther(""); setError(null); };
 
+  const waiting = queue.reduce((s, q) => s + q.total, 0);
+  const empty = (
+    <section aria-label="เลือกบิล" className={`rounded-[18px] bg-slip p-5 text-ink-soft ${card}`}>
+      <h2 className="text-xl font-bold leading-[1.4] text-ink">เลือกบิลทางซ้าย</h2>
+      <p className="mt-2 text-[0.9375rem] leading-[1.6]">แตะบิลเพื่อพิมพ์ใบเสร็จซ้ำ หรือยกเลิกบิลที่คิดผิด</p>
+    </section>
+  );
   const panel = sel && (
     <section aria-label={`ยกเลิกบิล ${sel.label}`} className={`rounded-[18px] bg-slip p-5 ${card}`}>
-      <h2 className="text-xl font-bold leading-[1.4]">ยกเลิกบิล {sel.label}</h2>
+      <div className="flex items-center gap-3"><h2 className="mr-auto min-w-0 truncate text-xl font-bold leading-[1.4]">ยกเลิกบิล {sel.label}</h2><a className="btn btn-sm shrink-0" href={`/receipt/${sel.id}?print=1`} target="_blank" rel="noopener">พิมพ์ซ้ำ</a></div>
       <div className="mt-3 flex items-baseline justify-between gap-3 border-b border-line pb-3">
         <span className="min-w-0 text-[0.9375rem] leading-[1.5] [overflow-wrap:anywhere]">{sel.summary}<span className="num block text-[0.8125rem] text-ink-faint">{clock(sel.paidAt)}{sel.method ? ` · ${LABEL[sel.method] ?? sel.method}` : ""}</span></span>
         <b className="num shrink-0 whitespace-nowrap">฿{baht(sel.total)}</b>
@@ -77,14 +85,28 @@ export function BoothBills({ boothId, bills: live, count, onClose, onVoid }: {
         </header>
         <div className="grid items-start gap-4 px-4 py-5 lg:grid-cols-[minmax(0,1fr)_25rem] lg:px-7">
           <div className="min-w-0">
+            {queue.length > 0 && (
+              <div role="status" className="mb-3 flex items-center gap-3 rounded-[18px] bg-mustard-wash px-4 py-3">
+                <span className="min-w-0 flex-1"><b className="block text-[0.9375rem]">บิลที่รอส่ง <span className="num">{queue.length}</span> ใบ · <span className="num">฿{baht(waiting)}</span></b><span className="block text-sm text-ink-soft">ห้ามล้างข้อมูลเบราว์เซอร์จนกว่าจะส่งครบ</span></span>
+                {onRetry && <button type="button" className="btn shrink-0" onClick={onRetry}>ลองส่งใหม่</button>}
+              </div>
+            )}
             <label className="sr-only" htmlFor="bill-q">ค้นเลขคิว</label>
             <input id="bill-q" className="field mb-3 w-full" inputMode="numeric" placeholder="ค้นเลขคิว เช่น 25" value={qText} onChange={(e) => search(e.target.value)} />
           {bills.length === 0 ? (
               <p className="py-16 text-center text-ink-faint">{found ? "ไม่พบเลขคิวนี้วันนี้" : "ยังไม่มีบิลวันนี้"}</p>
             ) : (
               <ul className={`rounded-[18px] bg-slip px-1.5 py-1 ${card}`}>
+                {!found && queue.map((q, i) => (
+                  <li key={q.submissionId} className={`flex min-h-14 items-center gap-3 px-3 py-2.5 ${i > 0 ? "border-t border-line" : ""}`}>
+                    <span className="num w-16 shrink-0 whitespace-nowrap text-[1.1875rem] font-bold">{q.ticket}</span>
+                    <span className="inline-flex min-h-6 shrink-0 items-center whitespace-nowrap rounded-lg px-2 text-xs font-semibold shadow-[inset_0_0_0_1.5px_var(--color-ink-faint)]">รอส่ง</span>
+                    <span className="num ml-auto whitespace-nowrap text-sm text-ink-faint">{new Date(q.at).toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Bangkok" })}</span>
+                    <b className="num w-24 shrink-0 whitespace-nowrap text-right text-[1.0625rem]">฿{baht(q.total)}</b>
+                  </li>
+                ))}
                 {bills.map((b, i) => (
-                  <li key={b.id} className={i > 0 ? "border-t border-line" : ""}>
+                  <li key={b.id} className={i > 0 || (!found && queue.length > 0) ? "border-t border-line" : ""}>
                     <button type="button" aria-pressed={sel?.id === b.id} onClick={() => pick(b)} className={`flex min-h-14 w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition-colors duration-150 ${sel?.id === b.id ? "bg-paper-deep" : ""}`}>
                       <span className="num w-16 shrink-0 whitespace-nowrap text-[1.1875rem] font-bold">{b.label}</span>
                       {b.method && <span className={`inline-flex min-h-6 shrink-0 items-center whitespace-nowrap rounded-lg px-2 text-xs font-semibold ${tone(b.method)}`}>{LABEL[b.method] ?? b.method}</span>}
@@ -100,6 +122,7 @@ export function BoothBills({ boothId, bills: live, count, onClose, onVoid }: {
               <button type="button" className="btn mt-3 w-full" disabled={loading} onClick={loadMore}>{loading ? "กำลังโหลด…" : `ดูบิลก่อนหน้า (เหลือ ${count - bills.length})`}</button>
             )}
           </div>
+          {!panel && <div className="max-lg:hidden">{empty}</div>}
           {panel && <div className="max-lg:fixed max-lg:inset-x-0 max-lg:bottom-0 max-lg:z-30 max-lg:max-h-[88dvh] max-lg:overflow-y-auto max-lg:rounded-t-[28px] max-lg:bg-paper max-lg:p-3 max-lg:shadow-[0_-8px_28px_rgb(43_33_26/.22)]">{panel}</div>}
         </div>
       </div>
