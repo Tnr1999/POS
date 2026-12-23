@@ -475,7 +475,7 @@ function DoneScreen({ done, onNext }: { done: Done; onNext: () => void }) {
         {done.offline && <p className="mt-3 rounded-xl bg-mustard-wash px-4 py-2.5 text-sm font-medium leading-normal">ออฟไลน์อยู่ — บิลนี้รออยู่ในเครื่อง ส่งของให้ลูกค้าได้เลย เรียกลูกค้าด้วยเลขนี้ตลอด ไม่ต้องแปลงเป็นเลขอื่นเมื่อสัญญาณกลับมา</p>}
         <div className="mt-6 flex gap-3 max-sm:mt-auto max-sm:pt-6">
           {!done.offline && <a className="btn btn-lg flex-1" href={`/receipt/${done.orderId}?print=1`} target="_blank" rel="noopener"><IconPrint width={20} height={20} aria-hidden="true" /> ใบเสร็จ<kbd aria-hidden="true" className="ml-2 hidden rounded-md bg-paper-deep px-1.5 text-xs font-semibold text-ink-soft lg:inline">P</kbd></a>}
-          <button className="btn btn-brand btn-lg flex-[1.4]" onClick={next} onKeyDown={(e) => { if (e.repeat) e.preventDefault(); }} autoFocus>ขายต่อ<kbd aria-hidden="true" className="ml-2 hidden rounded-md bg-black/15 px-1.5 text-xs font-semibold 2xl:inline">↵</kbd></button>
+          <button className="btn btn-brand btn-lg flex-[1.4] focus:!outline-none focus-visible:!outline-none" onClick={next} onKeyDown={(e) => { if (e.repeat) e.preventDefault(); }} autoFocus>ขายต่อ<kbd aria-hidden="true" className="ml-2 hidden rounded-md bg-black/15 px-1.5 text-xs font-semibold 2xl:inline">↵</kbd></button>
         </div>
       </div>
       {done.bill && done.bill.length > 0 && (
@@ -484,7 +484,7 @@ function DoneScreen({ done, onNext }: { done: Done; onNext: () => void }) {
           <ul className="mt-2 divide-y divide-line">
             {done.bill.map((b) => (
               <li key={b.key} className="flex items-baseline justify-between gap-3 py-2.5">
-                <span className="min-w-0 break-words leading-[1.5] [overflow-wrap:anywhere]">{b.name}<span className="num block text-[0.8125rem] text-ink-soft">{b.qty} ชิ้น</span></span>
+                <span className="min-w-0 break-words leading-[1.5] [overflow-wrap:anywhere]">{b.name}<span className="num block text-[0.8125rem] text-ink-soft">{b.qty} ชิ้น · ฿{baht(Math.round(b.sum / b.qty))}/ชิ้น</span></span>
                 <span className="num shrink-0 whitespace-nowrap font-bold">฿{baht(b.sum)}</span>
               </li>
             ))}

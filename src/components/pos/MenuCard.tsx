@@ -45,7 +45,7 @@ export function MenuCard({ item, qty, hint, maxed, onAdd, categories = [], photo
         <span className={`flex min-h-0 flex-1 flex-col gap-1 pb-2 pt-1.5 ${cafe ? "px-3" : "px-2"}`}>
           <span title={item.name} className={`line-clamp-2 -mt-[3px] w-full break-words pt-[3px] font-medium leading-[1.6] text-sm`}>{item.name}</span>
           {hint && <span className="block text-xs text-ink-soft">{hint}</span>}
-          <span className={`num mt-auto whitespace-nowrap pt-1 ${cafe ? "text-sm font-medium text-ink-soft" : "text-base font-semibold"} leading-none ${out ? "line-through" : ""}`}>฿{baht(item.price)}</span>
+          <span className={`num mt-auto whitespace-nowrap pt-1 ${cafe ? "text-lg font-bold text-ink" : "text-base font-semibold"} leading-none ${out ? "line-through" : ""}`}>฿{baht(item.price)}</span>
         </span>
       </button>
     );

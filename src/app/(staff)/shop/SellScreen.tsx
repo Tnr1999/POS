@@ -7,7 +7,7 @@ import { CategoryTiles, MenuCard, menuGridClass } from "@/components/pos/MenuCar
 import { Sheet } from "@/components/Sheet";
 import { Stepper } from "@/components/Stepper";
 import { useToast } from "@/components/Toast";
-import { IconSearch } from "@/components/icons";
+import { IconBag, IconSearch } from "@/components/icons";
 import { baht } from "@/lib/money";
 import { useLive } from "@/lib/useLive";
 import type { Menu } from "@/server/catalog";
@@ -235,16 +235,25 @@ export function SellScreen({ initial, menu, shop, start }: { initial: Initial; m
       {/* phone: a bar above the bottom nav opens the order */}
       {(count > 0 || existing) && (
       <div className="no-print fixed inset-x-0 bottom-0 z-[45] flex items-center gap-3 border-t border-line bg-slip px-3 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2 sm:px-4 lg:hidden">
-        <button className="min-h-12 min-w-0 flex-1 text-left" onClick={() => setPhoneCart(true)} disabled={count === 0 && !existing} aria-label="ดูออเดอร์">
-          <span className="block truncate text-sm text-ink-soft">
-            <strong className="font-semibold text-ink">{destLabel}</strong> · {count === 0 ? (existing ? "บิลเดิม" : "ยังไม่ได้เลือก") : `${count} ชิ้น`}
-          </span>
-          <span className="num display block text-2xl font-bold leading-tight">฿{baht(count === 0 ? existingTotal : total)}</span>
-        </button>
-        {count === 0 && existing && existingTotal > 0 ? (
-          <button className="btn btn-brand btn-lg shrink-0" onClick={() => setPay(existing)}>คิดเงิน</button>
+        {count === 0 && existing ? (
+          <>
+            <button className="min-h-12 min-w-0 flex-1 text-left" onClick={() => setPhoneCart(true)} aria-label="ดูออเดอร์">
+              <span className="block truncate text-sm text-ink-soft"><strong className="font-semibold text-ink">{destLabel}</strong> · บิลเดิม</span>
+              <span className="num display block text-2xl font-bold leading-tight">฿{baht(existingTotal)}</span>
+            </button>
+            {existingTotal > 0 && <button className="btn btn-brand btn-lg shrink-0" onClick={() => setPay(existing)}>คิดเงิน</button>}
+          </>
         ) : (
-          <button className="btn btn-brand btn-lg shrink-0 sm:min-w-[12.5rem]" onClick={() => { send(false); setPhoneCart(false); }} disabled={pending || count === 0}>{pending ? "กำลังส่ง…" : "ส่งเข้าครัว"}</button>
+          <>
+            <button type="button" className="relative grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-paper-deep" onClick={() => setPhoneCart(true)} aria-label={`ดูออเดอร์ ${destLabel} ${count} ชิ้น`}>
+              <IconBag width={24} height={24} aria-hidden="true" />
+              <span className="num absolute -right-1.5 -top-1.5 grid h-6 min-w-6 place-items-center rounded-full bg-brand px-1.5 text-sm font-bold text-onbrand">{count}</span>
+            </button>
+            <button className="btn btn-brand btn-lg min-w-0 flex-1 !justify-between !px-5" onClick={() => { send(false); setPhoneCart(false); }} disabled={pending || count === 0}>
+              <span className="whitespace-nowrap">{pending ? "กำลังส่ง…" : "ส่งเข้าครัว"}</span>
+              <span className="num display whitespace-nowrap text-2xl font-bold">฿{baht(total)}</span>
+            </button>
+          </>
         )}
       </div>
       )}
