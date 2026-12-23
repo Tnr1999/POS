@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useFormStatus } from "react-dom";
 import { ActionForm, ConfirmButton, SubmitButton } from "@/components/forms";
-import { IconMore, IconPlus } from "@/components/icons";
+import { IconPlus } from "@/components/icons";
 import { Sheet } from "@/components/Sheet";
 import { boothColor } from "@/lib/boothColor";
 import { letterOf } from "@/lib/letter";
@@ -46,7 +46,7 @@ export function AddBooth() {
 export function DeleteBooth({ id, name }: { id: string; name: string }) {
   return (
     <ConfirmButton
-      className="btn btn-quiet !text-chili"
+      className="btn w-full !border-chili !text-chili"
       label="ลบบูธนี้"
       title={`ลบบูธ “${name}”?`}
       message="ลบได้เฉพาะบูธที่ยังไม่เคยขาย เมนูของบูธนี้จะกลับไปเป็นเมนูทั้งร้าน ถ้าบูธเคยมีบิลแล้ว ให้ปิดบูธแทน"
@@ -56,27 +56,56 @@ export function DeleteBooth({ id, name }: { id: string; name: string }) {
   );
 }
 
-/** One booth row: [colour bar + queue letter][name + sub][switch][⋯ edit sheet]. */
-export function BoothRow({ booth, menuCount }: { booth: Booth; menuCount: number }) {
-  const [open, setOpen] = useState(false);
-  const c = boothColor(booth.prefix);
+/**
+ * The booth list (design: a list card, and on wide screens the "แก้ไขบูธ" panel beside it). On a phone a tap opens the same
+ * form in a sheet instead.
+ */
+export function BoothsManager({ booths }: { booths: (Booth & { menuCount: number })[] }) {
+  const [sel, setSel] = useState<string | null>(booths[0]?.id ?? null);
+  const [sheet, setSheet] = useState(false);
+  const cur = booths.find((b) => b.id === sel) ?? booths[0] ?? null;
+  const pick = (id: string) => {
+    setSel(id);
+    if (!window.matchMedia("(min-width: 1024px)").matches) setSheet(true);
+  };
+  if (booths.length === 0) return <p className="card px-4 py-8 text-center text-ink-faint">ยังไม่มีบูธ</p>;
   return (
-    <li className="card flex min-h-16 items-stretch gap-3 overflow-hidden pr-2">
-      <span className="w-1 shrink-0" style={{ background: c }} aria-hidden="true" />
-      <span className="num grid w-9 shrink-0 place-items-center self-center rounded-md border border-line-strong text-lg font-bold" aria-hidden="true">{booth.prefix || letterOf(booth.name)}</span>
-      <span className="min-w-0 flex-1 self-center py-2">
-        <span className={`block truncate font-semibold ${booth.active ? "" : "text-ink-faint line-through"}`}>{booth.name}</span>
-        <span className="num block truncate text-sm text-ink-faint">{menuCount} เมนู{booth.prefix ? ` · คิว ${booth.prefix}1, ${booth.prefix}2…` : ""}</span>
-      </span>
-      <span className="self-center"><BoothSwitch booth={booth} /></span>
-      <button type="button" className="btn btn-quiet !min-h-11 !w-11 self-center !p-0" onClick={() => setOpen(true)} aria-label={`จัดการ ${booth.name}`}><IconMore width={22} height={22} /></button>
-      <Sheet open={open} onClose={() => setOpen(false)} title={booth.name}>
-        <div className="space-y-4">
-          <BoothForm booth={booth} onDone={() => setOpen(false)} />
-          <div className="border-t border-line pt-3"><DeleteBooth id={booth.id} name={booth.name} /></div>
-        </div>
-      </Sheet>
-    </li>
+    <div className="grid items-start gap-3 md:gap-4 lg:grid-cols-[minmax(0,1fr)_25rem]">
+      <ul className="card divide-y divide-line overflow-hidden p-1">
+        {booths.map((b) => {
+          const on = cur?.id === b.id;
+          const c = boothColor(b.prefix);
+          return (
+            <li key={b.id} className={`flex min-h-[4.5rem] items-center gap-3 rounded-xl px-3 transition-colors ${on ? "lg:bg-paper-deep" : ""}`}>
+              <button type="button" onClick={() => pick(b.id)} aria-label={`แก้ไข ${b.name}`} aria-current={on ? "true" : undefined} className="flex min-h-[4.5rem] min-w-0 flex-1 items-center gap-3 text-left">
+                <span className="num grid h-11 w-11 shrink-0 place-items-center rounded-xl text-lg font-bold text-white" style={{ background: c }} aria-hidden="true">{b.prefix || letterOf(b.name)}</span>
+                <span className="min-w-0 flex-1">
+                  <span className={`block truncate font-semibold ${b.active ? "" : "text-ink-faint line-through"}`}>{b.name}</span>
+                  <span className="num block truncate text-sm text-ink-soft">{b.prefix ? `คิว ${b.prefix}1, ${b.prefix}2… · ` : ""}{b.menuCount} เมนู · {b.active ? "เปิดขาย" : "ปิดอยู่"}</span>
+                </span>
+              </button>
+              <BoothSwitch booth={b} />
+            </li>
+          );
+        })}
+      </ul>
+      {cur && (
+        <aside className="card hidden p-5 lg:block" aria-label="แก้ไขบูธ">
+          <h2 className="mb-4 text-lg font-bold">แก้ไขบูธ</h2>
+          <BoothForm key={cur.id} booth={cur} />
+          <p className="mt-4 rounded-xl bg-paper-deep p-3 text-sm text-ink-soft">เปลี่ยนชื่อหรือตัวอักษรคิวได้ตลอด เลขคิวที่ออกไปแล้วไม่เปลี่ยน</p>
+          <div className="mt-3"><DeleteBooth id={cur.id} name={cur.name} /></div>
+        </aside>
+      )}
+      {cur && (
+        <Sheet open={sheet} onClose={() => setSheet(false)} title={cur.name}>
+          <div className="space-y-4">
+            <BoothForm key={cur.id} booth={cur} onDone={() => setSheet(false)} />
+            <div className="border-t border-line pt-3"><DeleteBooth id={cur.id} name={cur.name} /></div>
+          </div>
+        </Sheet>
+      )}
+    </div>
   );
 }
 
@@ -97,8 +126,7 @@ function SwitchButton({ on, label }: { on: boolean; label: string }) {
   const { pending } = useFormStatus();
   return (
     <button type="submit" role="switch" aria-checked={on} aria-label={label} aria-disabled={pending} onClick={(e) => { if (pending) e.preventDefault(); }} className={`group flex min-h-11 items-center gap-2 px-1 ${pending ? "opacity-60" : ""}`}>
-      <span className="hidden text-sm font-medium text-ink-soft sm:inline">{on ? "เปิดขาย" : "ปิดอยู่"}</span>
-      <span aria-hidden="true" className={`relative h-8 w-14 rounded-full border transition-colors ${on ? "border-ok bg-ok" : "border-line-strong bg-paper-deep"}`}>
+      <span aria-hidden="true" className={`relative h-8 w-14 rounded-full border transition-colors ${on ? "border-brand bg-brand" : "border-line-strong bg-paper-deep"}`}>
         <span className={`absolute top-0.5 h-6 w-6 rounded-full bg-slip ring-1 ring-black/10 transition-[left] motion-reduce:transition-none ${on ? "left-[1.625rem]" : "left-0.5"}`} />
       </span>
     </button>

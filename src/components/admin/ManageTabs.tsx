@@ -6,12 +6,14 @@ import { usePathname } from "next/navigation";
 const TABS = {
   shop: [
     { href: "/shop/menu", label: "เมนู" },
+    { href: "/shop/stock", label: "สต็อก" },
     { href: "/shop/tables", label: "โต๊ะและ QR" },
     { href: "/shop/settings", label: "ตั้งค่า" },
   ],
   event: [
-    { href: "/event/menu", label: "เมนูบูธ" },
     { href: "/event/booths", label: "บูธ" },
+    { href: "/event/menu", label: "เมนูบูธ" },
+    { href: "/event/stock", label: "สต็อก" },
     { href: "/event/settings", label: "ตั้งค่า" },
   ],
 } as const;
@@ -19,8 +21,6 @@ const TABS = {
 /** The same strip on every "จัดการ" screen: there is no hub page, the first tab is the landing page. */
 export function ManageTabs({ area }: { area: "shop" | "event" }) {
   const path = usePathname();
-  // Stock has its own button on the rail / phone bar now, so it does not carry the management tabs.
-  if (/^\/(shop|event)\/stock(\/|$)/.test(path)) return null;
   return (
     <nav className="no-print bg-paper px-4 pt-4 md:px-8" aria-label="จัดการ">
       <ul className="hscroll mx-auto flex max-w-7xl overflow-x-auto 2xl:mx-0 2xl:max-w-none">
