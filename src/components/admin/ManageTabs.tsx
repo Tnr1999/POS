@@ -23,7 +23,9 @@ export function ManageTabs({ area }: { area: "shop" | "event" }) {
   const path = usePathname();
   return (
     <nav className="no-print bg-paper px-4 pt-4 md:px-8" aria-label="จัดการ">
-      <ul className="hscroll mx-auto flex max-w-7xl overflow-x-auto 2xl:mx-0 2xl:max-w-none">
+      <p className="mb-3 text-2xl font-bold">จัดการ</p>
+      <div className="mx-auto flex max-w-7xl items-center gap-3 2xl:mx-0 2xl:max-w-none">
+      <ul className="hscroll flex min-w-0 flex-1 overflow-x-auto">
         <li className="flex shrink-0 gap-1 rounded-[14px] bg-paper-deep p-1">
           {TABS[area].map((t) => {
             const on = path === t.href || path.startsWith(t.href + "/");
@@ -40,6 +42,8 @@ export function ManageTabs({ area }: { area: "shop" | "event" }) {
           })}
         </li>
       </ul>
+      <div id="manage-actions" className="flex shrink-0 items-center gap-2" />
+      </div>
     </nav>
   );
 }

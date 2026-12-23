@@ -1,5 +1,6 @@
 "use client";
 
+import { ManageActions } from "@/components/admin/ManageActions";
 import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { ItemIcon } from "@/components/FoodIcon";
@@ -51,7 +52,7 @@ export function StockBoard({ items, moves, isBooth }: { items: Item[]; moves: Mo
             ))}
           </div>
         ) : <span className="flex-1" />}
-        <button type="button" className="btn btn-brand shrink-0" onClick={() => setSheet(true)}>รับของเข้า</button>
+        <ManageActions><button type="button" className="btn btn-brand shrink-0" onClick={() => setSheet(true)}>รับของเข้า</button></ManageActions>
       </div>
       <div className="grid min-w-0 grid-cols-1 gap-3 md:gap-4 min-[1200px]:grid-cols-[minmax(0,1fr)_25rem] min-[1200px]:items-start">
         <ul className="card divide-y divide-line overflow-hidden px-4 py-1 max-[1199px]:order-2 md:px-5">

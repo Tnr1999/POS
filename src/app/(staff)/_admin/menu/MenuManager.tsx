@@ -1,5 +1,6 @@
 "use client";
 
+import { ManageActions } from "@/components/admin/ManageActions";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { ItemIcon, CategoryIcon } from "@/components/FoodIcon";
@@ -100,7 +101,7 @@ export function MenuManager({ area, items, categories, booths, canUpload = false
     <PageContainer width="wide">
       <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-2">
         <p className="num mr-auto min-w-0 text-ink-soft">{`${items.length} รายการ${withPhoto > 0 ? ` · มีรูป ${withPhoto}` : ""}${closed > 0 ? ` · ปิดขาย ${closed}` : ""}`}</p>
-        <div className="flex gap-2"><button type="button" className="btn" onClick={() => setSorting(true)} disabled={sortGroups.every((g) => g.items.length < 2)}>จัดลำดับ</button><button type="button" className="btn btn-brand" onClick={() => setSel("new")} disabled={area === "event" && booths.length === 0}><IconPlus width={20} height={20} aria-hidden="true" /> เพิ่มเมนู</button></div>
+        <ManageActions><div className="flex gap-2"><button type="button" className="btn" onClick={() => setSorting(true)} disabled={sortGroups.every((g) => g.items.length < 2)}>จัดลำดับ</button><button type="button" className="btn btn-brand" onClick={() => setSel("new")} disabled={area === "event" && booths.length === 0}><IconPlus width={20} height={20} aria-hidden="true" /> เพิ่มเมนู</button></div></ManageActions>
       </div>
 
       {area === "event" && booths.length === 0 ? (
