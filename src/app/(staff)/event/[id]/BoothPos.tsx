@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, useTransition } from "react";
 import { useNow } from "@/lib/useNow";
 import { QrSvg } from "@/components/QrSvg";
+import { useSearchParams } from "next/navigation";
 import { useToast } from "@/components/Toast";
 import { Sheet } from "@/components/Sheet";
 import { Stepper } from "@/components/Stepper";
@@ -85,7 +86,8 @@ export function BoothPos({ initial, shop, sellerName, staffDeviceNo, takenDevice
   const [phoneCart, setPhoneCart] = useState(false);
   const searchRef = useRef<HTMLInputElement>(null);
   const [hi, setHi] = useState(-1); // highlighted search result (arrow keys); Enter adds it
-  const [bills, setBills] = useState(false);
+  const params = useSearchParams();
+  const [bills, setBills] = useState(() => params.get("bills") === "1"); // the "บิล" entry of the menu opens the list
   const [done, setDone] = useState<Done | null>(null);
   const [cleared, setCleared] = useState<Cart | null>(null); // the cart just cleared, so one tap brings it back
   const [choosing, setChoosing] = useState<string | null>(null); // item whose options are being picked

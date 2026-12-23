@@ -4,14 +4,14 @@ import { letterOf } from "@/lib/letter";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { logoutAction } from "@/app/login/actions";
-import { IconLogout, IconSwap } from "@/components/icons";
+import { IconLogout, IconSwap, IconUser } from "@/components/icons";
 import { ThemeButton } from "@/components/ThemeButton";
 
 /**
  * The one place for "who am I": theme, sign out and (phones, owners/all-area staff) switching area.
  * Opens upward from the rail on tablets/desktops and downward from the top bar on phones.
  */
-export function AccountMenu({ name, roleLabel, otherArea, placement }: { name: string; roleLabel: string; otherArea: { href: string; label: string } | null; placement: "rail" | "top" | "tab" }) {
+export function AccountMenu({ name, roleLabel, otherArea, placement, links = [] }: { name: string; roleLabel: string; otherArea: { href: string; label: string } | null; placement: "rail" | "top" | "tab"; /** screens that are not on the phone bar (phone menu only) */ links?: { href: string; label: string; icon: React.ReactNode; stock?: number }[] }) {
   const [open, setOpen] = useState(false);
   // Rail menu: the rail is narrow and scrolls, so the menu is placed with `fixed` from the button's position instead of inside it.
   const [pos, setPos] = useState<{ left: number; bottom: number } | null>(null);
@@ -47,17 +47,20 @@ export function AccountMenu({ name, roleLabel, otherArea, placement }: { name: s
         className={tab
           ? "flex h-14 w-full min-w-0 flex-col items-center justify-center gap-0.5 overflow-hidden rounded-2xl text-xs font-medium text-ink-soft"
           : rail
-          ? "group flex w-full flex-col items-center gap-0.5 rounded-2xl py-1 text-[0.75rem] font-medium text-ink-soft hover:text-ink short:max-lg:py-0"
+          ? "group flex w-full flex-col items-center gap-1 rounded-2xl px-1 py-2.5 text-[0.75rem] font-medium leading-[1.3] text-ink-soft hover:text-ink short:max-lg:py-0"
           : "flex h-11 items-center gap-2 rounded-full border border-line bg-slip pl-1 pr-3 text-sm font-medium"}
       >
-        <span aria-hidden="true" className={`display grid place-items-center rounded-full bg-brand font-semibold text-onbrand ${tab ? "h-7 w-7 text-sm" : rail ? "h-11 w-11 text-lg lowh:h-9 lowh:w-9 lowh:text-base short:max-lg:!h-11 short:max-lg:!w-11" : "h-9 w-9"}`}>{initial}</span>
+        {floating ? <span aria-hidden="true" className={rail ? "grid h-7 w-7 place-items-center" : ""}><IconUser /></span> : <span aria-hidden="true" className="display grid h-9 w-9 place-items-center rounded-full bg-brand font-semibold text-onbrand">{initial}</span>}
         <span className={rail ? "min-w-0 truncate short:max-lg:sr-only" : ""}>{floating ? "ฉัน" : name}</span>
       </button>
       {open && (
         <div role="menu" aria-label="บัญชี" style={floating && pos ? { left: pos.left, bottom: pos.bottom } : undefined} className={`z-[70] w-64 max-w-[calc(100vw-1rem)] rounded-2xl border border-line bg-slip p-2 text-ink shadow-[var(--shadow-overlay)] ${floating ? "fixed" : "absolute right-0 top-full mt-2"}`}>
           <p className="px-3 py-2"><span className="block font-semibold">{name}</span>{name !== roleLabel && <span className="text-sm text-ink-faint">{roleLabel}</span>}</p>
           <ThemeButton className="btn btn-quiet w-full !justify-start" />
-          {otherArea && !rail && (
+          {tab && links.map((l) => (
+            <Link key={l.href} href={l.href} role="menuitem" className="btn btn-quiet w-full !justify-start" onClick={() => close(false)}>{l.icon} {l.label}{l.stock ? <span className="num ml-auto rounded-full bg-[#d32f2f] px-2 text-xs font-bold text-white">{l.stock}</span> : null}</Link>
+          ))}
+          {otherArea && (
             <Link href={otherArea.href} role="menuitem" className="btn btn-quiet w-full !justify-start" onClick={() => close(false)}>
               <IconSwap width={20} height={20} aria-hidden="true" /> {otherArea.label}
             </Link>
