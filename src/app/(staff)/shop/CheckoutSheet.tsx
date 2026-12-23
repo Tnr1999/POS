@@ -8,7 +8,6 @@ import { baht, parseBaht } from "@/lib/money";
 import { MAX_CASH_RECEIVED } from "@/lib/cashLimit";
 import { promptPayPayload } from "@/lib/promptpay";
 import { calcTotals } from "@/lib/totals";
-import { changeBreakdown } from "@/lib/cash";
 import type { BoardOrder } from "@/server/live";
 import { remainingOf, type SplitPart } from "@/components/pos/SplitPay";
 import { PayIconCash, PayIconClose, PayIconPencil, PayIconPlus, PayIconSplit, PayKeys, PayNotes, SplitParts, addSplitPart, keep, typeKey } from "../event/[id]/BoothPay";
@@ -222,7 +221,6 @@ export function CheckoutSheet({ order, latest, shop, onClose, onPaid, doneLabel 
     </div>
   );
 
-  const { parts: back, rest: backRest } = changeBreakdown(change > 0 ? change : 0);
   const meterCash = (
     <div className="grid grid-cols-2 gap-2" aria-live="polite">
       <div className={`${cell} bg-slip ${ring(target === "received")}`}>
@@ -237,17 +235,6 @@ export function CheckoutSheet({ order, latest, shop, onClose, onPaid, doneLabel 
         <span className={kcls}>{cashShort ? "ยังขาดอีก" : "เงินทอน"}</span>
         <b key={received === null ? "x" : change} className="num rise block text-right text-[1.875rem] font-bold leading-[1.15] lowh:max-lg:text-[1.625rem] lg:text-[2rem]">฿{baht(received === null ? 0 : Math.abs(change))}</b>
       </div>
-    </div>
-  );
-  const brkEl = (
-    <div className="flex min-h-[26px] items-center gap-1.5 overflow-hidden whitespace-nowrap text-[0.8125rem] text-ink-soft" aria-live="polite">
-      {cashShort ? <span className="font-medium text-chili-deep">กดแบงก์เพิ่ม หรือพิมพ์ยอดที่รับมาใหม่</span> : change > 0 && (
-        <>
-          <span>ทอนเป็น</span>
-          {back.map((x) => <span key={x.value} className={`num rounded-full bg-slip px-2.5 py-px font-semibold text-ink ${EDGE}`}>฿{x.value} × {x.count}</span>)}
-          {backRest > 0 && <span className={`num rounded-full bg-slip px-2.5 py-px font-semibold text-ink ${EDGE}`}>{backRest} สตางค์</span>}
-        </>
-      )}
     </div>
   );
   const notesEl = <PayNotes wide={wide} onExact={() => { setFocused("received"); setReceivedText(String(t.total / 100)); }} onAdd={(v, c) => { setFocused("received"); setReceivedText(String(((received ?? 0) + v) / 100)); const id = ++floatSeq.current; setFlt({ id, v, c }); setTimeout(() => setFlt((f) => (f?.id === id ? null : f)), 900); }} />;
@@ -331,9 +318,9 @@ export function CheckoutSheet({ order, latest, shop, onClose, onPaid, doneLabel 
     <button type="button" onClick={confirm} disabled={!canGo} className={`flex min-h-[60px] w-full items-center justify-center gap-2 whitespace-nowrap rounded-2xl text-lg font-bold transition-colors duration-150 lowh:max-lg:min-h-[54px] lg:min-h-16 ${canGo ? "bg-brand text-onbrand" : "bg-paper-deep text-ink-faint"}`}>{goLabel}</button>
   );
   const goEl = goBtn && <div className="sticky bottom-0 z-10 -mx-4 bg-paper px-4 pb-1 pt-1 max-lg:shadow-[0_-8px_12px_-8px_var(--color-paper)] lg:static lg:mx-0 lg:bg-transparent lg:p-0">{goBtn}</div>;
-  const modeBody = split ? splitEl : method === "CASH" ? <>{meterCash}{brkEl}</> : null;
+  const modeBody = split ? splitEl : method === "CASH" ? meterCash : null;
   const needsPad = split || method === "CASH" || (discountOpen && focused === "discount");
-  const kh = discountOpen ? "[--kh:clamp(2.75rem,calc((100dvh-39rem)/4),4.5rem)]" : "[--kh:clamp(3.125rem,calc((100dvh-35rem)/4),4.5rem)]";
+  const kh = discountOpen ? "[--kh:clamp(2.75rem,calc((100dvh-38.4rem)/4),4.5rem)]" : "[--kh:clamp(3.125rem,calc((100dvh-34.4rem)/4),4.5rem)]";
   const root = `pay relative flex h-full min-h-0 flex-col gap-2.5 overflow-y-auto px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3 [--bh:clamp(2.875rem,calc((100dvh-33rem)/6),3.25rem)] ${kh} lg:px-7 lg:py-5 lg:[--bh:3.75rem] lg:[--kh:4.875rem] xl:[--kh:5.375rem] lowh:max-lg:gap-2 lowh:max-lg:pt-2.5`;
   return (
     <Sheet open page bare dismissible={!pending} onClose={() => !pending && onClose()} title={`คิดเงิน · ${title}`}>

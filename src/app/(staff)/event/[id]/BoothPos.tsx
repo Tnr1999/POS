@@ -29,7 +29,6 @@ import { boothStyle } from "@/lib/boothColor";
 import { rememberBooth } from "@/lib/lastBooth";
 import type { BoothData } from "@/server/booth";
 import type { ShopPay } from "../../shop/CheckoutSheet";
-import { changeBreakdown } from "@/lib/cash";
 import { PayIconCash, PayIconClose, PayIconDown, PayIconPencil, PayIconPlus, PayIconSplit, PayKeys, PayNotes, SplitParts, addSplitPart, keep, typeKey } from "./BoothPay";
 import { IconQr } from "@/components/icons";
 import { remainingOf, type SplitPart } from "@/components/pos/SplitPay";
@@ -673,7 +672,6 @@ function PaySheet({ unsettled, initialMode, issues, boothId, boothName, deviceNo
   );
 
   // cash: received + change, what to hand back, notes
-  const { parts: back, rest: backRest } = changeBreakdown(change > 0 ? change : 0);
   const meterCash = (
     <div className="grid grid-cols-2 gap-2" aria-live="polite">
       <div className={`${cell} bg-slip ${ring(target === "received")}`}>
@@ -688,17 +686,6 @@ function PaySheet({ unsettled, initialMode, issues, boothId, boothName, deviceNo
         <span className={kcls}>{cashShort ? "ยังขาดอีก" : "เงินทอน"}</span>
         <b key={received === null ? "x" : change} className="num rise block text-right text-[1.875rem] font-bold leading-[1.15] lowh:max-lg:text-[1.625rem] lg:text-[2rem]">฿{baht(received === null ? 0 : Math.abs(change))}</b>
       </div>
-    </div>
-  );
-  const brkEl = (
-    <div className="flex min-h-[26px] items-center gap-1.5 overflow-hidden whitespace-nowrap text-[0.8125rem] text-ink-soft" aria-live="polite">
-      {cashShort ? <span className="font-medium text-chili-deep">กดแบงก์เพิ่ม หรือพิมพ์ยอดที่รับมาใหม่</span> : change > 0 && (
-        <>
-          <span>ทอนเป็น</span>
-          {back.map((x) => <span key={x.value} className="num rounded-full bg-slip px-2.5 py-px font-semibold text-ink shadow-[0_1px_2px_rgb(43_33_26/.07),0_0_0_1px_rgb(43_33_26/.08)]">฿{x.value} × {x.count}</span>)}
-          {backRest > 0 && <span className="num rounded-full bg-slip px-2.5 py-px font-semibold text-ink shadow-[0_1px_2px_rgb(43_33_26/.07),0_0_0_1px_rgb(43_33_26/.08)]">{backRest} สตางค์</span>}
-        </>
-      )}
     </div>
   );
   const notesEl = <PayNotes wide={wide} onExact={() => { setFocused("received"); setReceivedText(String(t.total / 100)); }} onAdd={(v, c) => { setFocused("received"); setReceivedText(String(((received ?? 0) + v) / 100)); const id = ++floatSeq.current; setFlt({ id, v, c }); setTimeout(() => setFlt((f) => (f?.id === id ? null : f)), 600); }} />;
@@ -797,12 +784,12 @@ function PaySheet({ unsettled, initialMode, issues, boothId, boothName, deviceNo
     </button>
   );
   const goEl = goBtn && <div className="sticky bottom-0 z-10 -mx-4 bg-paper px-4 pb-1 pt-1 max-lg:shadow-[0_-8px_12px_-8px_var(--color-paper)] lg:static lg:mx-0 lg:bg-transparent lg:p-0">{goBtn}</div>;
-  const modeBody = split ? splitEl : method === "CASH" ? <>{meterCash}{!discountOpen && brkEl}</> : null;
+  const modeBody = split ? splitEl : method === "CASH" ? meterCash : null;
   const kbCaption = (
     <p className="mt-2 hidden text-center text-[0.8125rem] text-ink-faint lg:block"><span className="xl:hidden">แตะช่องที่จะพิมพ์ แล้วใช้แป้นนี้</span><span className="hidden xl:inline">พิมพ์ตัวเลขจากคีย์บอร์ดได้ · <kbd className="rounded-md bg-paper-deep px-1.5 font-semibold text-ink-soft">Enter</kbd> ยืนยัน</span></p>
   );
   const needsPad = split || method === "CASH" || (discountOpen && focused === "discount");
-  const kh = discountOpen ? "[--kh:clamp(2.625rem,calc((100dvh-39rem)/4),4.5rem)] max-lg:!gap-1.5" : ""; // the discount row takes room: shorter keys so the confirm button stays on screen
+  const kh = discountOpen ? "[--kh:clamp(2.625rem,calc((100dvh-39rem)/4),4.5rem)] max-lg:!gap-1.5" : "[--kh:clamp(3.125rem,calc((100dvh-34.4rem)/4),4.5rem)]"; // the discount row takes room: shorter keys so the confirm button stays on screen
   const root = `pay relative flex h-full min-h-0 flex-col gap-2.5 overflow-y-auto px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3 [--bh:clamp(2.875rem,calc((100dvh-33rem)/6),3.25rem)] ${kh} lg:px-7 lg:py-5 lg:[--bh:3.75rem] lg:[--kh:4.875rem] xl:[--kh:5.375rem] lowh:max-lg:gap-2 lowh:max-lg:pt-2.5`;
   return (
     <Sheet open page bare dismissible={!pending} onClose={() => !pending && onClose()} title="เก็บเงิน · บูธ">
