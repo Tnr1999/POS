@@ -24,7 +24,12 @@ const EDGE = "shadow-[0_1px_2px_rgb(43_33_26/.07),0_0_0_1px_rgb(43_33_26/.08)]";
  * live copy. If they disagree (a customer added a dish meanwhile, or another device closed the bill) we say so and
  * block payment rather than charge a different amount than the one on screen.
  */
-export function CheckoutSheet({ order, latest, shop, onClose, onPaid, doneLabel = "เสร็จสิ้น" }: { order: BoardOrder; latest: BoardOrder | null; shop: ShopPay; onClose: () => void; onPaid: () => Promise<void>; doneLabel?: string }) {
+export function CheckoutSheet({ order: opened, latest, shop, onClose, onPaid, doneLabel = "เสร็จสิ้น" }: { order: BoardOrder; latest: BoardOrder | null; shop: ShopPay; onClose: () => void; onPaid: () => Promise<void>; doneLabel?: string }) {
+  // The bill changed while this sheet was open (a customer added a dish): show the new bill here, keep what was typed and any split parts.
+  const sumOf = (o: BoardOrder) => o.items.reduce((s, i) => s + i.price * i.qty, 0);
+  const moved = latest !== null && (sumOf(latest) !== sumOf(opened) || latest.items.length !== opened.items.length);
+  const [wasDone, setWasDone] = useState(false);
+  const order = moved && !wasDone ? latest : opened;
   const [method, setMethod] = useState<Method>("CASH");
   const [discountText, setDiscountText] = useState("");
   const [receivedText, setReceivedText] = useState("");
@@ -55,7 +60,7 @@ export function CheckoutSheet({ order, latest, shop, onClose, onPaid, doneLabel 
   const tooMuch = split ? parts.some((p) => p.method === "CASH" && p.received > MAX_CASH_RECEIVED) : method === "CASH" && (received ?? 0) > MAX_CASH_RECEIVED;
   const [tried, setTried] = useState(false); // an earlier press got no answer: the bill may already be closed by us
   const gone = latest === null;
-  const changed = !done && !(tried && gone) && (gone || subtotal !== latest.items.reduce((s, i) => s + i.price * i.qty, 0) || latest.items.length !== order.items.length);
+  const changed = !done && !(tried && gone) && gone;
   const left = remainingOf(t.total, parts);
   const short = changed || badReceived || badDiscount || tooMuch || (split ? (parts.length === 0 && t.total > 0) || left !== 0 : method === "CASH" && (received === null ? t.total : received) < t.total);
   const change = method === "CASH" && received !== null ? received - t.total : 0;
@@ -92,6 +97,7 @@ export function CheckoutSheet({ order, latest, shop, onClose, onPaid, doneLabel 
           if (hit) hit.amount += p.amount; else paid.push({ method: p.method, amount: p.amount });
         }
         doneAt.current = Date.now();
+        setWasDone(true);
         setDone({ orderId: r.orderId, total: r.total, paid, ...(r.change > 0 ? { change: r.change } : {}), ...(r.alreadyPaid && !tried ? { already: true } : {}) });
         await onPaid();
       } catch {
@@ -324,6 +330,11 @@ export function CheckoutSheet({ order, latest, shop, onClose, onPaid, doneLabel 
   );
   const warnEl = (
     <>
+      {moved && !done && (
+        <p role="status" className="rounded-xl bg-mustard-wash px-3 py-2.5 text-sm font-semibold leading-[1.5] text-mustard">
+          ยอดบิลเปลี่ยนเป็น ฿{baht(calcTotals({ lines: order.items, serviceBp: shop.serviceBp }).total)} (เดิม ฿{baht(calcTotals({ lines: opened.items, serviceBp: shop.serviceBp }).total)}) ปรับให้ในหน้านี้แล้ว ส่วนที่รับไว้ในแบ่งจ่ายยังอยู่ · ถ้าลูกค้าโอนยอดเดิมมาแล้ว ให้รับเพิ่มเฉพาะส่วนต่าง หรือคืนส่วนที่เกิน
+        </p>
+      )}
       {tried && gone && !done && <p role="status" className="rounded-xl bg-mustard-wash px-3 py-2.5 text-sm font-semibold text-mustard">กดยืนยันครั้งก่อนไม่ได้รับคำตอบ บิลนี้น่าจะปิดไปแล้ว กดยืนยันอีกครั้งเพื่อตรวจ ระบบไม่คิดเงินซ้ำ</p>}
       {changed && (
         <p role="alert" className="rounded-xl bg-chili-wash px-3 py-2.5 text-sm font-semibold text-chili-deep">
