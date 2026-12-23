@@ -74,9 +74,11 @@ export function BoothPos({ initial, shop, sellerName, staffDeviceNo, takenDevice
   const now = useNow();
   const [paying, setPaying] = useState<number | null>(null); // a counter: each open is a fresh sheet and a fresh submission id
   const [payMode, setPayMode] = useState<"CASH" | "PROMPTPAY" | "SPLIT">("CASH");
-  const openPay = (m: "CASH" | "PROMPTPAY" | "SPLIT" = "CASH") => { setPayMode(m); setPaying((n) => (n ?? 0) + 1); };
+  // The bill is frozen when the pay sheet opens: later stock changes can't change the amount under the cashier's hands.
+  const [snap, setSnap] = useState<{ lines: { menuItemId: string; qty: number; picks: Pick[]; unit: number }[]; bill: { key: string; name: string; qty: number; sum: number }[]; subtotal: number } | null>(null);
   const [phoneCart, setPhoneCart] = useState(false);
   const searchRef = useRef<HTMLInputElement>(null);
+  const [hi, setHi] = useState(-1); // highlighted search result (arrow keys); Enter adds it
   const [bills, setBills] = useState(false);
   const [done, setDone] = useState<Done | null>(null);
   const [cleared, setCleared] = useState<Cart | null>(null); // the cart just cleared, so one tap brings it back
@@ -85,21 +87,32 @@ export function BoothPos({ initial, shop, sellerName, staffDeviceNo, takenDevice
 
   const byId = useMemo(() => new Map(data.items.map((i) => [i.id, i])), [data.items]);
   const boothCatCounts = useMemo(() => { const m: Record<string, number> = {}; for (const i of data.items) if (i.categoryId) m[i.categoryId] = (m[i.categoryId] ?? 0) + 1; return m; }, [data.items]);
-  // Quantities are clamped to what is in stock right now (shared by every line of the same item),
-  // so a sold-out item can't linger in the cart. A line whose options no longer fit the item is dropped.
+  // Quantities are NOT silently lowered when stock drops: a line that no longer fits stays as typed and is flagged, and paying is blocked until staff fix the cart.
+  // A line whose options no longer fit the item is dropped.
   const left = new Map(data.items.map((i) => [i.id, i.trackStock ? Math.max(0, i.stock) : Infinity]));
+  const shortages: { key: string; name: string; left: number }[] = [];
   const lines = Object.entries(cart).flatMap(([key, l]) => {
     const item = byId.get(l.itemId);
     if (!item || l.qty <= 0) return [];
     let opt: { delta: number; label: string };
     try { opt = resolvePicks(item.options, l.picks); } catch { return []; }
-    const qty = Math.min(l.qty, left.get(item.id) ?? 0);
-    if (qty <= 0) return [];
-    left.set(item.id, (left.get(item.id) ?? 0) - qty);
-    return [{ key, item, picks: l.picks, label: opt.label, unit: Math.max(0, item.price + opt.delta), qty }];
+    const avail = left.get(item.id) ?? 0;
+    if (l.qty > avail) shortages.push({ key, name: item.name, left: Number.isFinite(avail) ? avail : 0 });
+    left.set(item.id, avail - Math.min(l.qty, avail));
+    return [{ key, item, picks: l.picks, label: opt.label, unit: Math.max(0, item.price + opt.delta), qty: l.qty }];
   });
+  const openPay = (m: "CASH" | "PROMPTPAY" | "SPLIT" = "CASH") => {
+    if (lines.length === 0 || shortages.length > 0) return;
+    setSnap({
+      lines: lines.map((l) => ({ menuItemId: l.item.id, qty: l.qty, picks: l.picks, unit: l.unit })),
+      bill: lines.map((l) => ({ key: l.key, name: l.item.name + (l.label ? ` · ${l.label}` : ""), qty: l.qty, sum: l.unit * l.qty })),
+      subtotal: lines.reduce((n, l) => n + l.unit * l.qty, 0),
+    });
+    setPayMode(m); setPaying((n) => (n ?? 0) + 1);
+  };
   const count = lines.reduce((s, l) => s + l.qty, 0);
-  const subtotal = lines.reduce((s, l) => s + l.unit * l.qty, 0);
+  // what the frozen bill needs against what is on the shelf right now (checked while the pay sheet is open)
+  const snapShort = snap ? [...snap.lines.reduce((m, l) => m.set(l.menuItemId, (m.get(l.menuItemId) ?? 0) + l.qty), new Map<string, number>())].flatMap(([id, need]) => { const it = byId.get(id); return it && it.trackStock && need > Math.max(0, it.stock) ? [{ name: it.name, left: Math.max(0, it.stock) }] : []; }) : [];
   const totals = calcTotals({ lines: lines.map((l) => ({ price: l.unit, qty: l.qty })), serviceBp: shop.serviceBp });
 
   // Desktop keyboard: "/" search, F1 cash, F2 transfer, F3 split, P receipt on the done screen. Ignored while typing in a field or while a sheet is open.
@@ -109,15 +122,18 @@ export function BoothPos({ initial, shop, sellerName, staffDeviceNo, takenDevice
       const el = e.target as HTMLElement | null;
       const typing = !!el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT" || el.isContentEditable);
       if (done) {
-        if ((e.key === "p" || e.key === "P") && !typing && !done.offline) { window.open(`/receipt/${done.orderId}?print=1`, "_blank", "noopener"); e.preventDefault(); }
+        if (e.code === "KeyP" && !e.repeat && !e.isComposing && !typing && !done.offline) { window.open(`/receipt/${done.orderId}?print=1`, "_blank", "noopener"); e.preventDefault(); }
         return;
       }
       if (paying !== null || phoneCart || bills || choosing || voiding) return;
-      if (e.key === "/" && !typing) { e.preventDefault(); searchRef.current?.focus(); return; }
-      if (typing || count === 0) return;
-      if (e.key === "F1") { e.preventDefault(); openPay("CASH"); }
-      else if (e.key === "F2") { e.preventDefault(); openPay("PROMPTPAY"); }
-      else if (e.key === "F3") { e.preventDefault(); openPay("SPLIT"); }
+      // F-keys work even while typing in search; "/" is matched by physical key so it also works on a Thai keyboard layout
+      if (e.key === "F1" || e.key === "F2" || e.key === "F3") {
+        e.preventDefault();
+        if (e.repeat || count === 0) return;
+        openPay(e.key === "F1" ? "CASH" : e.key === "F2" ? "PROMPTPAY" : "SPLIT");
+        return;
+      }
+      if (e.code === "Slash" && !e.shiftKey && !typing) { e.preventDefault(); searchRef.current?.focus(); }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -126,6 +142,7 @@ export function BoothPos({ initial, shop, sellerName, staffDeviceNo, takenDevice
   const needle = q.trim().toLowerCase();
   const lowItems = data.items.filter((i) => i.trackStock && isLow(i.stock)).sort((a, b) => a.stock - b.stock);
   const shown = data.items.filter((i) => (cat === "all" || i.categoryId === cat) && (!needle || i.name.toLowerCase().includes(needle)));
+  const selectable = shown.filter((i) => !(i.trackStock && i.stock <= 0));
   const addLine = (itemId: string, picks: Pick[]) => {
     setCleared(null);
     const key = lineKey(itemId, picks);
@@ -136,7 +153,7 @@ export function BoothPos({ initial, shop, sellerName, staffDeviceNo, takenDevice
   const inCart = (id: string) => lines.filter((l) => l.item.id === id).reduce((s, l) => s + l.qty, 0);
 
   const cartBody = (
-    <CartBody lines={lines} totals={totals} shop={shop} nextQueue={data.nextQueue} count={count} onQty={setQty} onClear={() => { setCleared(cart); setCart({}); }} undo={cleared ? () => { setCart(cleared); setCleared(null); } : undefined} onPay={(m) => { setPhoneCart(false); openPay(m); }} recent={data.recent} />
+    <CartBody lines={lines} totals={totals} shop={shop} nextQueue={data.nextQueue} count={count} onQty={setQty} onClear={() => { setCleared(cart); setCart({}); }} undo={cleared ? () => { setCart(cleared); setCleared(null); } : undefined} onPay={(m) => { setPhoneCart(false); openPay(m); }} recent={data.recent} shortages={shortages} />
   );
 
   return (
@@ -173,10 +190,16 @@ export function BoothPos({ initial, shop, sellerName, staffDeviceNo, takenDevice
           <div className="mt-3 flex flex-wrap items-center gap-2">
             <div className="relative min-w-0 flex-1 basis-36">
               <IconSearch width={20} height={20} aria-hidden="true" className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-ink-faint" />
-              <input className="field !rounded-[14px] !border-line !pl-12 lg:!pr-12" ref={searchRef} type="search" placeholder="ค้นหาเมนู…" aria-label="ค้นหาเมนู" value={q} onChange={(e) => setQ(e.target.value)}
+              <input className="field !rounded-[14px] !border-line !pl-12 lg:!pr-12" ref={searchRef} type="search" placeholder="ค้นหาเมนู…" aria-label="ค้นหาเมนู" value={q} onChange={(e) => { setQ(e.target.value); setHi(-1); }}
                 onKeyDown={(e) => {
-                  if (e.key === "Enter") { e.preventDefault(); const first = shown.find((i) => !(i.trackStock && i.stock <= 0)); if (first) add(first.id); }
-                  else if (e.key === "Escape" && q) { e.preventDefault(); setQ(""); }
+                  if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); const n = selectable.length; if (n) setHi((h) => (e.key === "ArrowDown" ? (h + 1) % n : (h <= 0 ? n - 1 : h - 1))); return; }
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    if (e.repeat || e.nativeEvent.isComposing || !needle) return; // empty box does nothing; holding Enter or a Thai IME confirm doesn't add
+                    const pick = hi >= 0 ? selectable[hi] : selectable.length === 1 ? selectable[0] : undefined;
+                    if (window.matchMedia("(pointer: coarse)").matches) { searchRef.current?.blur(); return; } // touch screens: just close the keyboard
+                    if (pick) { add(pick.id); setQ(""); setHi(-1); }
+                  } else if (e.key === "Escape" && q) { e.preventDefault(); setQ(""); setHi(-1); }
                 }} />
               <kbd aria-hidden="true" className="pointer-events-none absolute right-3 top-1/2 hidden -translate-y-1/2 rounded-md bg-paper-deep px-2 py-0.5 text-xs font-semibold text-ink-faint lg:block">/</kbd>
             </div>
@@ -196,7 +219,7 @@ export function BoothPos({ initial, shop, sellerName, staffDeviceNo, takenDevice
               {shown.map((it) => {
                 const n = inCart(it.id);
                 return (
-                  <li key={it.id}>
+                  <li key={it.id} className={hi >= 0 && selectable[hi]?.id === it.id ? "rounded-[18px] ring-2 ring-ink ring-offset-2 ring-offset-paper" : undefined}>
                     <BoothTile item={it} categories={data.categories} qty={n} hint={it.options.length > 0 ? "เลือกตัวเลือกได้" : undefined} maxed={it.trackStock && n >= it.stock} onAdd={() => add(it.id)} />
                   </li>
                 );
@@ -221,8 +244,8 @@ export function BoothPos({ initial, shop, sellerName, staffDeviceNo, takenDevice
           <IconBag width={26} height={26} aria-hidden="true" />
           <span key={count} className="num pop absolute -right-1.5 -top-1.5 min-w-[1.625rem] whitespace-nowrap rounded-full bg-brand px-1.5 text-center text-sm font-bold leading-[1.625rem] text-onbrand" aria-hidden="true">{count}</span>
         </button>
-        <button className="flex min-h-16 min-w-0 flex-1 items-center justify-between gap-3 rounded-[18px] bg-brand px-5 text-lg font-bold leading-[1.4] text-onbrand transition-[transform] duration-100 active:scale-[.98] motion-reduce:transition-none" onClick={() => openPay("CASH")}>
-          <span className="whitespace-nowrap">เก็บเงิน</span>
+        <button className="flex min-h-16 min-w-0 flex-1 items-center justify-between gap-3 rounded-[18px] bg-brand px-5 text-lg font-bold leading-[1.4] text-onbrand transition-[transform] duration-100 active:scale-[.98] motion-reduce:transition-none" onClick={() => (shortages.length > 0 ? setPhoneCart(true) : openPay("CASH"))}>
+          <span className="whitespace-nowrap">{shortages.length > 0 ? "ของไม่พอ ดูตะกร้า" : "เก็บเงิน"}</span>
           <span key={totals.total} className="num rise whitespace-nowrap text-2xl leading-[1.1]">฿{baht(totals.total)}</span>
         </button>
       </div>
@@ -231,7 +254,7 @@ export function BoothPos({ initial, shop, sellerName, staffDeviceNo, takenDevice
         <div className="-mx-4 -my-4 flex min-h-[50vh] flex-col">{cartBody}</div>
       </Sheet>
 
-      {paying !== null && (
+      {paying !== null && snap && (
         <PaySheet
           key={paying}
           initialMode={payMode}
@@ -239,9 +262,10 @@ export function BoothPos({ initial, shop, sellerName, staffDeviceNo, takenDevice
           deviceNo={offline.deviceNo}
           setDeviceNo={offline.setDeviceNo}
           takenDeviceNos={staffDeviceNo === null ? takenDeviceNos : []}
-          lines={lines.map((l) => ({ menuItemId: l.item.id, qty: l.qty, picks: l.picks, unit: l.unit }))}
-          bill={lines.map((l) => ({ key: l.key, name: l.item.name + (l.label ? ` · ${l.label}` : ""), qty: l.qty, sum: l.unit * l.qty }))}
-          subtotal={subtotal}
+          lines={snap.lines}
+          bill={snap.bill}
+          subtotal={snap.subtotal}
+          stockShort={snapShort}
           shop={shop}
           onClose={() => setPaying(null)}
           onSold={async (r) => { setCart({}); setCleared(null); setPaying(null); setDone(r); await refresh(); }}
@@ -305,10 +329,11 @@ export function BoothPos({ initial, shop, sellerName, staffDeviceNo, takenDevice
   );
 }
 
-function CartBody({ lines, totals, shop, nextQueue, count, onQty, onClear, onPay, undo, recent }: {
+function CartBody({ lines, totals, shop, nextQueue, count, onQty, onClear, onPay, undo, recent, shortages }: {
   lines: { key: string; item: { id: string; name: string; trackStock: boolean; stock: number }; label: string; unit: number; qty: number }[];
   totals: { subtotal: number; discount: number; serviceAmount: number; total: number };
   shop: ShopPay; nextQueue: string; count: number; onQty: (key: string, n: number) => void; onClear: () => void; onPay: (m: "CASH" | "PROMPTPAY" | "SPLIT") => void; undo?: () => void;
+  shortages: { key: string; name: string; left: number }[];
   recent: { id: string; label: string; total: number; paidAt: string | Date; method?: string | null }[];
 }) {
   const pct = (bp: number) => `${bp / 100}`;
@@ -335,6 +360,7 @@ function CartBody({ lines, totals, shop, nextQueue, count, onQty, onClear, onPay
               <span className="block break-words font-medium leading-[1.5] [overflow-wrap:anywhere]">{item.name}</span>
               {label && <span className="block break-words text-sm leading-[1.5] text-ink-soft [overflow-wrap:anywhere]">{label}</span>}
               <span className="num block whitespace-nowrap text-[0.8125rem] leading-[1.6] text-ink-soft">฿{baht(unit)} × {qty} = ฿{baht(unit * qty)}</span>
+              {shortages.some((x) => x.key === key) && <span role="alert" className="block text-sm font-semibold leading-[1.5] text-chili">{(shortages.find((x) => x.key === key)?.left ?? 0) > 0 ? `เหลือ ${shortages.find((x) => x.key === key)?.left} ชิ้น ลดจำนวนก่อนเก็บเงิน` : "หมดแล้ว เอาออกจากตะกร้าก่อนเก็บเงิน"}</span>}
             </span>
             <Stepper value={qty} onChange={(n) => onQty(key, n)} max={item.trackStock ? item.stock : 99} label={label ? `${item.name} ${label}` : item.name} />
           </li>
@@ -352,10 +378,10 @@ function CartBody({ lines, totals, shop, nextQueue, count, onQty, onClear, onPay
           <span className="num display text-4xl font-bold leading-none">฿{baht(totals.total)}</span>
         </div>
         <div className="grid grid-cols-2 gap-2.5">
-          <button className="btn btn-brand btn-lg !px-2 whitespace-nowrap" onClick={() => onPay("CASH")} disabled={count === 0}>รับเงินสด<kbd aria-hidden="true" className="ml-2 hidden rounded-md bg-black/15 px-1.5 text-xs font-semibold lg:inline">F1</kbd></button>
-          <button className="btn btn-brand btn-lg !px-2 whitespace-nowrap" onClick={() => onPay("PROMPTPAY")} disabled={count === 0}>รับโอน<kbd aria-hidden="true" className="ml-2 hidden rounded-md bg-black/15 px-1.5 text-xs font-semibold lg:inline">F2</kbd></button>
+          <button className="btn btn-brand btn-lg !px-2 whitespace-nowrap" onClick={() => onPay("CASH")} disabled={count === 0 || shortages.length > 0}>รับเงินสด<kbd aria-hidden="true" className="ml-2 hidden rounded-md bg-black/15 px-1.5 text-xs font-semibold lg:inline">F1</kbd></button>
+          <button className="btn btn-brand btn-lg !px-2 whitespace-nowrap" onClick={() => onPay("PROMPTPAY")} disabled={count === 0 || shortages.length > 0}>รับโอน<kbd aria-hidden="true" className="ml-2 hidden rounded-md bg-black/15 px-1.5 text-xs font-semibold lg:inline">F2</kbd></button>
         </div>
-        <button className="mx-auto mt-1 flex min-h-11 items-center whitespace-nowrap px-2 text-base font-semibold text-accent-deep underline underline-offset-2 disabled:opacity-50" onClick={() => onPay("SPLIT")} disabled={count === 0}>แบ่งจ่าย / หารบิล<kbd aria-hidden="true" className="ml-2 hidden rounded-md bg-paper-deep px-1.5 text-xs font-semibold text-ink-faint no-underline lg:inline">F3</kbd></button>
+        <button className="mx-auto mt-1 flex min-h-11 items-center whitespace-nowrap px-2 text-base font-semibold text-accent-deep underline underline-offset-2 disabled:opacity-50" onClick={() => onPay("SPLIT")} disabled={count === 0 || shortages.length > 0}>แบ่งจ่าย / หารบิล<kbd aria-hidden="true" className="ml-2 hidden rounded-md bg-paper-deep px-1.5 text-xs font-semibold text-ink-faint no-underline lg:inline">F3</kbd></button>
         <p className="mt-1 text-center text-sm text-ink-faint">ไม่มีส่งครัว ตัดแล้วขึ้นได้เลย</p>
       </div>
       {recent.length > 0 && (
@@ -427,10 +453,10 @@ function DoneScreen({ done, onNext }: { done: Done; onNext: () => void }) {
   );
 }
 
-function PaySheet({ initialMode, boothId, deviceNo, setDeviceNo, takenDeviceNos, lines, bill, subtotal, shop, onClose, onSold, onFail, saveOffline }: {
+function PaySheet({ initialMode, stockShort, boothId, deviceNo, setDeviceNo, takenDeviceNos, lines, bill, subtotal, shop, onClose, onSold, onFail, saveOffline }: {
   deviceNo: number | null; setDeviceNo: (n: number) => void; takenDeviceNos: number[];
   saveOffline: (sale: Omit<OfflineSale, "ticket" | "state" | "boothId">, device: number, day: string) => string | null;
-  initialMode: "CASH" | "PROMPTPAY" | "SPLIT"; boothId: string; lines: { menuItemId: string; qty: number; picks: Pick[]; unit: number }[]; subtotal: number; shop: ShopPay;
+  initialMode: "CASH" | "PROMPTPAY" | "SPLIT"; stockShort: { name: string; left: number }[]; boothId: string; lines: { menuItemId: string; qty: number; picks: Pick[]; unit: number }[]; subtotal: number; shop: ShopPay;
   bill: { key: string; name: string; qty: number; sum: number }[];
   onClose: () => void; onSold: (r: Done) => Promise<void>; onFail: () => Promise<void>;
 }) {
@@ -448,6 +474,8 @@ function PaySheet({ initialMode, boothId, deviceNo, setDeviceNo, takenDeviceNos,
   const [focused, setFocused] = useState<"received" | "discount">("received");
   const target = discountOpen ? focused : "received";
   const activeRing = (f: "received" | "discount") => (discountOpen && target === f ? " !border-brand ring-2 ring-brand/40" : "");
+  // typing digits works at once: the "received" field is focused when the sheet opens (the on-screen keypad stays; no system keyboard because the field is inputMode=none)
+  useEffect(() => { if (!split && method === "CASH") document.getElementById("received")?.focus({ preventScroll: true }); }, [split, method]);
   // One id per opening of this sheet: if the response is lost and the button is pressed again, the server returns the same sale.
   const [submissionId] = useState(() => crypto.randomUUID());
 
@@ -459,7 +487,7 @@ function PaySheet({ initialMode, boothId, deviceNo, setDeviceNo, takenDeviceNos,
   );
   const received = receivedText === "" ? null : parseBaht(receivedText);
   const tooMuch = (split ? parts.some((p) => p.method === "CASH" && (p.received ?? 0) > MAX_CASH_RECEIVED) : method === "CASH" && (received ?? 0) > MAX_CASH_RECEIVED);
-  const short = tooMuch || (split ? parts.length === 0 || remainingOf(t.total, parts) !== 0 : method === "CASH" && (received === null ? t.total : received) < t.total);
+  const short = stockShort.length > 0 || tooMuch || (split ? parts.length === 0 || remainingOf(t.total, parts) !== 0 : method === "CASH" && (received === null ? t.total : received) < t.total);
   const change = method === "CASH" && received !== null ? received - t.total : 0;
   const payload = method === "PROMPTPAY" && shop.promptPayId ? promptPayPayload(shop.promptPayId, t.total) : null;
 
@@ -607,6 +635,12 @@ function PaySheet({ initialMode, boothId, deviceNo, setDeviceNo, takenDeviceNos,
             </div>
           )}
 
+          {stockShort.length > 0 && (
+            <div role="alert" className="rounded-xl bg-chili-wash px-3 py-2.5 text-sm font-semibold text-chili-deep">
+              ของไม่พอแล้ว: {stockShort.map((x) => `${x.name} เหลือ ${x.left}`).join(" · ")}
+              <button type="button" className="btn btn-sm mt-2 block w-full" onClick={onClose}>กลับไปแก้ตะกร้า</button>
+            </div>
+          )}
           {error && <p role="alert" className="font-bold text-chili-deep">{error}</p>}
           {tooMuch && <p role="alert" className="text-center text-sm font-semibold text-chili-deep">เงินที่รับมากเกินไป (สูงสุด ฿{baht(MAX_CASH_RECEIVED)}) ตรวจจำนวนเงินอีกครั้ง</p>}
           {deviceNo === null && (
