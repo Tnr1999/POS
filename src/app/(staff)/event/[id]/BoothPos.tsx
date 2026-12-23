@@ -74,6 +74,8 @@ export function BoothPos({ initial, shop, sellerName, staffDeviceNo, takenDevice
   const [cat, setCat] = useState("all");
   const [q, setQ] = useState("");
   const now = useNow();
+  // A sale whose answer never came back keeps its id until we know the result, even if the sheet is closed and opened again (otherwise the retry makes a second bill).
+  const unsettled = useRef<{ fp: string; id: string } | null>(null);
   const [paying, setPaying] = useState<number | null>(null); // a counter: each open is a fresh sheet and a fresh submission id
   const [payMode, setPayMode] = useState<"CASH" | "PROMPTPAY" | "SPLIT">("CASH");
   // The bill is frozen when the pay sheet opens: later stock changes can't change the amount under the cashier's hands.
@@ -267,6 +269,7 @@ export function BoothPos({ initial, shop, sellerName, staffDeviceNo, takenDevice
       {paying !== null && snap && (
         <PaySheet
           key={paying}
+          unsettled={unsettled}
           initialMode={payMode}
           boothId={data.booth.id}
           boothName={data.booth.name}
@@ -279,7 +282,7 @@ export function BoothPos({ initial, shop, sellerName, staffDeviceNo, takenDevice
           issues={snapIssues}
           shop={shop}
           onClose={() => setPaying(null)}
-          onSold={async (r) => { setCart({}); setCleared(null); setPaying(null); setDone({ ...r, bill: snap.bill }); await refresh(); }}
+          onSold={async (r) => { unsettled.current = null; setCart({}); setCleared(null); setPaying(null); setDone({ ...r, bill: snap.bill }); await refresh(); }}
           onFail={async () => { await refresh(); }}
           saveOffline={offline.enqueue}
         />
@@ -395,6 +398,8 @@ function CartBody({ lines, totals, shop, nextQueue, count, onQty, onClear, onPay
 /** Full screen after a sale: the queue number is what staff call out, so it is the biggest thing on screen. */
 function DoneScreen({ done, onNext }: { done: Done; onNext: () => void }) {
   const [at] = useState(() => clock(new Date()));
+  const [born] = useState(() => Date.now());
+  const next = () => { if (Date.now() - born < 600) return; onNext(); }; // an Enter still held from the pay screen must not close this at once
   const shown = baht(done.total).length + 1; // "฿125,450" counts 8: up to 8 the big size, longer steps down, never wraps
   const cashPaid = done.paid.filter((p) => p.method === "CASH").reduce((n, p) => n + p.amount, 0);
   const received = cashPaid + done.change;
@@ -434,7 +439,7 @@ function DoneScreen({ done, onNext }: { done: Done; onNext: () => void }) {
         {done.offline && <p className="mt-3 rounded-xl bg-mustard-wash px-4 py-2.5 text-sm font-medium leading-normal">ออฟไลน์อยู่ — บิลนี้รออยู่ในเครื่อง ส่งของให้ลูกค้าได้เลย เรียกลูกค้าด้วยเลขนี้ตลอด ไม่ต้องแปลงเป็นเลขอื่นเมื่อสัญญาณกลับมา</p>}
         <div className="mt-6 flex gap-3">
           {!done.offline && <a className="btn btn-lg flex-1" href={`/receipt/${done.orderId}?print=1`} target="_blank" rel="noopener"><IconPrint width={20} height={20} aria-hidden="true" /> ใบเสร็จ<kbd aria-hidden="true" className="ml-2 hidden rounded-md bg-paper-deep px-1.5 text-xs font-semibold text-ink-soft lg:inline">P</kbd></a>}
-          <button className="btn btn-brand btn-lg flex-[1.4]" onClick={onNext} autoFocus>ขายต่อ<kbd aria-hidden="true" className="ml-2 hidden rounded-md bg-black/15 px-1.5 text-xs font-semibold lg:inline">↵</kbd></button>
+          <button className="btn btn-brand btn-lg flex-[1.4]" onClick={next} onKeyDown={(e) => { if (e.repeat) e.preventDefault(); }} autoFocus>ขายต่อ<kbd aria-hidden="true" className="ml-2 hidden rounded-md bg-black/15 px-1.5 text-xs font-semibold lg:inline">↵</kbd></button>
         </div>
       </div>
       {done.bill && done.bill.length > 0 && (
@@ -456,7 +461,8 @@ function DoneScreen({ done, onNext }: { done: Done; onNext: () => void }) {
   );
 }
 
-function PaySheet({ initialMode, issues, boothId, boothName, deviceNo, setDeviceNo, takenDeviceNos, lines, bill, subtotal, shop, onClose, onSold, onFail, saveOffline }: {
+function PaySheet({ unsettled, initialMode, issues, boothId, boothName, deviceNo, setDeviceNo, takenDeviceNos, lines, bill, subtotal, shop, onClose, onSold, onFail, saveOffline }: {
+  unsettled: { current: { fp: string; id: string } | null };
   deviceNo: number | null; setDeviceNo: (n: number) => void; takenDeviceNos: number[];
   saveOffline: (sale: Omit<OfflineSale, "ticket" | "state" | "boothId">, device: number, day: string) => string | null;
   initialMode: "CASH" | "PROMPTPAY" | "SPLIT"; issues: string[]; boothId: string; boothName: string; lines: { menuItemId: string; qty: number; picks: Pick[]; unit: number }[]; subtotal: number; shop: ShopPay;
@@ -477,12 +483,14 @@ function PaySheet({ initialMode, issues, boothId, boothName, deviceNo, setDevice
   const [focused, setFocused] = useState<"received" | "discount">("received");
   const [splitText, setSplitText] = useState("");
   const wide = useSyncExternalStore((cb) => { const m = window.matchMedia("(min-width: 1024px)"); m.addEventListener("change", cb); return () => m.removeEventListener("change", cb); }, () => window.matchMedia("(min-width: 1024px)").matches, () => false);
-  const target: "received" | "discount" | "split" = split ? "split" : discountOpen ? focused : "received";
+  const target: "received" | "discount" | "split" = discountOpen && focused === "discount" ? "discount" : split ? "split" : "received";
   // typing digits works at once: the amount field is focused when the sheet opens (the on-screen pad stays; no system keyboard because the field is inputMode=none)
-  useEffect(() => { document.getElementById(split ? "split-amount" : method === "CASH" ? "received" : "x")?.focus({ preventScroll: true }); }, [split, method]);
+  useEffect(() => { document.getElementById(target === "discount" ? "discount" : target === "split" ? "split-amount" : method === "CASH" ? "received" : "x")?.focus({ preventScroll: true }); }, [target, method, discountOpen, parts.length]);
   // One id per opening of this sheet: if the response is lost and the button is pressed again, the server returns the same sale.
-  const [submissionId] = useState(() => crypto.randomUUID());
+  const fp = JSON.stringify(lines);
+  const [submissionId] = useState(() => (unsettled.current?.fp === fp ? unsettled.current.id : crypto.randomUUID()));
 
+  const badDiscount = discountText !== "" && parseBaht(discountText) === null;
   const typedDiscount = parseBaht(discountText || "0") ?? 0;
   const discount = Math.min(typedDiscount, subtotal);
   const t = useMemo(
@@ -494,7 +502,7 @@ function PaySheet({ initialMode, issues, boothId, boothName, deviceNo, setDevice
   const [maybeSent, setMaybeSent] = useState(false); // an answer never arrived: the sale may exist, so only a retry with the same id is safe
   const blocked = !pending && !maybeSent && issues.length > 0; // while our own sale is being saved (or may have been) stock/price moves are our own doing
   const badReceived = !split && method === "CASH" && receivedText !== "" && parseBaht(receivedText) === null;
-  const short = blocked || badReceived || tooMuch || (split ? parts.length === 0 || remainingOf(t.total, parts) !== 0 : method === "CASH" && (received === null ? t.total : received) < t.total);
+  const short = blocked || badReceived || badDiscount || tooMuch || (split ? (parts.length === 0 && t.total > 0) || remainingOf(t.total, parts) !== 0 : method === "CASH" && (received === null ? t.total : received) < t.total);
   const change = method === "CASH" && received !== null ? received - t.total : 0;
   const payload = method === "PROMPTPAY" && shop.promptPayId ? promptPayPayload(shop.promptPayId, t.total) : null;
 
@@ -523,6 +531,7 @@ function PaySheet({ initialMode, issues, boothId, boothName, deviceNo, setDevice
       }
       if (r === null) {
         setMaybeSent(true);
+        unsettled.current = { fp, id: submissionId };
         // Offline: keep the sale on this device. Goods are handed over now; the real queue number comes when it is sent.
         const cashChange = !split && method === "CASH" ? Math.max(0, (received ?? t.total) - t.total) : split ? parts.reduce((s, p) => s + (p.method === "CASH" ? Math.max(0, (p.received ?? p.amount) - p.amount) : 0), 0) : 0;
         const day = new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 10);
@@ -536,7 +545,7 @@ function PaySheet({ initialMode, issues, boothId, boothName, deviceNo, setDevice
         await onSold({ orderId: "", queueLabel: ticket, total: t.total, change: cashChange, paid: paidOf, offline: true });
         return;
       }
-      if (!r.ok) { setError(r.error); await onFail(); return; }
+      if (!r.ok) { unsettled.current = null; setError(r.error); await onFail(); return; }
       await onSold({ orderId: r.orderId, queueLabel: r.queueLabel, total: r.total, change: r.change, paid: paidOf });
      } finally { busy.current = false; }
     });
@@ -612,7 +621,7 @@ function PaySheet({ initialMode, issues, boothId, boothName, deviceNo, setDevice
   );
   const discountToggle = (
     <button type="button" aria-expanded={discountOpen} onClick={() => { setDiscountOpen((o) => !o); setFocused("discount"); }} className={`inline-flex min-h-11 shrink-0 items-center gap-1.5 whitespace-nowrap px-1 text-[0.9375rem] font-semibold text-accent-deep ${wide ? "-ml-1" : ""}`}>
-      {t.discount > 0 || discountOpen ? <PayIconPencil /> : <PayIconPlus />}{t.discount > 0 ? `ส่วนลด −฿${baht(t.discount)}` : discountOpen ? "ส่วนลด" : "ใส่ส่วนลด"}
+      {t.discount > 0 || discountOpen ? <PayIconPencil /> : <PayIconPlus />}{t.discount > 0 ? `ส่วนลด −฿${baht(t.discount)}` : discountOpen ? "ปิดส่วนลด" : "ใส่ส่วนลด"}
     </button>
   );
   const discountRow = discountOpen && (
@@ -620,7 +629,7 @@ function PaySheet({ initialMode, issues, boothId, boothName, deviceNo, setDevice
       <label htmlFor="discount" className="whitespace-nowrap text-[0.9375rem] font-semibold">ส่วนลด</label>
       <div className={`flex min-h-11 min-w-0 flex-1 items-center justify-end gap-1 rounded-[10px] bg-slip px-3 text-[1.375rem] font-bold ${target === "discount" ? "shadow-[inset_0_0_0_2px_var(--color-brand)]" : ""}`}>
         <span aria-hidden="true">฿</span>
-        <input id="discount" className="num w-full min-w-0 bg-transparent text-right !outline-none" inputMode="none" onFocus={() => setFocused("discount")} placeholder="0" value={discountText} onChange={(e) => setDiscountText(e.target.value)} aria-invalid={parseBaht(discountText || "0") === null} />
+        <input id="discount" className="num w-full min-w-0 bg-transparent text-right !outline-none" inputMode="none" onFocus={() => setFocused("discount")} placeholder="พิมพ์ยอดส่วนลด" value={discountText} onChange={(e) => setDiscountText(e.target.value)} aria-invalid={parseBaht(discountText || "0") === null} />
       </div>
       <button type="button" className="min-h-11 whitespace-nowrap px-2 text-sm font-semibold text-accent-deep" onClick={() => { setDiscountText(""); setDiscountOpen(false); setFocused("received"); }}>เอาออก</button>
     </div>
@@ -635,8 +644,8 @@ function PaySheet({ initialMode, issues, boothId, boothName, deviceNo, setDevice
     </div>
   );
   const SEG = [
-    { id: "CASH", label: "เงินสด", icon: <PayIconCash />, on: !split && method === "CASH", go: () => { setSplit(false); setMethod("CASH"); } },
-    { id: "PROMPTPAY", label: "พร้อมเพย์", icon: <IconQr width={20} height={20} aria-hidden="true" />, on: !split && method === "PROMPTPAY", go: () => { setSplit(false); setMethod("PROMPTPAY"); } },
+    { id: "CASH", label: "เงินสด", icon: <PayIconCash />, on: !split && method === "CASH", go: () => { if (split && parts.length > 0 && !window.confirm("ยกเลิกยอดที่รับไว้แล้วในโหมดแบ่งจ่าย?")) return; setSplit(false); setParts([]); setSplitText(""); setMethod("CASH"); } },
+    { id: "PROMPTPAY", label: "พร้อมเพย์", icon: <IconQr width={20} height={20} aria-hidden="true" />, on: !split && method === "PROMPTPAY", go: () => { if (split && parts.length > 0 && !window.confirm("ยกเลิกยอดที่รับไว้แล้วในโหมดแบ่งจ่าย?")) return; setSplit(false); setParts([]); setSplitText(""); setMethod("PROMPTPAY"); } },
     { id: "SPLIT", label: "แบ่งจ่าย", icon: <PayIconSplit />, on: split, go: () => { if (!split) { setSplit(true); setParts([]); setSplitText(""); } } },
   ];
   const segEl = (
@@ -655,7 +664,7 @@ function PaySheet({ initialMode, issues, boothId, boothName, deviceNo, setDevice
         <label htmlFor="received" className={`${kcls} text-ink-soft`}>รับมา</label>
         {clearBtn(() => { setReceivedText(""); document.getElementById("received")?.focus({ preventScroll: true }); })}
         <div className="flex items-baseline justify-end gap-0.5">
-          <input id="received" className={field} inputMode="none" autoComplete="off" onFocus={() => setFocused("received")} placeholder="ไม่กรอก = รับพอดี" value={receivedText === "" ? "" : `฿${fmt(receivedText)}`} onChange={(e) => setReceivedText(e.target.value.replace(/[,฿\s]/g, ""))} aria-invalid={receivedText !== "" && received === null} />
+          <input id="received" className={field} inputMode="none" autoComplete="off" onFocus={() => setFocused("received")} placeholder="เว้นว่าง = รับพอดี" value={receivedText === "" ? "" : `฿${fmt(receivedText)}`} onChange={(e) => setReceivedText(e.target.value.replace(/[,฿\s]/g, ""))} aria-invalid={receivedText !== "" && received === null} />
         </div>
       </div>
       <div className={`${cell} ${change > 0 ? "bg-mustard-wash text-mustard" : cashShort ? "bg-chili-wash text-chili" : "bg-paper-deep text-ink-soft"}`}>
@@ -675,7 +684,7 @@ function PaySheet({ initialMode, issues, boothId, boothName, deviceNo, setDevice
       )}
     </div>
   );
-  const notesEl = <PayNotes wide={wide} onExact={() => setReceivedText(String(t.total / 100))} onAdd={(v) => setReceivedText(String(((received ?? 0) + v) / 100))} />;
+  const notesEl = <PayNotes wide={wide} onExact={() => { setFocused("received"); setReceivedText(String(t.total / 100)); }} onAdd={(v) => { setFocused("received"); setReceivedText(String(((received ?? 0) + v) / 100)); }} />;
 
   // split bill: what was received, what is left, this person's share
   const splitEl = (
@@ -691,7 +700,7 @@ function PaySheet({ initialMode, issues, boothId, boothName, deviceNo, setDevice
             <label htmlFor="split-amount" className={`${kcls} text-ink-soft`}>คนนี้จ่าย</label>
             {clearBtn(() => { setSplitText(""); document.getElementById("split-amount")?.focus({ preventScroll: true }); })}
             <div className="flex items-baseline justify-end gap-0.5">
-              <input id="split-amount" className={field} inputMode="none" autoComplete="off" placeholder={`เหลือ ${baht(left)}`} value={splitText === "" ? "" : `฿${fmt(splitText)}`} onChange={(e) => setSplitText(e.target.value.replace(/[,฿\s]/g, ""))} aria-invalid={splitBad} />
+              <input id="split-amount" className={field} inputMode="none" autoComplete="off" onFocus={() => setFocused("received")} placeholder={`เว้นว่าง = ฿${baht(left)}`} value={splitText === "" ? "" : `฿${fmt(splitText)}`} onChange={(e) => setSplitText(e.target.value.replace(/[,฿\s]/g, ""))} aria-invalid={splitBad} />
             </div>
           </div>
         )}
@@ -700,11 +709,12 @@ function PaySheet({ initialMode, issues, boothId, boothName, deviceNo, setDevice
       {left > 0 && (
         <div role="group" aria-label="หารเท่ากัน" className="flex flex-wrap items-center gap-1.5">
           <span className="mr-1 text-sm font-semibold text-ink-soft">หารเท่า</span>
-          {[2, 3, 4, 5].map((n) => (
+          {[2, 3, 4].map((n) => (
             <button key={n} type="button" aria-label={`หาร ${n} คน`} onMouseDown={keep} onClick={() => setSplitText(String(Math.ceil(t.total / n) / 100))} className="num inline-flex min-h-11 items-center gap-1 whitespace-nowrap rounded-full bg-slip px-3.5 text-[0.9375rem] shadow-[0_1px_2px_rgb(43_33_26/.07),0_0_0_1px_rgb(43_33_26/.08)]"><b>{n}</b> คน</button>
           ))}
         </div>
       )}
+      {left > 0 && used.has("CASH") && used.has("PROMPTPAY") && <p role="alert" className="text-sm font-semibold text-chili-deep">ใช้ครบทั้งสองวิธีแล้วแต่ยังเหลือ ฿{baht(left)} — ลบรายการที่รับไว้ แล้วเพิ่มใหม่ให้ยอดครบ</p>}
       {parts.some((x) => x.received > x.amount) && <p className="num text-sm text-ink-soft">เงินทอนรวม <b className="text-herb">฿{baht(parts.reduce((n, x) => n + (x.received - x.amount), 0))}</b></p>}
     </div>
   );
@@ -742,6 +752,7 @@ function PaySheet({ initialMode, issues, boothId, boothName, deviceNo, setDevice
     <>
       {t.total === 0 && <p role="alert" className="text-center text-sm font-semibold text-chili-deep">ยอดสุทธิ ฿0 — เท่ากับไม่คิดเงิน ตรวจให้แน่ใจก่อนยืนยัน</p>}
       {typedDiscount > subtotal && <p role="alert" className="text-sm font-semibold text-chili-deep">ส่วนลดเกินยอดรายการ ระบบหักให้สูงสุด ฿{baht(subtotal)}</p>}
+      {badDiscount && <p role="alert" className="text-center text-sm font-semibold text-chili-deep">ส่วนลดไม่ใช่ตัวเลข ล้างแล้วพิมพ์ใหม่ (ตัวเลขอารบิก 0-9 ทศนิยมไม่เกิน 2 ตำแหน่ง)</p>}
       {badReceived && <p role="alert" className="text-center text-sm font-semibold text-chili-deep">จำนวนเงินที่รับไม่ใช่ตัวเลข ล้างแล้วพิมพ์ใหม่ (ตัวเลขอารบิก 0-9)</p>}
       {blocked && (
         <div role="alert" className="rounded-xl bg-chili-wash px-3 py-2.5 text-sm font-semibold text-chili-deep">
@@ -771,15 +782,15 @@ function PaySheet({ initialMode, issues, boothId, boothName, deviceNo, setDevice
   const kbCaption = (
     <p className="mt-2 hidden text-center text-[0.8125rem] text-ink-faint lg:block"><span className="xl:hidden">แตะช่องที่จะพิมพ์ แล้วใช้แป้นนี้</span><span className="hidden xl:inline">พิมพ์ตัวเลขจากคีย์บอร์ดได้ · <kbd className="rounded-md bg-paper-deep px-1.5 font-semibold text-ink-soft">Enter</kbd> ยืนยัน</span></p>
   );
-  const needsPad = split || method === "CASH";
+  const needsPad = split || method === "CASH" || (discountOpen && focused === "discount");
   const root = "pay relative flex h-full min-h-0 flex-col gap-2.5 overflow-y-auto px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3 [--bh:clamp(2.875rem,calc((100dvh-33rem)/6),3.25rem)] [--kh:clamp(3.125rem,calc((100dvh-35rem)/4),4.5rem)] lg:px-7 lg:py-5 lg:[--bh:3.75rem] lg:[--kh:4.875rem] xl:[--kh:5.375rem] lowh:max-lg:gap-2 lowh:max-lg:pt-2.5";
   return (
-    <Sheet open page bare onClose={() => !pending && onClose()} title="เก็บเงิน · บูธ">
+    <Sheet open page bare dismissible={!pending} onClose={() => !pending && onClose()} title="เก็บเงิน · บูธ">
       {wide ? (
         <div className={root}>
           {topBar}
           <div className="flex flex-1 items-center justify-center">
-            <div className="grid w-full items-start justify-center gap-5 pb-11 lg:grid-cols-[minmax(0,18rem)_minmax(0,21rem)_minmax(0,19rem)] xl:grid-cols-[23.75rem_25rem_22.75rem]">
+            <div className={`grid w-full items-start justify-center gap-5 pb-11 ${needsPad ? "lg:grid-cols-[minmax(0,18rem)_minmax(0,21rem)_minmax(0,19rem)] xl:grid-cols-[23.75rem_25rem_22.75rem]" : "lg:grid-cols-[minmax(0,18rem)_minmax(0,24rem)] xl:grid-cols-[23.75rem_27.5rem]"}`}>
               <section aria-label="รายการในบิล" className="rounded-[18px] bg-slip px-4 pb-3 pt-3.5 shadow-[0_1px_2px_rgb(43_33_26/.07),0_0_0_1px_rgb(43_33_26/.08)]">
                 <h3 className="mb-1 whitespace-nowrap text-base font-bold leading-normal">รายการในบิล <span className="num font-medium text-ink-faint">{lineCount} ชิ้น</span></h3>
                 {billList}
@@ -792,7 +803,7 @@ function PaySheet({ initialMode, issues, boothId, boothName, deviceNo, setDevice
                 {!split && method === "PROMPTPAY" && qrEl}
                 {splitAdds}{warnEl}{goEl}
               </section>
-              <section aria-label="แป้นตัวเลข">{needsPad ? <><PayKeys dot={target === "discount"} onKey={typeInto} />{kbCaption}</> : null}</section>
+              {needsPad && <section aria-label="แป้นตัวเลข"><><PayKeys dot={target === "discount"} onKey={typeInto} />{kbCaption}</></section>}
             </div>
           </div>
         </div>

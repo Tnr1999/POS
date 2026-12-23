@@ -9,7 +9,7 @@ import { IconClose } from "./icons";
  * free. Children are only mounted while open, so every open starts fresh.
  */
 export function Sheet({
-  open, onClose, title, children, footer, wide, full, side, page, bare,
+  open, onClose, title, children, footer, wide, full, side, page, bare, dismissible = true,
 }: {
   open: boolean;
   onClose: () => void;
@@ -25,6 +25,8 @@ export function Sheet({
   page?: boolean;
   /** No header or padding: the children draw their own top bar (they must offer a close button). */
   bare?: boolean;
+  /** false while something is being saved: Esc and a tap on the backdrop do nothing. */
+  dismissible?: boolean;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
 
@@ -45,7 +47,8 @@ export function Sheet({
       tabIndex={-1}
       className={`sheet ${wide ? "wide" : ""} ${full ? "full" : ""} ${side ? "side" : ""} ${page ? "page" : ""} ${bare ? "bare" : ""}`}
       onClose={onClose}
-      onClick={(e) => { if (e.target === ref.current) onClose(); }}
+      onCancel={(e) => { if (!dismissible) e.preventDefault(); }}
+      onClick={(e) => { if (e.target === ref.current && dismissible) onClose(); }}
       aria-label={typeof title === "string" ? title : undefined}
     >
       {open && bare && <div className="flex min-h-0 flex-1 flex-col">{children}</div>}
