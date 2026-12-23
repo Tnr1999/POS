@@ -276,6 +276,7 @@ dialog.sheet {
 dialog.sheet[open] { display: flex; flex-direction: column; animation: sheet-in .24s cubic-bezier(.2,.8,.2,1); }
 dialog.sheet.full { height: 94dvh; max-height: 94dvh; }
 dialog.sheet.page, dialog.sheet.page.wide { margin: 0; width: 100vw; max-width: none; height: 100dvh; max-height: 100dvh; border: none; border-radius: 0; box-shadow: none; }
+dialog.sheet.bare { background: var(--color-paper); }
 dialog.sheet::backdrop { background: rgb(43 33 26 / .5); }
 @media (min-width: 768px) {
   dialog.sheet { margin: auto; border-radius: var(--r-sheet); max-height: 94dvh; border: 1px solid var(--color-line); box-shadow: var(--shadow-overlay); }
@@ -346,9 +347,11 @@ dialog.sheet:focus, dialog.sheet:focus-visible { outline: none; }
 @keyframes draw { from { stroke-dashoffset: 30; } to { stroke-dashoffset: 0; } }
 .check-pop svg path { stroke-dasharray: 30; animation: draw .26s ease-out .12s both; }
 dialog.sheet::backdrop { animation: fade-in .16s ease-out; }
+@keyframes note-float { 0% { transform: translate(-50%, 0); opacity: 0; } 15% { opacity: 1; } 100% { transform: translate(-50%, -26px); opacity: 0; } }
+.note-float { animation: note-float .42s ease-out forwards; }
 @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) {
-  .pop, .rise, .float-in, .check-pop, .check-pop svg path, dialog.sheet[open], dialog.sheet::backdrop { animation: none !important; }
+  .pop, .rise, .float-in, .note-float, .check-pop, .check-pop svg path, dialog.sheet[open], dialog.sheet::backdrop { animation: none !important; }
   * { transition-duration: .01ms !important; scroll-behavior: auto !important; }
 }
 /* keyboard focus is always visible */

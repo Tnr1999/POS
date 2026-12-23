@@ -9,7 +9,7 @@ import { IconClose } from "./icons";
  * free. Children are only mounted while open, so every open starts fresh.
  */
 export function Sheet({
-  open, onClose, title, children, footer, wide, full, side, page,
+  open, onClose, title, children, footer, wide, full, side, page, bare,
 }: {
   open: boolean;
   onClose: () => void;
@@ -23,6 +23,8 @@ export function Sheet({
   side?: boolean;
   /** A whole-screen page (e.g. checkout): covers the viewport at every width, no rounded corners. */
   page?: boolean;
+  /** No header or padding: the children draw their own top bar (they must offer a close button). */
+  bare?: boolean;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
 
@@ -41,12 +43,13 @@ export function Sheet({
     <dialog
       ref={ref}
       tabIndex={-1}
-      className={`sheet ${wide ? "wide" : ""} ${full ? "full" : ""} ${side ? "side" : ""} ${page ? "page" : ""}`}
+      className={`sheet ${wide ? "wide" : ""} ${full ? "full" : ""} ${side ? "side" : ""} ${page ? "page" : ""} ${bare ? "bare" : ""}`}
       onClose={onClose}
       onClick={(e) => { if (e.target === ref.current) onClose(); }}
       aria-label={typeof title === "string" ? title : undefined}
     >
-      {open && (
+      {open && bare && <div className="flex min-h-0 flex-1 flex-col">{children}</div>}
+      {open && !bare && (
         <>
           <header className="flex items-center justify-between gap-3 border-b border-line px-4 py-3 short:py-1.5">
             <h2 className="text-xl">{title}</h2>
