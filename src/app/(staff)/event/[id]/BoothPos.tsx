@@ -71,6 +71,26 @@ export function BoothPos({ initial, shop, sellerName, staffDeviceNo, takenDevice
   // this device now "belongs" to this booth: the picker and the summary tab jump straight back here
   useEffect(() => { rememberBooth({ id: initial.booth.id, name: initial.booth.name }); }, [initial.booth.id, initial.booth.name]);
   const [cart, setCart] = useState<Cart>({});
+  // The cart survives going to another screen (summary, bills page, a reload): kept for this tab only, per booth.
+  const cartKey = `pos-cart:${initial.booth.id}`;
+  const [cartLoaded, setCartLoaded] = useState(false);
+  useEffect(() => {
+    const t = setTimeout(() => {
+      try { const raw = sessionStorage.getItem(cartKey); if (raw) setCart((c) => (Object.keys(c).length ? c : (JSON.parse(raw) as Cart))); } catch { /* ignore */ }
+      setCartLoaded(true);
+    }, 0);
+    return () => clearTimeout(t);
+  }, [cartKey]);
+  useEffect(() => {
+    if (!cartLoaded) return;
+    try { if (Object.keys(cart).length) sessionStorage.setItem(cartKey, JSON.stringify(cart)); else sessionStorage.removeItem(cartKey); } catch { /* ignore */ }
+  }, [cart, cartKey, cartLoaded]);
+  useEffect(() => {
+    if (Object.keys(cart).length === 0) return;
+    const warn = (e: BeforeUnloadEvent) => { e.preventDefault(); };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [cart]);
   const [cat, setCat] = useState("all");
   const [q, setQ] = useState("");
   const now = useNow();
@@ -195,7 +215,7 @@ export function BoothPos({ initial, shop, sellerName, staffDeviceNo, takenDevice
               <Link href="/event?pick=1" className="btn min-w-0 flex-1 !min-h-12 !justify-start !rounded-2xl !px-4 lg:max-w-[22.5rem] lg:!min-h-14 lg:!bg-paper-deep lg:!shadow-none" aria-label={`บูธ ${data.booth.name} เปลี่ยนบูธ`}><span className="flex min-w-0 items-center gap-2.5"><i className="bg-booth h-2.5 w-2.5 shrink-0 rounded-full" aria-hidden="true" /><span className="truncate font-semibold">{data.booth.name}</span><span aria-hidden="true">▾</span></span></Link>
               <p className="ml-auto shrink-0 text-right leading-tight lg:hidden"><span className="block text-xs text-ink-soft">{offline.online ? "คิวถัดไป" : "คิวถัดไป (เก่า)"}</span><span className="num display block text-2xl font-bold">{data.nextQueue}</span></p>
             </div>
-            <div className="num flex flex-wrap items-center gap-x-3 text-[0.8125rem] leading-5 text-ink-soft" suppressHydrationWarning>
+            <div className="num mt-1.5 flex flex-wrap items-center gap-x-3 text-[0.8125rem] leading-5 text-ink-soft" suppressHydrationWarning>
               <span className="max-sm:hidden">{shopClock(now)}</span>
               <span className="whitespace-nowrap">ยอดวันนี้ <strong className="text-ink">฿{baht(data.today.total)}</strong> · {data.today.bills} บิล</span>
               {sellerName && (
@@ -220,7 +240,6 @@ export function BoothPos({ initial, shop, sellerName, staffDeviceNo, takenDevice
                 }} />
               <kbd aria-hidden="true" className="pointer-events-none absolute right-3 top-1/2 hidden -translate-y-1/2 rounded-md bg-paper-deep px-2 py-0.5 text-xs font-semibold text-ink-faint lg:block">/</kbd>
             </div>
-            <button className="btn shrink-0" onClick={() => setBills(true)}>บิลล่าสุด</button>
           </div>
           </div>
           {lowItems.length > 0 && (
@@ -384,8 +403,8 @@ function CartBody({ lines, totals, shop, nextQueue, count, onQty, onClear, onPay
           <span className="num display text-4xl font-bold leading-none">฿{baht(totals.total)}</span>
         </div>
         <div className="grid grid-cols-2 gap-2.5">
-          <button className="btn btn-brand btn-lg !px-2 whitespace-nowrap" onClick={() => onPay("CASH")} disabled={count === 0 || shortages.length > 0}>รับเงินสด<kbd aria-hidden="true" className="ml-2 hidden rounded-md bg-black/15 px-1.5 text-xs font-semibold lg:inline">F1</kbd></button>
-          <button className="btn btn-brand btn-lg !px-2 whitespace-nowrap" onClick={() => onPay("PROMPTPAY")} disabled={count === 0 || shortages.length > 0}>รับโอน<kbd aria-hidden="true" className="ml-2 hidden rounded-md bg-black/15 px-1.5 text-xs font-semibold lg:inline">F2</kbd></button>
+          <button className="btn btn-brand btn-lg !px-2 whitespace-nowrap" onClick={() => onPay("CASH")} disabled={count === 0 || shortages.length > 0}>รับเงินสด<kbd aria-hidden="true" className="ml-2 hidden rounded-md bg-black/15 px-1.5 text-xs font-semibold 2xl:inline">F1</kbd></button>
+          <button className="btn btn-brand btn-lg !px-2 whitespace-nowrap" onClick={() => onPay("PROMPTPAY")} disabled={count === 0 || shortages.length > 0}>รับโอน<kbd aria-hidden="true" className="ml-2 hidden rounded-md bg-black/15 px-1.5 text-xs font-semibold 2xl:inline">F2</kbd></button>
         </div>
         <button className="mx-auto mt-1 flex min-h-11 items-center whitespace-nowrap px-2 text-base font-semibold text-accent-deep underline underline-offset-2 disabled:opacity-50" onClick={() => onPay("SPLIT")} disabled={count === 0 || shortages.length > 0}>แบ่งจ่าย / หารบิล<kbd aria-hidden="true" className="ml-2 hidden rounded-md bg-paper-deep px-1.5 text-xs font-semibold text-ink-faint no-underline lg:inline">F3</kbd></button>
         <p className="mt-1 text-center text-sm text-ink-faint">ไม่มีส่งครัว ตัดแล้วขึ้นได้เลย</p>
@@ -456,7 +475,7 @@ function DoneScreen({ done, onNext }: { done: Done; onNext: () => void }) {
         {done.offline && <p className="mt-3 rounded-xl bg-mustard-wash px-4 py-2.5 text-sm font-medium leading-normal">ออฟไลน์อยู่ — บิลนี้รออยู่ในเครื่อง ส่งของให้ลูกค้าได้เลย เรียกลูกค้าด้วยเลขนี้ตลอด ไม่ต้องแปลงเป็นเลขอื่นเมื่อสัญญาณกลับมา</p>}
         <div className="mt-6 flex gap-3 max-sm:mt-auto max-sm:pt-6">
           {!done.offline && <a className="btn btn-lg flex-1" href={`/receipt/${done.orderId}?print=1`} target="_blank" rel="noopener"><IconPrint width={20} height={20} aria-hidden="true" /> ใบเสร็จ<kbd aria-hidden="true" className="ml-2 hidden rounded-md bg-paper-deep px-1.5 text-xs font-semibold text-ink-soft lg:inline">P</kbd></a>}
-          <button className="btn btn-brand btn-lg flex-[1.4]" onClick={next} onKeyDown={(e) => { if (e.repeat) e.preventDefault(); }} autoFocus>ขายต่อ<kbd aria-hidden="true" className="ml-2 hidden rounded-md bg-black/15 px-1.5 text-xs font-semibold lg:inline">↵</kbd></button>
+          <button className="btn btn-brand btn-lg flex-[1.4]" onClick={next} onKeyDown={(e) => { if (e.repeat) e.preventDefault(); }} autoFocus>ขายต่อ<kbd aria-hidden="true" className="ml-2 hidden rounded-md bg-black/15 px-1.5 text-xs font-semibold 2xl:inline">↵</kbd></button>
         </div>
       </div>
       {done.bill && done.bill.length > 0 && (
