@@ -5,7 +5,6 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore, useTransiti
 import { useNow } from "@/lib/useNow";
 import { QrSvg } from "@/components/QrSvg";
 import { useSearchParams } from "next/navigation";
-import { useToast } from "@/components/Toast";
 import { Sheet } from "@/components/Sheet";
 import { Stepper } from "@/components/Stepper";
 import { OnlineBanner, useOnline } from "@/components/OnlineBanner";
@@ -49,7 +48,7 @@ function shopClock(ms: number) {
   const hm = `${String(d.getUTCHours()).padStart(2, "0")}:${String(d.getUTCMinutes()).padStart(2, "0")}`;
   return `วัน${DAYS[d.getUTCDay()]}ที่ ${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]} ${hm}`;
 }
-type Done = { orderId: string; queueLabel: string; total: number; change: number; /** how it was paid: one entry per method, so the done screen can say cash or transfer */ paid: { method: "CASH" | "PROMPTPAY"; amount: number }[]; /** saved on this device only, not sent yet */ offline?: boolean; /** the frozen bill, for the wide done screen */ bill?: { key: string; name: string; qty: number; sum: number }[] };
+type Done = { orderId: string; queueLabel: string; total: number; change: number; /** how it was paid: one entry per method, so the done screen can say cash or transfer */ paid: { method: "CASH" | "PROMPTPAY"; amount: number }[]; /** saved on this device only, not sent yet */ offline?: boolean; /** something the cashier must read on this screen (a toast would sit behind it) */ note?: string; /** the frozen bill, for the wide done screen */ bill?: { key: string; name: string; qty: number; sum: number }[] };
 
 /** A slim answer ("menuSame") leaves the menu out and sends only each item's stock: put the held menu back and apply the new stock. */
 function mergeBooth(prev: Initial, next: Initial): Initial {
@@ -60,7 +59,6 @@ function mergeBooth(prev: Initial, next: Initial): Initial {
 }
 
 export function BoothPos({ initial, shop, sellerName, staffDeviceNo, takenDeviceNos }: { initial: Initial; shop: ShopPay; sellerName: string | null; /** the signed-in seller's own number (set by the owner), if any */ staffDeviceNo: number | null; /** numbers held by sellers: a device without a seller must not pick one of these */ takenDeviceNos: number[] }) {
-  const toast = useToast();
   const flushRef = useRef<() => Promise<void>>(undefined);
   const { data: live, stale, refresh } = useLive<Initial>(`/api/live/booth/${initial.booth.id}`, initial, 3000, mergeBooth, () => flushRef.current?.());
   const offline = useOfflineSales(initial.booth.id, () => { void refresh(); }, staffDeviceNo);
@@ -113,7 +111,6 @@ export function BoothPos({ initial, shop, sellerName, staffDeviceNo, takenDevice
     const fpNow = JSON.stringify(lines.map((l) => ({ menuItemId: l.item.id, qty: l.qty, picks: l.picks, unit: l.unit })));
     const un = unsettled.current;
     if (un && un.fp !== fpNow) { // an earlier bill never got an answer: it may be in the system already, so settle that one first
-      toast("บิลก่อนหน้ายังไม่รู้ผลว่าเข้าระบบหรือยัง — เก็บเงินบิลนั้นให้เสร็จก่อน (ใช้รหัสเดิม ไม่ซ้ำ)");
       setSnap(un.snap); setPayMode("CASH"); setPaying((n) => (n ?? 0) + 1);
       return;
     }
@@ -292,8 +289,9 @@ export function BoothPos({ initial, shop, sellerName, staffDeviceNo, takenDevice
           issues={snapIssues}
           shop={shop}
           onClose={() => setPaying(null)}
-          onSold={async (r) => { unsettled.current = null; setCart({}); setCleared(null); setPaying(null); setDone({ ...r, bill: snap.bill }); await refresh(); }}
+          onSold={async (r) => { unsettled.current = null; if (JSON.stringify(snap.lines) === JSON.stringify(lines.map((l) => ({ menuItemId: l.item.id, qty: l.qty, picks: l.picks, unit: l.unit })))) { setCart({}); setCleared(null); } setPaying(null); setDone({ ...r, bill: snap.bill }); await refresh(); }}
           onFail={async () => { await refresh(); }}
+          onDiscard={() => { unsettled.current = null; setPaying(null); }}
           saveOffline={offline.enqueue}
         />
       )}
@@ -423,6 +421,7 @@ function DoneScreen({ done, onNext }: { done: Done; onNext: () => void }) {
           <h1 className="min-w-0 text-[1.375rem] font-bold leading-[1.45]">รับเงินแล้ว{done.offline ? " · เก็บไว้ในเครื่อง" : ""}</h1>
           <span className="num ml-auto whitespace-nowrap text-sm text-ink-faint">{at}</span>
         </div>
+        {done.note && <p role="status" className="mt-3 rounded-xl bg-mustard-wash px-3 py-2.5 text-sm font-semibold leading-[1.5] text-mustard">{done.note}</p>}
         <div className="float-in flex flex-col items-start gap-3 pb-5 pt-6" style={{ "--i": 1 } as React.CSSProperties}>
           <span className="text-sm leading-normal text-ink-soft">ยอดบิล</span>
           <span className={`num font-bold leading-none tracking-[-0.02em] whitespace-nowrap ${shown <= 8 ? "text-[3.5rem] sm:text-[5.5rem]" : shown <= 10 ? "text-[2.75rem] sm:text-[4.5rem]" : "text-4xl sm:text-6xl"}`}>฿{baht(done.total)}</span>
@@ -471,16 +470,15 @@ function DoneScreen({ done, onNext }: { done: Done; onNext: () => void }) {
   );
 }
 
-function PaySheet({ unsettled, initialMode, issues, boothId, boothName, deviceNo, setDeviceNo, takenDeviceNos, lines, bill, subtotal, shop, onClose, onSold, onFail, saveOffline }: {
+function PaySheet({ unsettled, onDiscard, initialMode, issues, boothId, boothName, deviceNo, setDeviceNo, takenDeviceNos, lines, bill, subtotal, shop, onClose, onSold, onFail, saveOffline }: {
   unsettled: { current: { fp: string; id: string; snap: { lines: { menuItemId: string; qty: number; picks: Pick[]; unit: number }[]; bill: { key: string; name: string; qty: number; sum: number }[]; subtotal: number } } | null };
   deviceNo: number | null; setDeviceNo: (n: number) => void; takenDeviceNos: number[];
   saveOffline: (sale: Omit<OfflineSale, "ticket" | "state" | "boothId">, device: number, day: string) => string | null;
-  initialMode: "CASH" | "PROMPTPAY" | "SPLIT"; issues: string[]; boothId: string; boothName: string; lines: { menuItemId: string; qty: number; picks: Pick[]; unit: number }[]; subtotal: number; shop: ShopPay;
+  onDiscard: () => void; initialMode: "CASH" | "PROMPTPAY" | "SPLIT"; issues: string[]; boothId: string; boothName: string; lines: { menuItemId: string; qty: number; picks: Pick[]; unit: number }[]; subtotal: number; shop: ShopPay;
   bill: { key: string; name: string; qty: number; sum: number }[];
   onClose: () => void; onSold: (r: Done) => Promise<void>; onFail: () => Promise<void>;
 }) {
   const online = useOnline();
-  const toast = useToast();
   const [method, setMethod] = useState<Method>(initialMode === "PROMPTPAY" ? "PROMPTPAY" : "CASH");
   const [receivedText, setReceivedText] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -512,7 +510,7 @@ function PaySheet({ unsettled, initialMode, issues, boothId, boothName, deviceNo
   );
   const received = receivedText === "" ? null : parseBaht(receivedText);
   const tooMuch = (split ? parts.some((p) => p.method === "CASH" && (p.received ?? 0) > MAX_CASH_RECEIVED) : method === "CASH" && (received ?? 0) > MAX_CASH_RECEIVED);
-  const [maybeSent, setMaybeSent] = useState(false); // an answer never arrived: the sale may exist, so only a retry with the same id is safe
+  const [maybeSent, setMaybeSent] = useState(() => unsettled.current?.fp === fp); const [dropAsk, setDropAsk] = useState(false); // an answer never arrived: the sale may exist, so only a retry with the same id is safe
   const blocked = !pending && !maybeSent && issues.length > 0; // while our own sale is being saved (or may have been) stock/price moves are our own doing
   const badReceived = !split && method === "CASH" && receivedText !== "" && parseBaht(receivedText) === null;
   const short = blocked || badReceived || badDiscount || tooMuch || (split ? (parts.length === 0 && t.total > 0) || remainingOf(t.total, parts) !== 0 : method === "CASH" && (received === null ? t.total : received) < t.total);
@@ -559,8 +557,8 @@ function PaySheet({ unsettled, initialMode, issues, boothId, boothName, deviceNo
         return;
       }
       if (!r.ok) { unsettled.current = null; setError(r.error); await onFail(); return; }
-      if (r.total !== t.total) toast(`บิลแรกเข้าระบบไปแล้ว ยอดจริง ฿${baht(r.total)} (ไม่ใช่ ฿${baht(t.total)} ที่เห็นในปุ่ม) — ตรวจที่รายการบิล`);
-      await onSold({ orderId: r.orderId, queueLabel: r.queueLabel, total: r.total, change: r.change, paid: paidOf });
+      const note = r.total !== t.total ? `บิลนี้เข้าระบบไปก่อนแล้ว ยอดจริง ฿${baht(r.total)} (ไม่ใช่ ฿${baht(t.total)} ที่เห็นบนปุ่ม) ตรวจที่รายการบิล` : undefined;
+      await onSold({ orderId: r.orderId, queueLabel: r.queueLabel, total: r.total, change: r.change, paid: paidOf, ...(note ? { note } : {}) });
      } finally { busy.current = false; }
     });
   }
@@ -759,6 +757,14 @@ function PaySheet({ unsettled, initialMode, issues, boothId, boothName, deviceNo
       {typedDiscount > subtotal && <p role="alert" className="text-sm font-semibold text-chili-deep">ส่วนลดเกินยอดรายการ ระบบหักให้สูงสุด ฿{baht(subtotal)}</p>}
       {badDiscount && <p role="alert" className="text-center text-sm font-semibold text-chili-deep">ส่วนลดไม่ใช่ตัวเลข ล้างแล้วพิมพ์ใหม่ (ตัวเลขอารบิก 0-9 ทศนิยมไม่เกิน 2 ตำแหน่ง)</p>}
       {badReceived && <p role="alert" className="text-center text-sm font-semibold text-chili-deep">จำนวนเงินที่รับไม่ใช่ตัวเลข ล้างแล้วพิมพ์ใหม่ (ตัวเลขอารบิก 0-9)</p>}
+      {maybeSent && !pending && (
+        <div role="status" className="rounded-xl bg-mustard-wash px-3 py-2.5 text-sm font-semibold leading-[1.5] text-mustard">
+          บิลนี้ยังไม่รู้ผลว่าเข้าระบบหรือยัง กดยืนยันได้เลย ระบบใช้รหัสเดิม ถ้าเข้าแล้วจะไม่ซ้ำ · ของที่เพิ่มทีหลังยังอยู่ในตะกร้า
+          {!dropAsk
+            ? <button type="button" className="btn btn-sm mt-2 block w-full" onClick={() => setDropAsk(true)}>ไม่เอาบิลนี้ ขายคนถัดไป</button>
+            : <span className="mt-2 flex gap-2"><button type="button" className="btn btn-sm flex-1" onClick={() => setDropAsk(false)}>ยังไม่ทิ้ง</button><button type="button" className="btn btn-sm flex-1 !bg-chili !text-white" onClick={onDiscard}>ทิ้งบิลนี้</button></span>}
+        </div>
+      )}
       {blocked && (
         <div role="alert" className="rounded-xl bg-chili-wash px-3 py-2.5 text-sm font-semibold text-chili-deep">
           มีการเปลี่ยนแปลงระหว่างเก็บเงิน: {issues.join(" · ")} — ปิดแล้วเปิดใหม่ให้ยอดตรงกับข้อมูลล่าสุด

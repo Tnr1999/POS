@@ -108,22 +108,32 @@ export function CheckoutSheet({ order, latest, shop, onClose, onPaid, doneLabel 
   });
 
   if (done) {
-    const cashPart = done.paid.find((p) => p.method === "CASH");
     return (
       <Sheet open onClose={onClose} title="ปิดบิลเรียบร้อย" page bare>
         <div className="flex h-full min-h-0 flex-col items-center justify-center gap-3 overflow-y-auto px-4 py-8 text-center">
           <span className="check-pop grid h-[4.5rem] w-[4.5rem] place-items-center rounded-full bg-herb-wash text-herb"><IconCheck width={32} height={32} aria-hidden="true" /></span>
           <p className="text-[1.375rem] font-semibold text-ink-soft">ปิดบิลเรียบร้อย</p>
           <p className="num whitespace-nowrap text-[3.75rem] font-bold leading-none tracking-[-0.02em] sm:text-[4.5rem]">฿{baht(done.total)}</p>
-          <ul className="flex flex-wrap justify-center gap-2" aria-label="จ่ายด้วย">
-            {done.paid.map((p) => (
-              <li key={p.method} className={`num inline-flex min-h-10 items-center gap-2 whitespace-nowrap rounded-xl px-3.5 text-base font-bold ${p.method === "CASH" ? "bg-mustard-wash text-mustard" : "bg-info-wash text-info"}`}>
-                {p.method === "CASH" ? <PayIconCash /> : <IconQr width={20} height={20} aria-hidden="true" />}
-                {p.method === "CASH" ? "เงินสด" : "เงินโอน"}{done.paid.length > 1 && <> ฿{baht(p.amount)}</>}
-              </li>
-            ))}
-          </ul>
-          <p className="text-sm text-ink-faint">{title}{cashPart ? "" : ""}</p>
+          {done.paid.length > 1 ? (
+            <ul className={`mt-1 w-full max-w-[22rem] divide-y divide-line rounded-[14px] bg-slip text-left ${EDGE}`} aria-label="จ่ายด้วย">
+              {done.paid.map((p) => (
+                <li key={p.method} className="flex min-h-12 items-center gap-2.5 px-4 text-base font-semibold">
+                  <span className={p.method === "CASH" ? "text-mustard" : "text-info"}>{p.method === "CASH" ? <PayIconCash /> : <IconQr width={20} height={20} aria-hidden="true" />}</span>
+                  <span className="flex-1">{p.method === "CASH" ? "เงินสด" : "เงินโอน"}</span>
+                  <span className="num whitespace-nowrap font-bold">฿{baht(p.amount)}</span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <ul className="flex flex-wrap justify-center gap-2" aria-label="จ่ายด้วย">
+              {done.paid.map((p) => (
+                <li key={p.method} className={`num inline-flex min-h-10 items-center gap-2 whitespace-nowrap rounded-xl px-3.5 text-base font-bold ${p.method === "CASH" ? "bg-mustard-wash text-mustard" : "bg-info-wash text-info"}`}>
+                  {p.method === "CASH" ? <PayIconCash /> : <IconQr width={20} height={20} aria-hidden="true" />}
+                  {p.method === "CASH" ? "เงินสด" : "เงินโอน"}
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
         <div className="mx-auto flex w-full max-w-[26.25rem] gap-2.5 px-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] max-lg:fixed max-lg:inset-x-0 max-lg:bottom-0 max-lg:max-w-none lg:-mt-24 lg:mb-24">
           <a className="btn btn-lg flex-1 whitespace-nowrap" href={`/receipt/${done.orderId}?print=1`} target="_blank" rel="noopener"><IconPrint width={20} height={20} aria-hidden="true" /> พิมพ์ใบเสร็จ</a>

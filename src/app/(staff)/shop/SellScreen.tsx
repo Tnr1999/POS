@@ -103,8 +103,8 @@ export function SellScreen({ initial, menu, shop, start }: { initial: Initial; m
       toast("ส่งเข้าครัวแล้ว");
       // Keep adding to the same bill next time (a takeaway becomes "that bill").
       if (dest.kind === "takeaway") setDest({ kind: "order", orderId: r.orderId });
+      await refresh(); // open the checkout only on the fresh bill, never on the old data of a table that already had one
       if (thenPay) setPayNext(r.orderId);
-      await refresh();
     });
   }
 
