@@ -422,6 +422,18 @@ async function saleOf(orderId: string, duplicate: boolean): Promise<BoothSaleRes
   };
 }
 
+/** Read only: did the sale with this submission id reach the system? (a lost answer: the cashier may not know) */
+export async function boothSaleStatus(boothId: string, submissionId: string): Promise<(BoothSaleResult & { pays: { method: string; amount: number }[] }) | null> {
+  const hit = await prisma.orderItem.findFirst({
+    where: { submissionKey: { startsWith: submissionId + ":" }, order: { boothId } },
+    select: { orderId: true },
+  });
+  if (!hit) return null;
+  const sale = await saleOf(hit.orderId, true);
+  const pays = await prisma.payment.findMany({ where: { orderId: hit.orderId }, select: { method: true, amount: true } });
+  return { ...sale, pays: pays.map((p) => ({ method: String(p.method), amount: p.amount })) };
+}
+
 /**
  * A walk-up sale at a booth: take stock, number the queue and take the money in
  * ONE transaction. Either the whole sale happens or nothing does - an

@@ -32,14 +32,14 @@ import { PayIconCash, PayIconClose, PayIconDown, PayIconPencil, PayIconPlus, Pay
 import { IconQr } from "@/components/icons";
 import { remainingOf, type SplitPart } from "@/components/pos/SplitPay";
 import { logoutAction } from "@/app/login/actions";
-import { boothSaleAction, voidBoothAction } from "../actions";
+import { lineKey, withoutBill } from "@/lib/cartBill";
+import { boothSaleAction, boothSaleStatusAction, voidBoothAction } from "../actions";
 
 type Initial = BoothData & { v: string };
 type Method = "CASH" | "PROMPTPAY";
 const METHOD_LABEL = { CASH: "เงินสด", PROMPTPAY: "โอน", CARD: "บัตร", SPLIT: "แบ่งจ่าย" } as const; // CARD: bills paid before card was removed
 /** A cart line is an item plus the options picked for it; the same item with other options is another line. */
 type Cart = Record<string, { itemId: string; picks: Pick[]; qty: number }>;
-const lineKey = (itemId: string, picks: Pick[]) => `${itemId}|${picks.map((p) => `${p.group}=${p.choice}`).sort().join(",")}`;
 const DAYS = ["อาทิตย์", "จันทร์", "อังคาร", "พุธ", "พฤหัสบดี", "ศุกร์", "เสาร์"];
 const MONTHS = ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."];
 /** "วันพุธที่ 16 ธ.ค. 21:25" in the shop's own time (UTC+7), whatever the device's zone is set to. */
@@ -289,9 +289,9 @@ export function BoothPos({ initial, shop, sellerName, staffDeviceNo, takenDevice
           issues={snapIssues}
           shop={shop}
           onClose={() => setPaying(null)}
-          onSold={async (r) => { unsettled.current = null; if (JSON.stringify(snap.lines) === JSON.stringify(lines.map((l) => ({ menuItemId: l.item.id, qty: l.qty, picks: l.picks, unit: l.unit })))) { setCart({}); setCleared(null); } setPaying(null); setDone({ ...r, bill: snap.bill }); await refresh(); }}
+          onSold={async (r) => { unsettled.current = null; setCart((c) => withoutBill(c, snap.lines)); setCleared(null); setPaying(null); setDone({ ...r, bill: snap.bill }); await refresh(); }}
           onFail={async () => { await refresh(); }}
-          onDiscard={() => { unsettled.current = null; setPaying(null); }}
+          onDiscard={() => { unsettled.current = null; setCart((c) => withoutBill(c, snap.lines)); setPaying(null); }}
           saveOffline={offline.enqueue}
         />
       )}
@@ -510,7 +510,26 @@ function PaySheet({ unsettled, onDiscard, initialMode, issues, boothId, boothNam
   );
   const received = receivedText === "" ? null : parseBaht(receivedText);
   const tooMuch = (split ? parts.some((p) => p.method === "CASH" && (p.received ?? 0) > MAX_CASH_RECEIVED) : method === "CASH" && (received ?? 0) > MAX_CASH_RECEIVED);
-  const [maybeSent, setMaybeSent] = useState(() => unsettled.current?.fp === fp); const [dropAsk, setDropAsk] = useState(false); // an answer never arrived: the sale may exist, so only a retry with the same id is safe
+  const [maybeSent, setMaybeSent] = useState(() => unsettled.current?.fp === fp); const [dropAsk, setDropAsk] = useState(false);
+  // Ask the server whether this bill's id was booked. Found: go straight to the received screen with what really happened.
+  const askBooked = async (): Promise<"found" | "none" | "unknown"> => {
+    try {
+      const r = await boothSaleStatusAction(boothId, submissionId);
+      if (!r.ok) return "unknown";
+      if (!r.found) return "none";
+      const paid: Done["paid"] = [];
+      for (const p of r.pays ?? []) { const m = p.method === "CASH" ? "CASH" : "PROMPTPAY"; const hit = paid.find((x) => x.method === m); if (hit) hit.amount += p.amount; else paid.push({ method: m, amount: p.amount }); }
+      await onSold({ orderId: r.orderId ?? "", queueLabel: r.queueLabel ?? "", total: r.total ?? 0, change: r.change ?? 0, paid });
+      return "found";
+    } catch { return "unknown"; }
+  };
+  useEffect(() => { if (unsettled.current?.fp === fp) void askBooked(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, []);
+  const dropBill = async () => {
+    const r = await askBooked();
+    if (r === "found") return;
+    if (r === "unknown") window.alert("ถามระบบไม่ได้ บิลอาจเข้าแล้ว ดูที่หน้าบิลก่อนขายต่อ");
+    onDiscard();
+  }; // an answer never arrived: the sale may exist, so only a retry with the same id is safe
   const blocked = !pending && !maybeSent && issues.length > 0; // while our own sale is being saved (or may have been) stock/price moves are our own doing
   const badReceived = !split && method === "CASH" && receivedText !== "" && parseBaht(receivedText) === null;
   const short = blocked || badReceived || badDiscount || tooMuch || (split ? (parts.length === 0 && t.total > 0) || remainingOf(t.total, parts) !== 0 : method === "CASH" && (received === null ? t.total : received) < t.total);
@@ -558,6 +577,7 @@ function PaySheet({ unsettled, onDiscard, initialMode, issues, boothId, boothNam
         return;
       }
       if (!r.ok) { unsettled.current = null; setError(r.error); await onFail(); return; }
+      if (r.duplicate) { const ok = await askBooked(); if (ok === "found") return; }
       const note = r.total !== t.total ? `บิลนี้เข้าระบบไปก่อนแล้ว ยอดจริง ฿${baht(r.total)} (ไม่ใช่ ฿${baht(t.total)} ที่เห็นบนปุ่ม) ตรวจที่รายการบิล` : undefined;
       await onSold({ orderId: r.orderId, queueLabel: r.queueLabel, total: r.total, change: r.change, paid: paidOf, ...(note ? { note } : {}) });
      } finally { busy.current = false; }
@@ -763,7 +783,7 @@ function PaySheet({ unsettled, onDiscard, initialMode, issues, boothId, boothNam
           บิลนี้ยังไม่รู้ผลว่าเข้าระบบหรือยัง กดยืนยันได้เลย ระบบใช้รหัสเดิม ถ้าเข้าแล้วจะไม่ซ้ำ · ของที่เพิ่มทีหลังยังอยู่ในตะกร้า
           {!dropAsk
             ? <button type="button" className="btn btn-sm mt-2 block w-full" onClick={() => setDropAsk(true)}>ไม่เอาบิลนี้ ขายคนถัดไป</button>
-            : <span className="mt-2 flex gap-2"><button type="button" className="btn btn-sm flex-1" onClick={() => setDropAsk(false)}>ยังไม่ทิ้ง</button><button type="button" className="btn btn-sm flex-1 !bg-chili !text-white" onClick={onDiscard}>ทิ้งบิลนี้</button></span>}
+            : <span className="mt-2 flex gap-2"><button type="button" className="btn btn-sm flex-1" onClick={() => setDropAsk(false)}>ยังไม่ทิ้ง</button><button type="button" className="btn btn-sm flex-1 !bg-chili !text-white" onClick={dropBill}>ทิ้งบิลนี้</button></span>}
         </div>
       )}
       {blocked && (

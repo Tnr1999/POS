@@ -95,6 +95,24 @@ describe("boothSale", () => {
   });
 });
 
+describe("boothSaleStatus (a lost answer)", () => {
+  it("says whether a sale id reached the system, read only, never double-booking", async () => {
+    const { boothSale, boothSaleStatus } = await svc();
+    const { riceBooth, beerBooth, rice } = await seedBooths();
+    const id = sid();
+    expect(await boothSaleStatus(riceBooth.id, id)).toBeNull();
+    const first = await boothSale({ boothId: riceBooth.id, lines: [{ menuItemId: rice.id, qty: 1 }], method: "PROMPTPAY", submissionId: id });
+    const st = await boothSaleStatus(riceBooth.id, id);
+    expect(st?.orderId).toBe(first.orderId);
+    expect(st?.pays).toEqual([{ method: "PROMPTPAY", amount: first.total }]);
+    expect(await boothSaleStatus(beerBooth.id, id)).toBeNull(); // another booth never sees it
+    const again = await boothSale({ boothId: riceBooth.id, lines: [{ menuItemId: rice.id, qty: 1 }], method: "CASH", submissionId: id });
+    expect([again.duplicate, again.orderId]).toEqual([true, first.orderId]);
+    const prisma = await db();
+    expect(await prisma.order.count({ where: { boothId: riceBooth.id } })).toBe(1);
+  });
+});
+
 describe("voidBoothOrder", () => {
   it("cancels a paid bill, returns stock and drops it from sales", async () => {
     const { boothSale, voidBoothOrder } = await svc();
