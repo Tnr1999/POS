@@ -20,13 +20,13 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#f8fafc",
+  themeColor: "#f2ece2",
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
 };
 
-const THEME_BOOT = `(function(){try{var t=JSON.parse(localStorage.getItem("pos-theme")||"{}"),m=t.m||"auto",d=m==="dark";if(m==="auto"){var n=new Date().getHours();d=n>=18||n<6}document.documentElement.dataset.theme=d?"dark":"light"}catch(e){}})()`;
+const THEME_BOOT = `(function(){try{var t=JSON.parse(localStorage.getItem("pos-theme")||"{}"),m=t.m||"auto",d=m==="dark";if(m==="auto"){var n=new Date().getHours();d=n>=18||n<6}document.documentElement.dataset.theme=d?"dark":"light";var c=document.querySelector('meta[name="theme-color"]');if(c)c.setAttribute("content",d?"#1e1914":"#f2ece2")}catch(e){}})()`;
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (

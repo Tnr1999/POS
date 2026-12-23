@@ -21,7 +21,7 @@ export function tintFor(categories: { id: string }[], categoryId?: string | null
 }
 export const CARD_SHADOW = "shadow-[0_1px_3px_rgb(47_39_32/.14),0_2px_8px_-2px_rgb(47_39_32/.10)]";
 
-export function MenuCard({ item, qty, hint, maxed, onAdd, categories = [], photo = false, cafe = false }: { item: CardItem; qty: number; hint?: string; maxed?: boolean; onAdd: () => void; categories?: Cat[]; /** shop-only look: softer 14px tile, round count badge, stock tag bottom-right */ cafe?: boolean; /** photo mode: a 4:3 picture on top of every card (a food icon stands in when there is none) */ photo?: boolean }) {
+export function MenuCard({ item, qty, hint, maxed, onAdd, categories = [], photo = false, cafe = false, booth = false }: { item: CardItem; qty: number; hint?: string; maxed?: boolean; onAdd: () => void; categories?: Cat[]; /** booth look: price is the big number (a booth sells a handful of items by price) */ booth?: boolean; /** shop-only look: softer 14px tile, round count badge, stock tag bottom-right */ cafe?: boolean; /** photo mode: a 4:3 picture on top of every card (a food icon stands in when there is none) */ photo?: boolean }) {
   const out = item.trackStock && item.stock <= 0;
   const low = !out && item.trackStock && isLow(item.stock);
   if (photo) {
@@ -43,9 +43,9 @@ export function MenuCard({ item, qty, hint, maxed, onAdd, categories = [], photo
           )}
         </span>
         <span className="flex min-h-0 flex-1 flex-col gap-1 px-2 pb-2 pt-1.5">
-          <span title={item.name} className="line-clamp-2 -mt-[3px] w-full break-words pt-[3px] text-sm font-medium leading-[1.45]">{item.name}</span>
+          <span title={item.name} className={`line-clamp-2 -mt-[3px] w-full break-words pt-[3px] font-medium leading-[1.45] ${booth ? "text-base" : "text-sm"}`}>{item.name}</span>
           {hint && <span className="block text-xs text-ink-soft">{hint}</span>}
-          <span className={`num mt-auto whitespace-nowrap pt-1 ${cafe ? "text-sm font-medium text-ink-soft" : "text-base font-semibold"} leading-none ${out ? "line-through" : ""}`}>฿{baht(item.price)}</span>
+          <span className={`num mt-auto whitespace-nowrap pt-1 ${booth ? "text-xl font-bold" : cafe ? "text-sm font-medium text-ink-soft" : "text-base font-semibold"} leading-none ${out ? "line-through" : ""}`}>฿{baht(item.price)}</span>
         </span>
       </button>
     );

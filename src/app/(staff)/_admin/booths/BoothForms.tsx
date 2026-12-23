@@ -99,7 +99,7 @@ function SwitchButton({ on, label }: { on: boolean; label: string }) {
     <button type="submit" role="switch" aria-checked={on} aria-label={label} aria-disabled={pending} onClick={(e) => { if (pending) e.preventDefault(); }} className={`group flex min-h-11 items-center gap-2 px-1 ${pending ? "opacity-60" : ""}`}>
       <span className="hidden text-sm font-medium text-ink-soft sm:inline">{on ? "เปิดขาย" : "ปิดอยู่"}</span>
       <span aria-hidden="true" className={`relative h-8 w-14 rounded-full border transition-colors ${on ? "border-ok bg-ok" : "border-line-strong bg-paper-deep"}`}>
-        <span className={`absolute top-0.5 h-6 w-6 rounded-full bg-slip ring-1 ring-black/10 transition-all ${on ? "left-[1.625rem]" : "left-0.5"}`} />
+        <span className={`absolute top-0.5 h-6 w-6 rounded-full bg-slip ring-1 ring-black/10 transition-[left] motion-reduce:transition-none ${on ? "left-[1.625rem]" : "left-0.5"}`} />
       </span>
     </button>
   );

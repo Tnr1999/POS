@@ -167,7 +167,7 @@ export function BoothPos({ initial, shop, sellerName, staffDeviceNo, takenDevice
                 const n = inCart(it.id);
                 return (
                   <li key={it.id}>
-                    <MenuCard cafe photo item={it} categories={data.categories} qty={n} hint={it.options.length > 0 ? "เลือกตัวเลือกได้" : undefined} maxed={it.trackStock && n >= it.stock} onAdd={() => add(it.id)} />
+                    <MenuCard cafe booth photo item={it} categories={data.categories} qty={n} hint={it.options.length > 0 ? "เลือกตัวเลือกได้" : undefined} maxed={it.trackStock && n >= it.stock} onAdd={() => add(it.id)} />
                   </li>
                 );
               })}
