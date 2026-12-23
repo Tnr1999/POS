@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { IconBag, IconChart, IconGear, IconPot, IconReceipt, IconReport, IconStore, IconTable, IconTent } from "@/components/icons";
 import { useLastBooth } from "@/lib/lastBooth";
 import type { Role } from "@/lib/auth";
@@ -21,7 +21,7 @@ const AREA_NAME = { shop: "ร้านอาหาร", event: "ออกบู
  * Rail (tablet / desktop) and phone bar share one list; `phone: false` keeps an entry off the phone bar (it is reached from "ฉัน" there).
  * Stock is a tab of "จัดการ" (the low-stock count sits on that entry); the shop's "รอเสิร์ฟ" lives on the floor plan.
  */
-function navFor(area: Area, boothHref: string, boothId: string | null): Item[] {
+function navFor(area: Area, boothHref: string, boothId: string | null, bills = false): Item[] {
   if (area === "shop") {
     return [
       { href: "/shop", label: "โต๊ะ", icon: <IconTable />, serve: true, active: (p) => p === "/shop" || p.startsWith("/shop/bills") },
@@ -32,8 +32,8 @@ function navFor(area: Area, boothHref: string, boothId: string | null): Item[] {
     ];
   }
   return [
-    { href: boothId ? `/event/${boothId}` : "/event", label: "ขาย", icon: <IconBag />, active: (p) => (p === "/event" || (/^\/event\/[^/]+$/.test(p) && !/^\/event\/(reports|manage|menu|stock|booths|settings)$/.test(p))) },
-    { href: boothId ? `/event/${boothId}?bills=1` : "/event", label: "บิล", icon: <IconReceipt />, active: () => false },
+    { href: boothId ? `/event/${boothId}` : "/event", label: "ขาย", icon: <IconBag />, active: (p) => (p === "/event" || (/^\/event\/[^/]+$/.test(p) && !/^\/event\/(reports|manage|menu|stock|booths|settings)$/.test(p)) && !bills) },
+    { href: boothId ? `/event/${boothId}?bills=1` : "/event", label: "บิล", icon: <IconReceipt />, active: (p) => bills && /^\/event\/[^/]+$/.test(p) },
     { href: boothHref, label: "สรุป", icon: <IconChart />, active: (p) => /^\/event\/[^/]+\/summary/.test(p) },
     { href: "/event/manage", label: "จัดการ", icon: <IconGear />, owner: true, stock: true, phone: false, active: (p) => MANAGE.test(p) || p.startsWith("/event/stock") },
     { href: "/event/reports", label: "รายงาน", icon: <IconReport />, owner: true, phone: false, active: (p) => p.startsWith("/event/reports") },
@@ -102,6 +102,7 @@ function TopBar({ title, me }: { title: string; me: string }) {
 
 export function AreaShell({ area, role, shopName, userName, switchable = false, lowStock = 0, kitchenOnly = false, children }: { area: Area; role: Role; shopName: string; userName?: string | null; switchable?: boolean; lowStock?: number; /** the kitchen role: one screen, the queue */ kitchenOnly?: boolean; children: React.ReactNode }) {
   const path = usePathname();
+  const bills = useSearchParams().get("bills") === "1";
   const serveCount = useServeCount(area === "shop" && !kitchenOnly);
   const owner = role === "OWNER";
   // "สรุป" opens the booth this device sold at last; with none remembered it goes to the booth picker.
@@ -110,7 +111,7 @@ export function AreaShell({ area, role, shopName, userName, switchable = false, 
 
   const items: Item[] = kitchenOnly
     ? [{ href: "/shop/kitchen", label: "คิวครัว", icon: <IconPot />, active: (p) => p.startsWith("/shop/kitchen") }]
-    : navFor(area, boothHref, last?.id ?? null).filter((i) => owner || !i.owner);
+    : navFor(area, boothHref, last?.id ?? null, bills).filter((i) => owner || !i.owner);
   const badge = area === "event" ? <IconTent width={24} height={24} /> : <IconPot width={24} height={24} />;
   const other = area === "shop" ? "event" : "shop";
   const otherArea = switchable ? { href: `/${other}`, label: `สลับไป${AREA_NAME[other]}` } : null;
@@ -161,7 +162,7 @@ export function AreaShell({ area, role, shopName, userName, switchable = false, 
             </Link>
           );
         })}
-        <AccountMenu name={me} roleLabel={owner ? "เจ้าของ" : "พนักงาน"} otherArea={otherArea} placement="tab" links={items.filter((i) => i.phone === false).map((i) => ({ href: i.href, label: i.label, icon: i.icon, stock: i.stock ? lowStock : 0 }))} />
+        <AccountMenu name={me} roleLabel={owner ? "เจ้าของ" : "พนักงาน"} otherArea={otherArea} placement="tab" on={items.some((i) => i.phone === false && i.active(path))} links={items.filter((i) => i.phone === false).map((i) => ({ href: i.href, label: i.label, icon: i.icon, stock: i.stock ? lowStock : 0 }))} />
       </nav>
     </div>
   );

@@ -57,7 +57,7 @@ export function ServeQueue({ orders, refresh }: { orders: BoardOrder[]; refresh:
           const late = m >= SERVE_LATE_MIN;
           return (
             <li key={it.id} className="flex items-center gap-3 py-2 first:pt-0 last:pb-0">
-              <b className={`w-20 shrink-0 truncate sm:w-24 ${late ? "text-chili" : ""}`}>{title}</b>
+              <b className={`min-w-[6.75rem] shrink-0 whitespace-nowrap ${late ? "text-chili" : ""}`}>{title}</b>
               <span className="min-w-0 flex-1">
                 <span className="block break-words font-medium leading-[1.5] [overflow-wrap:anywhere]"><span className="num">{it.qty}×</span> {it.name}</span>
                 {it.note && <span className="block text-[0.8125rem] leading-[1.5] text-ink-soft">{it.note}</span>}

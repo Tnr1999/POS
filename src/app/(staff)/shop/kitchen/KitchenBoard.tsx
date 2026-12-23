@@ -69,7 +69,7 @@ export function KitchenBoard({ initial }: { initial: Initial }) {
   const tickets = useMemo(() => {
     const m = new Map<string, { orderId: string; title: string; items: KitchenItem[] }>();
     for (const it of mine) {
-      const g = m.get(it.orderId) ?? { orderId: it.orderId, title: it.tableName ?? "กลับบ้าน", items: [] };
+      const g = m.get(it.orderId) ?? { orderId: it.orderId, title: it.tableName ?? `กลับบ้าน #${it.orderNo}`, items: [] };
       g.items.push(it);
       m.set(it.orderId, g);
     }
@@ -92,7 +92,7 @@ export function KitchenBoard({ initial }: { initial: Initial }) {
           if (fresh) await stepItemAction(it.id, "PREPARING", "back");
           await refresh();
         };
-        toast(`${it.name} ${it.tableName ?? "กลับบ้าน"} เสร็จ`, "ok", { label: "ย้อน", run: () => { void undo(); } });
+        toast(`${it.name} ${it.tableName ?? `กลับบ้าน #${it.orderNo}`} เสร็จ`, "ok", { label: "ย้อน", run: () => { void undo(); } });
       }
       await refresh();
       setBusy((s) => { const n = new Set(s); n.delete(it.id); return n; });

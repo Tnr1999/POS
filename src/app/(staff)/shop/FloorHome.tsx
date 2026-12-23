@@ -32,19 +32,19 @@ export function FloorHome({ initial }: { initial: Initial }) {
     <>
       <OnlineBanner stale={stale} />
       <main className="mx-auto w-full max-w-[96rem] px-4 pb-[calc(var(--nav-h)+1.5rem)] pt-4 lg:px-6 lg:pb-8">
-        <header className="mb-3 flex items-center justify-end gap-3 lg:hidden">
-          <Link href="/shop?takeaway=1" className="btn">+ กลับบ้าน</Link>
-        </header>
         <h1 className="sr-only">ผังโต๊ะ</h1>
 
         <div className="space-y-4">
           {data.tables.length > 0 && (
-            <ul className="num flex flex-wrap gap-2 text-xs font-semibold" aria-label="สรุปโต๊ะ">
+            <div className="flex items-start justify-between gap-3">
+            <ul className="num flex min-w-0 flex-wrap gap-2 text-xs font-semibold" aria-label="สรุปโต๊ะ">
               <li className="rounded-lg bg-paper-deep px-2.5 py-1 text-ink-soft">ว่าง {free}</li>
               <li className="rounded-lg bg-accent-wash px-2.5 py-1 text-brand">มีบิล {data.tables.length - free}</li>
               {ready > 0 && <li className="rounded-lg bg-herb-wash px-2.5 py-1 text-ok">รอเสิร์ฟ {ready}</li>}
               {late > 0 && <li className="rounded-lg bg-chili-wash px-2.5 py-1 text-chili-deep">รอนาน {late}</li>}
             </ul>
+            <Link href="/shop?takeaway=1" className="btn btn-sm shrink-0 whitespace-nowrap lg:hidden">+ กลับบ้าน</Link>
+            </div>
           )}
           <ServeQueue orders={data.orders} refresh={refresh} />
 
