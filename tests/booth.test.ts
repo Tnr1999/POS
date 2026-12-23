@@ -282,3 +282,72 @@ describe("report time buckets", () => {
     ]);
   });
 });
+
+describe("boothSale expectedTotal (price moved while the pay screen was open)", () => {
+  const setPrice = async (id: string, price: number) => { const prisma = await db(); await prisma.menuItem.update({ where: { id }, data: { price } }); };
+  const nothingBooked = async (beerId: string) => {
+    const prisma = await db();
+    expect(await prisma.order.count()).toBe(0);
+    expect((await prisma.menuItem.findUniqueOrThrow({ where: { id: beerId } })).stock).toBe(5);
+  };
+
+  it("refuses when the price went up (cash): no bill, no stock, PRICE_CHANGED with the new total", async () => {
+    const { boothSale } = await svc();
+    const { beerBooth, beer } = await seedBooths();
+    await setPrice(beer.id, 9000);
+    await expect(boothSale({ boothId: beerBooth.id, lines: [{ menuItemId: beer.id, qty: 1 }], method: "CASH", received: 8000, expectedTotal: 8000, submissionId: sid() })).rejects.toMatchObject({ code: "PRICE_CHANGED", message: expect.stringContaining("90") });
+    await nothingBooked(beer.id);
+  });
+
+  it("refuses when the price went down (transfer)", async () => {
+    const { boothSale } = await svc();
+    const { beerBooth, beer } = await seedBooths();
+    await setPrice(beer.id, 7000);
+    await expect(boothSale({ boothId: beerBooth.id, lines: [{ menuItemId: beer.id, qty: 1 }], method: "PROMPTPAY", expectedTotal: 8000, submissionId: sid() })).rejects.toMatchObject({ code: "PRICE_CHANGED" });
+    await nothingBooked(beer.id);
+  });
+
+  it("refuses a split bill whose total moved, with the same message", async () => {
+    const { boothSale } = await svc();
+    const { beerBooth, beer } = await seedBooths();
+    await setPrice(beer.id, 9000);
+    await expect(boothSale({ boothId: beerBooth.id, lines: [{ menuItemId: beer.id, qty: 1 }], payments: [{ method: "CASH", amount: 4000, received: 4000 }, { method: "PROMPTPAY", amount: 4000, received: 4000 }], expectedTotal: 8000, submissionId: sid() })).rejects.toMatchObject({ code: "PRICE_CHANGED" });
+    await nothingBooked(beer.id);
+  });
+
+  it("sells when it matches, with a discount counted in", async () => {
+    const { boothSale } = await svc();
+    const { beerBooth, beer } = await seedBooths();
+    const r = await boothSale({ boothId: beerBooth.id, lines: [{ menuItemId: beer.id, qty: 1 }], method: "CASH", received: 10000, discount: 1000, expectedTotal: 7000, submissionId: sid() });
+    expect([r.total, r.change]).toEqual([7000, 3000]);
+    await expect(boothSale({ boothId: beerBooth.id, lines: [{ menuItemId: beer.id, qty: 1 }], method: "CASH", received: 10000, discount: 1000, expectedTotal: 8000, submissionId: sid() })).rejects.toMatchObject({ code: "PRICE_CHANGED" });
+  });
+
+  it("a resend with the same submissionId returns the booked bill even if the price has moved since", async () => {
+    const { boothSale } = await svc();
+    const { beerBooth, beer } = await seedBooths();
+    const id = sid();
+    const input = { boothId: beerBooth.id, lines: [{ menuItemId: beer.id, qty: 1 }], method: "CASH" as const, received: 8000, expectedTotal: 8000, submissionId: id };
+    const first = await boothSale(input);
+    await setPrice(beer.id, 9000);
+    const again = await boothSale(input);
+    expect([again.orderId, again.duplicate]).toEqual([first.orderId, true]);
+  });
+
+  it("an older page that does not send the field still sells", async () => {
+    const { boothSale } = await svc();
+    const { beerBooth, beer } = await seedBooths();
+    await setPrice(beer.id, 9000);
+    const r = await boothSale({ boothId: beerBooth.id, lines: [{ menuItemId: beer.id, qty: 1 }], method: "CASH", received: 9000, submissionId: sid() });
+    expect(r.total).toBe(9000);
+  });
+
+  it("offline sales keep their own rule (expectedTotal inside offline, accept)", async () => {
+    const { boothSale } = await svc();
+    const { beerBooth, beer } = await seedBooths();
+    await setPrice(beer.id, 9000);
+    await expect(boothSale({ boothId: beerBooth.id, lines: [{ menuItemId: beer.id, qty: 1, unit: 8000 }], method: "CASH", received: 8000, submissionId: sid(), offline: { at: Date.now(), expectedTotal: 8000 } })).rejects.toMatchObject({ code: "PRICE_CHANGED" });
+    const ok = await boothSale({ boothId: beerBooth.id, lines: [{ menuItemId: beer.id, qty: 1, unit: 8000 }], method: "CASH", received: 8000, submissionId: sid(), offline: { at: Date.now(), expectedTotal: 8000, accept: true } });
+    expect(ok.total).toBe(8000);
+  });
+});

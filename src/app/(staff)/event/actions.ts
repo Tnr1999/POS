@@ -21,6 +21,8 @@ const sale = z.object({
   })).min(1).max(3).optional(),
   received: z.number().int().min(0).max(1_000_000_000).optional(),
   discount: z.number().int().min(0).max(1_000_000_000).optional(),
+  /** online: the total the cashier saw; a mismatch refuses the sale (PRICE_CHANGED) */
+  expectedTotal: z.number().int().min(0).max(1_000_000_000).optional(),
   lines: z.array(z.object({
     menuItemId: z.string().min(1).max(40),
     qty: z.number().int().min(1).max(99),

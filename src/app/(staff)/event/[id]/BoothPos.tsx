@@ -508,7 +508,7 @@ function PaySheet({ initialMode, issues, boothId, boothName, deviceNo, setDevice
       const pay = split
         ? { payments: parts.map((p) => ({ method: p.method, amount: p.amount, ...(p.method === "CASH" ? { received: p.received } : {}) })) }
         : { method, ...(method === "CASH" ? { received: received ?? t.total } : {}) };
-      const send = { boothId, submissionId, lines, ...pay, ...(discount > 0 ? { discount } : {}) };
+      const send = { boothId, submissionId, lines, expectedTotal: t.total, ...pay, ...(discount > 0 ? { discount } : {}) };
       // for the done screen: each method once, with what it covered (a split bill may use the same method twice)
       const paidOf: Done["paid"] = [];
       for (const p of split ? parts : [{ method, amount: t.total }]) {
