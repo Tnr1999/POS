@@ -93,11 +93,12 @@ export function BoothPos({ initial, shop, sellerName, staffDeviceNo, takenDevice
   // A line whose options no longer fit the item is dropped.
   const left = new Map(data.items.map((i) => [i.id, i.trackStock ? Math.max(0, i.stock) : Infinity]));
   const shortages: { key: string; name: string; left: number }[] = [];
+  const dropped: string[] = []; // lines taken out of the cart because the owner removed the option they used
   const lines = Object.entries(cart).flatMap(([key, l]) => {
     const item = byId.get(l.itemId);
     if (!item || l.qty <= 0) return [];
     let opt: { delta: number; label: string };
-    try { opt = resolvePicks(item.options, l.picks); } catch { return []; }
+    try { opt = resolvePicks(item.options, l.picks); } catch { dropped.push(item.name); return []; }
     const avail = left.get(item.id) ?? 0;
     if (l.qty > avail) shortages.push({ key, name: item.name, left: Number.isFinite(avail) ? avail : 0 });
     left.set(item.id, avail - Math.min(l.qty, avail));
@@ -117,9 +118,9 @@ export function BoothPos({ initial, shop, sellerName, staffDeviceNo, takenDevice
   // What the frozen bill needs against the shelf and the price list right now (checked while the pay sheet is open): stock short, or a price changed.
   const snapIssues: string[] = snap ? [
     ...[...snap.lines.reduce((m, l) => m.set(l.menuItemId, (m.get(l.menuItemId) ?? 0) + l.qty), new Map<string, number>())].flatMap(([id, need]) => { const it = byId.get(id); return it && it.trackStock && need > Math.max(0, it.stock) ? [`${it.name} เหลือ ${Math.max(0, it.stock)}`] : []; }),
-    ...snap.lines.flatMap((l) => {
+    ...snap.lines.flatMap((l, i) => {
       const it = byId.get(l.menuItemId);
-      if (!it) return [`${l.menuItemId.slice(0, 4)}… ไม่มีในเมนูแล้ว`];
+      if (!it) return [`${(snap.bill[i]?.name ?? "รายการหนึ่ง").split(" · ")[0]} ไม่มีในเมนูแล้ว`];
       let now: number;
       try { now = Math.max(0, it.price + resolvePicks(it.options, l.picks).delta); } catch { return [`${it.name} ตัวเลือกเปลี่ยน`]; }
       return now !== l.unit ? [`${it.name} ราคาเปลี่ยนเป็น ฿${baht(now)}`] : [];
@@ -164,7 +165,7 @@ export function BoothPos({ initial, shop, sellerName, staffDeviceNo, takenDevice
   const inCart = (id: string) => lines.filter((l) => l.item.id === id).reduce((s, l) => s + l.qty, 0);
 
   const cartBody = (
-    <CartBody lines={lines} totals={totals} shop={shop} nextQueue={data.nextQueue} count={count} onQty={setQty} onClear={() => { setCleared(cart); setCart({}); }} undo={cleared ? () => { setCart(cleared); setCleared(null); } : undefined} onPay={(m) => { setPhoneCart(false); openPay(m); }} recent={data.recent} shortages={shortages} />
+    <CartBody dropped={dropped} lines={lines} totals={totals} shop={shop} nextQueue={data.nextQueue} count={count} onQty={setQty} onClear={() => { setCleared(cart); setCart({}); }} undo={cleared ? () => { setCart(cleared); setCleared(null); } : undefined} onPay={(m) => { setPhoneCart(false); openPay(m); }} recent={data.recent} shortages={shortages} />
   );
 
   return (
@@ -340,11 +341,11 @@ export function BoothPos({ initial, shop, sellerName, staffDeviceNo, takenDevice
   );
 }
 
-function CartBody({ lines, totals, shop, nextQueue, count, onQty, onClear, onPay, undo, recent, shortages }: {
+function CartBody({ lines, totals, shop, nextQueue, count, onQty, onClear, onPay, undo, recent, shortages, dropped }: {
   lines: { key: string; item: { id: string; name: string; trackStock: boolean; stock: number }; label: string; unit: number; qty: number }[];
   totals: { subtotal: number; discount: number; serviceAmount: number; total: number };
   shop: ShopPay; nextQueue: string; count: number; onQty: (key: string, n: number) => void; onClear: () => void; onPay: (m: "CASH" | "PROMPTPAY" | "SPLIT") => void; undo?: () => void;
-  shortages: { key: string; name: string; left: number }[];
+  shortages: { key: string; name: string; left: number }[]; dropped: string[];
   recent: { id: string; label: string; total: number; paidAt: string | Date; method?: string | null }[];
 }) {
   const pct = (bp: number) => `${bp / 100}`;
@@ -357,6 +358,7 @@ function CartBody({ lines, totals, shop, nextQueue, count, onQty, onClear, onPay
           {count > 0 && <button className="min-h-11 whitespace-nowrap px-1 text-sm text-ink-soft underline underline-offset-2" onClick={onClear}>ล้างตะกร้า</button>}
         </div>
       </div>
+      {dropped.length > 0 && <p role="alert" className="mx-5 mb-1 rounded-xl bg-chili-wash px-3 py-2 text-sm font-semibold leading-normal text-chili-deep">เอาออกจากตะกร้าแล้ว เพราะตัวเลือกของ {[...new Set(dropped)].join(", ")} ถูกลบหรือเปลี่ยน — แตะเมนูเพื่อเลือกใหม่</p>}
       <ul className="min-h-0 min-w-0 flex-1 divide-y divide-line overflow-y-auto px-5" aria-live="polite">
         {lines.length === 0 && (
           <li className="py-10 text-center text-ink-faint">
