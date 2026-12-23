@@ -230,14 +230,17 @@ export function BoothPos({ initial, shop, sellerName, staffDeviceNo, takenDevice
         ) : (
           <ul className="divide-y divide-line">
             {data.recent.map((b) => (
-              <li key={b.id} className="flex items-start gap-3 py-3">
-                <span className="num display min-w-14 shrink-0 whitespace-nowrap text-2xl">{b.label}</span>
-                <span className="min-w-0 flex-1">
-                  <span className="block text-sm">{b.summary}</span>
-                  <span className="num block text-xs text-ink-faint">{clock(b.paidAt)} · {b.method ? METHOD_LABEL[b.method] : ""}</span>
-                </span>
-                <span className="num display mr-3">฿{baht(b.total)}</span>
-                <button className="btn btn-danger btn-sm" onClick={() => setVoiding({ id: b.id, label: b.label, total: b.total })}>ยกเลิก</button>
+              <li key={b.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 py-3">
+                {/* number and amount share the first line and never wrap; the item list gets the full width under them */}
+                <div className="flex min-w-0 items-baseline justify-between gap-3">
+                  <span className="num display shrink-0 whitespace-nowrap text-2xl">{b.label}</span>
+                  <span className="num display shrink-0 whitespace-nowrap">฿{baht(b.total)}</span>
+                </div>
+                <button className="btn btn-danger btn-sm row-span-2" onClick={() => setVoiding({ id: b.id, label: b.label, total: b.total })}>ยกเลิก</button>
+                <div className="min-w-0">
+                  <span title={b.summary} className="line-clamp-2 break-words text-sm leading-[1.5]">{b.summary}</span>
+                  <span className="num block whitespace-nowrap text-xs text-ink-faint">{clock(b.paidAt)} · {b.method ? METHOD_LABEL[b.method] : ""}</span>
+                </div>
               </li>
             ))}
           </ul>
