@@ -218,7 +218,7 @@ export function SellScreen({ initial, menu, shop, start }: { initial: Initial; m
             ) : shown.length === 0 ? (
               <p className="mt-8 text-center text-ink-faint">ไม่พบเมนูที่ค้นหา</p>
             ) : (
-              <ul className={`mt-3 ${menuGridClass(true)}`}>
+              <ul className={`mt-3 ${menuGridClass(true)} max-sm:!grid-cols-2`}>
                 {shown.map((it) => {
                   const n = cart[it.id]?.qty ?? 0;
                   return <li key={it.id}><MenuCard cafe photo item={it} categories={menu.categories} qty={n} maxed={it.trackStock && n >= it.stock} onAdd={() => setQty(it.id, n + 1)} /></li>;

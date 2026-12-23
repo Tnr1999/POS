@@ -5,6 +5,7 @@ import { IconCheck, IconSound, IconSoundOff, STATION_TEXT } from "@/components/i
 import { OnlineBanner } from "@/components/OnlineBanner";
 import { EmptyState, PageContainer } from "@/components/ui";
 import { useToast } from "@/components/Toast";
+import { IconClock } from "@/components/icons";
 import { ageMinutes, ageText } from "@/lib/time";
 import { useLive } from "@/lib/useLive";
 import { useNow } from "@/lib/useNow";
@@ -134,7 +135,7 @@ export function KitchenBoard({ initial }: { initial: Initial }) {
                 <article key={g.orderId} className={`card p-4 ${late ? "!shadow-[0_0_0_2px_var(--color-chili)]" : ""}`} aria-label={`ออเดอร์ ${g.title}`}>
                   <header className="flex items-center gap-2">
                     <h2 className="min-w-0 flex-1 truncate text-lg font-bold leading-[1.5]">{g.title}</h2>
-                    <span className={`num shrink-0 whitespace-nowrap rounded-lg px-2 py-0.5 text-xs font-semibold ${late ? "bg-chili-wash text-chili-deep" : "bg-paper-deep text-ink-soft"}`}>{late && "ช้าแล้ว · "}{oldest < 1 ? "เพิ่งสั่ง" : ageText(oldest)}</span>
+                    <span className={`num shrink-0 whitespace-nowrap rounded-lg px-2 py-0.5 text-xs font-semibold ${late ? "bg-chili-wash text-chili-deep" : "bg-paper-deep text-ink-soft"}`}><IconClock width={13} height={13} aria-hidden="true" className="mr-1 inline-block align-[-2px]" />{late && "ช้าแล้ว · "}{oldest < 1 ? "เพิ่งสั่ง" : ageText(oldest)}</span>
                   </header>
                   <ul className="mt-2 border-t border-line">
                     {g.items.map((it, n) => (

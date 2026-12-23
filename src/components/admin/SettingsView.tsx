@@ -13,7 +13,7 @@ export async function SettingsView() {
   return (
     <PageContainer width="tool">
       <div className="grid items-start gap-3 md:gap-4 lg:grid-cols-[minmax(0,1fr)_25rem]">
-        <section className="card order-2 min-w-0 p-4 md:p-5 lg:order-1" aria-labelledby="s-staff">
+        <section className="card order-1 min-w-0 p-4 md:p-5" aria-labelledby="s-staff">
           <div className="flex items-center gap-3">
             <h2 id="s-staff" className="mr-auto text-lg font-bold">พนักงานและ PIN</h2>
             <AddStaffButton />
@@ -29,7 +29,7 @@ export async function SettingsView() {
           <p className="mt-4 text-sm text-ink-faint">แต่ละคนมี user (ไม่ซ้ำกัน) คู่กับ PIN 6 หลักสำหรับล็อกอิน ลืม user หรือ PIN: ดู/ตั้งใหม่ให้ที่นี่ PIN เก็บแบบเข้ารหัสทางเดียว ดูย้อนหลังไม่ได้</p>
         </section>
 
-        <div className="order-1 min-w-0 space-y-3 md:space-y-4 lg:order-2">
+        <div className="order-2 min-w-0 space-y-3 md:space-y-4">
           <section aria-label="ร้าน">
             <SettingsForm shop={{ name: shop.name, service: shop.serviceBp / 100, promptPayId: shop.promptPayId ?? "", footer: shop.receiptFooter ?? "" }} />
           </section>

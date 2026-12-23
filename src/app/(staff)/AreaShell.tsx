@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { usePathname } from "next/navigation";
 import { IconBag, IconBoard, IconChart, IconGear, IconBox, IconPot, IconReceipt, IconTent } from "@/components/icons";
 import { useLastBooth } from "@/lib/lastBooth";
@@ -68,6 +68,34 @@ function useServeCount(on: boolean) {
   return n;
 }
 
+/** What the top bar calls each top-level screen (the till and the floor draw their own header). */
+const TITLES: [RegExp, string][] = [
+  [/^\/(shop|event)\/reports/, "รายงาน"], [/^\/shop\/close/, "ปิดร้าน"], [/^\/(shop|event)\/stock/, "สต็อก"], [/^\/shop\/kitchen/, "ครัว"],
+  [/^\/(shop|event)\/manage/, "จัดการ"], [/^\/(shop|event)\/menu/, "เมนู"], [/^\/shop\/tables/, "โต๊ะและ QR"], [/^\/event\/booths/, "บูธ"],
+  [/^\/(shop|event)\/settings/, "ตั้งค่า"], [/^\/event\/[^/]+\/summary/, "สรุปบูธ"], [/^\/shop\/bills/, "บิล"],
+];
+
+/** Title on the left; today's date, who is signed in (and which device) and their initial on the right. */
+function TopBar({ title, me }: { title: string; me: string }) {
+  const snap = useSyncExternalStore(() => () => {}, () => {
+    const date = new Date().toLocaleDateString("th-TH", { day: "numeric", month: "short", timeZone: "Asia/Bangkok" });
+    let n: string | null = null;
+    try { n = localStorage.getItem("pos-device-no"); } catch { /* private mode */ }
+    return `${date}|${n ? ` · เครื่อง ${n}` : ""}`;
+  }, () => "|");
+  const [date, device] = snap.split("|");
+  const info = { date, device };
+  return (
+    <div className="no-print flex h-14 items-center gap-3 border-b border-line bg-slip px-4 sm:px-6 lg:sticky lg:top-0 lg:z-20 lg:h-[4.5rem] lg:px-7">
+      <p role="presentation" className="mr-auto min-w-0 truncate text-[1.375rem] font-bold leading-[1.4] lg:text-[1.625rem]">{title}</p>
+      <span className="num hidden whitespace-nowrap text-sm text-ink-soft sm:inline">{info.date}</span>
+      <span className="hidden whitespace-nowrap text-sm text-ink-soft sm:inline">{me}{info.device}</span>
+      <span aria-hidden="true" className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-paper-deep text-sm font-bold text-ink-soft max-sm:hidden">{me.trim().charAt(0)}</span>
+      <span className="num whitespace-nowrap text-sm text-ink-soft sm:hidden">{info.date}</span>
+    </div>
+  );
+}
+
 /** Placeholder names that tell nobody anything: the rail leaves the line out instead of showing them. */
 const isPlaceholderName = (n: string) => ["", "shop name", "ร้านของฉัน"].includes(n.trim().toLowerCase());
 
@@ -86,6 +114,7 @@ export function AreaShell({ area, role, shopName, userName, switchable = false, 
   const badge = area === "event" ? <IconTent width={24} height={24} /> : <IconPot width={24} height={24} />;
   const other = area === "shop" ? "event" : "shop";
   const otherArea = switchable ? { href: `/${other}`, label: `สลับไป${AREA_NAME[other]}` } : null;
+  const topTitle = kitchenOnly ? null : TITLES.find(([re]) => re.test(path))?.[1] ?? null;
   const me = userName || (owner ? "เจ้าของ" : "พนักงาน");
 
   return (
@@ -119,7 +148,10 @@ export function AreaShell({ area, role, shopName, userName, switchable = false, 
         </div>
       </aside>
 
-      <div id="main" tabIndex={-1} className="min-w-0 pb-[calc(var(--nav-h)+1rem)] outline-none lg:pb-0 short:pb-0">{children}</div>
+      <div className="min-w-0">
+        {topTitle && <TopBar title={topTitle} me={me} />}
+        <div id="main" tabIndex={-1} className="min-w-0 pb-[calc(var(--nav-h)+1rem)] outline-none lg:pb-0 short:pb-0">{children}</div>
+      </div>
 
       {/* phone bottom bar: top-level screens only (six for an owner of the shop, with stock) */}
       <nav className="no-print safe-b fixed inset-x-0 bottom-0 z-40 box-border flex h-[var(--nav-h)] gap-1 overflow-hidden border-t border-line bg-rail px-2 pt-1.5 lg:hidden short:hidden" aria-label="เมนูหลัก">

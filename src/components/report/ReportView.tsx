@@ -78,6 +78,7 @@ export async function ReportView({ area, searchParams }: { area: ReportArea; sea
       {/* only a period that includes today can change */}
       {v && <AutoRefresh v={v} url={area === "shop" ? "/api/live/report/shop" : `/api/live/report/event${boothId ? `?booth=${boothId}` : ""}`} />}
       <PageHeader
+        quiet
         title={area === "shop" ? "รายงานร้าน" : "รายงานบูธ"}
         hint={<span className="num">{scope} · {period}</span>}
       />

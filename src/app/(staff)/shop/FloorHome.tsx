@@ -68,7 +68,7 @@ export function FloorHome({ initial }: { initial: Initial }) {
                       <li key={o.id}>
                         <Link href={`/shop?order=${o.id}`} className="flex min-h-14 items-center gap-3 py-2">
                           <b className="num w-10 shrink-0">#{o.no}</b>
-                          <span className="min-w-0 flex-1"><span className="num block truncate text-sm text-ink-soft">สั่งมา {ageText(ageMinutes(o.createdAt, now))}</span></span>
+                          <span className="min-w-0 flex-1"><span className="block truncate font-semibold">{o.items.map((i) => `${i.name} ×${i.qty}`).join(", ") || "ยังไม่มีรายการ"}</span><span className="num block truncate text-sm text-ink-soft">สั่งมา {ageText(ageMinutes(o.createdAt, now))}</span></span>
                           <span className="num display shrink-0 font-semibold">฿{baht(total)}</span>
                         </Link>
                       </li>

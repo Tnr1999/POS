@@ -54,7 +54,7 @@ export function StockBoard({ items, moves, isBooth }: { items: Item[]; moves: Mo
         <button type="button" className="btn btn-brand shrink-0" onClick={() => setSheet(true)}>รับของเข้า</button>
       </div>
       <div className="grid min-w-0 grid-cols-1 gap-3 md:gap-4 min-[1200px]:grid-cols-[minmax(0,1fr)_25rem] min-[1200px]:items-start">
-        <ul className="card divide-y divide-line overflow-hidden px-4 py-1 md:px-5">
+        <ul className="card divide-y divide-line overflow-hidden px-4 py-1 max-[1199px]:order-2 md:px-5">
           {shown.length === 0 && <li className="p-6 text-center text-ink-soft">ไม่มีรายการ</li>}
           {shown.map((i) => {
             const st = state(i.stock);
@@ -80,7 +80,7 @@ export function StockBoard({ items, moves, isBooth }: { items: Item[]; moves: Mo
           <li className="py-3 text-sm text-ink-soft">เมนูที่ยังไม่ตัดสต็อก เปิดได้จากหน้าจัดการเมนู</li>
         </ul>
 
-        <div className="space-y-3 md:space-y-4">
+        <div className="space-y-3 max-[1199px]:order-1 md:space-y-4">
           <p className="rounded-2xl bg-paper-deep p-4 text-ink-soft">ระบบตัดให้เองเมื่อขาย และคืนให้เมื่อยกเลิกบิล ของหมดแล้วหน้าขายจะขึ้นว่า “หมด” ทันที</p>
           <div className="grid grid-cols-2 gap-3 min-[1200px]:grid-cols-1 md:gap-4">
             {([["low", "ใกล้หมด", `เหลือ ${LOW_STOCK} หรือน้อยกว่า`, ""], ["out", "หมดแล้ว", "ขายไม่ได้จนกว่าจะรับของเข้า", "text-chili-deep"]] as const).map(([k, label, sub, tone]) => (
