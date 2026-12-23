@@ -22,6 +22,7 @@ import { MAX_CASH_RECEIVED } from "@/lib/cashLimit";
 import { DEVICE_NUMBERS, pendingQty, withTimeout, type OfflineSale } from "@/lib/boothOffline";
 import { useOfflineSales } from "./useOfflineSales";
 import { OfflineBar } from "./OfflineBar";
+import { BoothBills } from "./BoothBills";
 import { boothStyle } from "@/lib/boothColor";
 import { rememberBooth } from "@/lib/lastBooth";
 import type { BoothData } from "@/server/booth";
@@ -32,7 +33,6 @@ import { IconQr } from "@/components/icons";
 import { remainingOf, type SplitPart } from "@/components/pos/SplitPay";
 import { logoutAction } from "@/app/login/actions";
 import { boothSaleAction, voidBoothAction } from "../actions";
-import { VoidSheet } from "./VoidSheet";
 
 type Initial = BoothData & { v: string };
 type Method = "CASH" | "PROMPTPAY";
@@ -85,7 +85,6 @@ export function BoothPos({ initial, shop, sellerName, staffDeviceNo, takenDevice
   const [done, setDone] = useState<Done | null>(null);
   const [cleared, setCleared] = useState<Cart | null>(null); // the cart just cleared, so one tap brings it back
   const [choosing, setChoosing] = useState<string | null>(null); // item whose options are being picked
-  const [voiding, setVoiding] = useState<{ id: string; label: string; total: number } | null>(null);
 
   const byId = useMemo(() => new Map(data.items.map((i) => [i.id, i])), [data.items]);
   const boothCatCounts = useMemo(() => { const m: Record<string, number> = {}; for (const i of data.items) if (i.categoryId) m[i.categoryId] = (m[i.categoryId] ?? 0) + 1; return m; }, [data.items]);
@@ -137,7 +136,7 @@ export function BoothPos({ initial, shop, sellerName, staffDeviceNo, takenDevice
         if (e.code === "KeyP" && !e.repeat && !e.isComposing && !typing && !done.offline) { window.open(`/receipt/${done.orderId}?print=1`, "_blank", "noopener"); e.preventDefault(); }
         return;
       }
-      if (paying !== null || phoneCart || bills || choosing || voiding) return;
+      if (paying !== null || phoneCart || bills || choosing) return;
       // F-keys work even while typing in search; "/" is matched by physical key so it also works on a Thai keyboard layout
       if (e.key === "F1" || e.key === "F2" || e.key === "F3") {
         e.preventDefault();
@@ -299,41 +298,16 @@ export function BoothPos({ initial, shop, sellerName, staffDeviceNo, takenDevice
         />
       )}
 
-      <Sheet open={bills} onClose={() => setBills(false)} title="บิลล่าสุดของบูธนี้" wide>
-        {data.recent.length === 0 ? (
-          <p className="py-8 text-center text-ink-faint">ยังไม่มีบิลวันนี้</p>
-        ) : (
-          <ul className="divide-y divide-line">
-            {data.recent.map((b) => (
-              <li key={b.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 py-3">
-                {/* number and amount share the first line and never wrap; the item list gets the full width under them */}
-                <div className="flex min-w-0 items-baseline justify-between gap-3">
-                  <span className="num display shrink-0 whitespace-nowrap text-2xl">{b.label}</span>
-                  <span className="num display shrink-0 whitespace-nowrap">฿{baht(b.total)}</span>
-                </div>
-                <button className="btn btn-danger btn-sm row-span-2" onClick={() => setVoiding({ id: b.id, label: b.label, total: b.total })}>ยกเลิก</button>
-                <div className="min-w-0">
-                  <span title={b.summary} className="line-clamp-2 break-words text-sm leading-[1.5]">{b.summary}</span>
-                  <span className="num mt-0.5 flex items-center gap-2 whitespace-nowrap text-[0.8125rem] leading-[1.5] text-ink-faint">{clock(b.paidAt)}{b.method && <span className={`inline-flex min-h-6 items-center rounded-lg px-2 text-xs font-semibold leading-[1.4] ${b.method === "CASH" ? "bg-mustard-wash text-mustard" : b.method === "PROMPTPAY" ? "bg-info-wash text-info" : "bg-paper-deep text-ink-soft"}`}>{METHOD_LABEL[b.method]}</span>}</span>
-                </div>
-              </li>
-            ))}
-          </ul>
-        )}
-      </Sheet>
-
-      {voiding && (
-        <VoidSheet
-          key={voiding.id}
-          open
-          onClose={() => setVoiding(null)}
-          label={voiding.label}
-          total={baht(voiding.total)}
-          onConfirm={async (reason) => {
-            const r = await voidBoothAction(voiding.id, reason);
+      {bills && (
+        <BoothBills
+          bills={data.recent}
+          count={data.today.bills}
+          onClose={() => setBills(false)}
+          onVoid={async (b, reason) => {
+            const r = await voidBoothAction(b.id, reason);
             if (!r.ok) return { ok: false, error: r.error };
             await refresh();
-            return { ok: true, message: r.changed ? `ยกเลิกบิล ${voiding.label} แล้ว` : "บิลนี้ถูกจัดการไปแล้ว" };
+            return { ok: true, message: r.changed ? `ยกเลิกบิล ${b.label} แล้ว` : "บิลนี้ถูกจัดการไปแล้ว" };
           }}
         />
       )}
