@@ -39,8 +39,10 @@ export default async function BoothPicker({ searchParams }: { searchParams: Prom
                   <span className="mt-1.5 flex flex-wrap gap-1.5">
                     <Badge>{b._count.items} เมนู</Badge>
                     {b.prefix && <Badge className="num">คิว {b.prefix}1, {b.prefix}2…</Badge>}
+                    <Badge tone="ok">เปิดขาย</Badge>
                   </span>
                 </span>
+                <span className="btn btn-brand ml-auto hidden shrink-0 sm:inline-flex" aria-hidden="true">เข้าบูธนี้</span>
               </Link>
             </li>
           ))}
