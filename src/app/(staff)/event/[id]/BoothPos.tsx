@@ -231,7 +231,7 @@ export function BoothPos({ initial, shop, sellerName, staffDeviceNo, takenDevice
           <ul className="divide-y divide-line">
             {data.recent.map((b) => (
               <li key={b.id} className="flex items-start gap-3 py-3">
-                <span className="num display w-14 shrink-0 text-2xl">{b.label}</span>
+                <span className="num display min-w-14 shrink-0 whitespace-nowrap text-2xl">{b.label}</span>
                 <span className="min-w-0 flex-1">
                   <span className="block text-sm">{b.summary}</span>
                   <span className="num block text-xs text-ink-faint">{clock(b.paidAt)} · {b.method ? METHOD_LABEL[b.method] : ""}</span>
@@ -322,8 +322,9 @@ function DoneScreen({ done, onNext }: { done: Done; onNext: () => void }) {
       <div className="w-full max-w-md text-center">
         <p className="inline-flex items-center gap-2 text-lg font-semibold text-ok"><IconCheck width={22} height={22} aria-hidden="true" /> รับเงินแล้ว{done.offline ? " · เก็บไว้ในเครื่อง" : ""}</p>
         <p className="mt-4 text-sm font-semibold text-ink-faint">{done.offline ? "เลขคิวของลูกค้า (ออฟไลน์ ยังไม่ได้ส่งเข้าระบบ)" : "คิวของลูกค้า"}</p>
-        <div className="bg-booth mx-auto mt-2 w-fit min-w-56 rounded-3xl px-10 py-6">
-          <p className="num display text-[7rem] font-bold leading-none">{done.queueLabel}</p>
+        <div className="bg-booth mx-auto mt-2 w-fit min-w-56 max-w-full rounded-3xl px-6 py-6">
+          {/* one line however long the number gets: the size steps down with its length instead of wrapping */}
+          <p className={`num display whitespace-nowrap font-bold leading-none ${done.queueLabel.length <= 3 ? "text-[7rem]" : done.queueLabel.length === 4 ? "text-[5.5rem]" : done.queueLabel.length === 5 ? "text-[4.5rem]" : "text-[3.5rem]"}`}>{done.queueLabel}</p>
         </div>
         <p className="num mt-7 text-lg">ยอด <span className="display text-3xl font-bold">฿{baht(done.total)}</span></p>
         <ul className="mt-3 flex flex-wrap justify-center gap-2" aria-label="จ่ายด้วย">
