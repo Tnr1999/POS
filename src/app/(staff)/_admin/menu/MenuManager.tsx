@@ -6,7 +6,6 @@ import { ItemIcon, CategoryIcon } from "@/components/FoodIcon";
 import { MenuImg } from "@/components/MenuImg";
 import { distinctIconIds } from "@/lib/foodIcon";
 import { IconAll, IconPlus, IconSearch } from "@/components/icons";
-import { PageHeader } from "@/components/PageHeader";
 import { Sheet } from "@/components/Sheet";
 import { Badge, EmptyState, PageContainer } from "@/components/ui";
 import { boothColor } from "@/lib/boothColor";
@@ -99,16 +98,15 @@ export function MenuManager({ area, items, categories, booths, canUpload = false
 
   return (
     <PageContainer width="wide">
-      <PageHeader
-        title="เมนู"
-        hint={`${items.length} รายการ${withPhoto > 0 ? ` · มีรูป ${withPhoto}` : ""}${closed > 0 ? ` · ปิดขาย ${closed}` : ""}`}
-        actions={<div className="flex gap-2"><button type="button" className="btn" onClick={() => setSorting(true)} disabled={sortGroups.every((g) => g.items.length < 2)}>จัดลำดับ</button><button type="button" className="btn btn-brand" onClick={() => setSel("new")} disabled={area === "event" && booths.length === 0}><IconPlus width={20} height={20} aria-hidden="true" /> เพิ่มเมนู</button></div>}
-      />
+      <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-2">
+        <p className="num mr-auto min-w-0 text-ink-soft">{`${items.length} รายการ${withPhoto > 0 ? ` · มีรูป ${withPhoto}` : ""}${closed > 0 ? ` · ปิดขาย ${closed}` : ""}`}</p>
+        <div className="flex gap-2"><button type="button" className="btn" onClick={() => setSorting(true)} disabled={sortGroups.every((g) => g.items.length < 2)}>จัดลำดับ</button><button type="button" className="btn btn-brand" onClick={() => setSel("new")} disabled={area === "event" && booths.length === 0}><IconPlus width={20} height={20} aria-hidden="true" /> เพิ่มเมนู</button></div>
+      </div>
 
       {area === "event" && booths.length === 0 ? (
         <EmptyState title="ยังไม่มีบูธ" hint="ไปสร้างบูธที่หน้า “บูธ” ก่อน แล้วค่อยเพิ่มเมนู" />
       ) : (
-        <div ref={paneBox} className="@container"><div className="@min-[52rem]:grid @min-[52rem]:grid-cols-[minmax(min(22rem,40%),min(26rem,45%))_minmax(0,1fr)] 2xl:@min-[52rem]:grid-cols-[clamp(400px,26vw,480px)_minmax(0,1fr)] @min-[52rem]:items-start @min-[52rem]:gap-8">
+        <div ref={paneBox} className="@container"><div className="@min-[52rem]:grid @min-[52rem]:grid-cols-[minmax(0,1fr)_minmax(22rem,25rem)] @min-[52rem]:items-start @min-[52rem]:gap-4">
           <div className="min-w-0">
             <div className="relative">
               <IconSearch width={20} height={20} aria-hidden="true" className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-ink-faint" />
@@ -136,15 +134,15 @@ export function MenuManager({ area, items, categories, booths, canUpload = false
                   const low = it.trackStock && isLow(it.stock);
                   const where = area === "event" ? boothOf(it.boothId)?.name : cat?.name;
                   return (
-                    <li key={it.id} className="flex items-center">
+                    <li key={it.id} className={`flex items-center ${on ? "bg-paper-deep" : ""}`}>
                       <button type="button" onClick={() => setSel(it.id)} aria-current={on ? "true" : undefined}
                         className={`flex min-h-[4.5rem] min-w-0 flex-1 items-center gap-3 lg:min-h-16 border-l-4 py-2 pl-3 pr-3 text-left transition-colors hover:bg-paper-deep ${on ? "border-brand bg-paper-deep" : "border-transparent"} ${isOn(it) ? "" : "bg-paper-deep text-ink-soft"}`}>
-                        <MenuImg src={it.imageUrl} width={52} height={52} className="h-[3.25rem] w-[3.25rem] shrink-0 rounded-xl object-cover lg:h-11 lg:w-11"
-                          fallback={<span className="grid h-[3.25rem] w-[3.25rem] shrink-0 place-items-center rounded-xl bg-paper-deep text-ink-faint lg:h-11 lg:w-11" aria-hidden="true"><ItemIcon item={it} categories={categories} width={22} height={22} /></span>} />
+                        <MenuImg src={it.imageUrl} width={52} height={52} className="h-14 w-14 shrink-0 rounded-xl object-cover"
+                          fallback={<span className="grid h-14 w-14 shrink-0 place-items-center rounded-xl bg-herb-wash text-brand" aria-hidden="true"><ItemIcon item={it} categories={categories} width={22} height={22} /></span>} />
                         <span className="min-w-0 flex-1">
                           <span className="block truncate text-[0.9375rem] font-medium">{it.name}</span>
                           <span className="flex min-w-0 items-center gap-1.5 text-sm text-ink-soft">
-                            <span className="truncate">{where ?? "ไม่มีหมวด"}</span>
+                            <span className="truncate">{where ?? "ไม่มีหมวด"} · {it.trackStock ? "ตัดสต็อก" : "ไม่ตัดสต็อก"}</span>
                             {it.trackStock && (it.stock <= 0 ? <span className="shrink-0 rounded-full bg-chili-wash px-2 text-xs font-bold text-chili-deep">หมด</span> : <span className={`num shrink-0 ${low ? "rounded-full bg-sun-wash px-2 text-xs font-bold text-mustard" : ""}`}>{low ? "" : "· "}เหลือ {it.stock}</span>)}
                             {!isOn(it) && <Badge className="shrink-0">ปิดขาย</Badge>}
                           </span>
@@ -153,7 +151,7 @@ export function MenuManager({ area, items, categories, booths, canUpload = false
                         
                       </button>
                       <button type="button" role="switch" aria-checked={isOn(it)} aria-label={`เปิดขาย ${it.name}`} onClick={() => flip(it)}
-                        className={`relative mx-3 h-7 w-12 shrink-0 rounded-full transition-colors ${isOn(it) ? "bg-herb" : "bg-line-strong"}`}>
+                        className={`relative mx-3 h-7 w-12 shrink-0 rounded-full transition-colors ${isOn(it) ? "bg-brand" : "bg-line-strong"}`}>
                         <span className={`absolute left-0.5 top-0.5 h-6 w-6 rounded-full bg-white shadow transition-transform ${isOn(it) ? "translate-x-5" : ""}`} />
                       </button>
                     </li>
@@ -165,10 +163,10 @@ export function MenuManager({ area, items, categories, booths, canUpload = false
           </div>
 
           {/* ≥1024: the form sits beside the list */}
-          <aside className="hidden min-w-0 @min-[52rem]:sticky @min-[52rem]:top-6 @min-[52rem]:block 2xl:max-w-[45rem]" aria-label="แก้ไขเมนู">
+          <aside className="hidden min-w-0 @min-[52rem]:sticky @min-[52rem]:top-6 @min-[52rem]:block" aria-label="แก้ไขเมนู">
             {form ? (
               <div className="card p-5">
-                <h2 className="mb-4 text-lg font-semibold">{active === "new" ? "เพิ่มเมนูใหม่" : current?.name}</h2>
+                <h2 className="mb-4 text-lg font-semibold">{active === "new" ? "เพิ่มเมนูใหม่" : "แก้ไขเมนู"}</h2>
                 {wide && form}
               </div>
             ) : (
