@@ -15,7 +15,7 @@ import { payOrderAction } from "./actions";
 
 export type ShopPay = { serviceBp: number; promptPayId: string | null };
 type Method = "CASH" | "PROMPTPAY";
-type Done = { orderId: string; total: number; /** another device had already closed this bill: what we chose here was not used */ already?: boolean; paid: { method: Method; amount: number }[] };
+type Done = { orderId: string; total: number; change?: number; /** another device had already closed this bill: what we chose here was not used */ already?: boolean; paid: { method: Method; amount: number }[] };
 
 const EDGE = "shadow-[0_1px_2px_rgb(43_33_26/.07),0_0_0_1px_rgb(43_33_26/.08)]";
 
@@ -53,7 +53,9 @@ export function CheckoutSheet({ order, latest, shop, onClose, onPaid, doneLabel 
   const received = receivedText === "" ? null : parseBaht(receivedText);
   const badReceived = !split && method === "CASH" && receivedText !== "" && parseBaht(receivedText) === null;
   const tooMuch = split ? parts.some((p) => p.method === "CASH" && p.received > MAX_CASH_RECEIVED) : method === "CASH" && (received ?? 0) > MAX_CASH_RECEIVED;
-  const changed = !done && (latest === null || subtotal !== latest.items.reduce((s, i) => s + i.price * i.qty, 0) || latest.items.length !== order.items.length);
+  const [tried, setTried] = useState(false); // an earlier press got no answer: the bill may already be closed by us
+  const gone = latest === null;
+  const changed = !done && !(tried && gone) && (gone || subtotal !== latest.items.reduce((s, i) => s + i.price * i.qty, 0) || latest.items.length !== order.items.length);
   const left = remainingOf(t.total, parts);
   const short = changed || badReceived || badDiscount || tooMuch || (split ? (parts.length === 0 && t.total > 0) || left !== 0 : method === "CASH" && (received === null ? t.total : received) < t.total);
   const change = method === "CASH" && received !== null ? received - t.total : 0;
@@ -90,9 +92,10 @@ export function CheckoutSheet({ order, latest, shop, onClose, onPaid, doneLabel 
           if (hit) hit.amount += p.amount; else paid.push({ method: p.method, amount: p.amount });
         }
         doneAt.current = Date.now();
-        setDone({ orderId: r.orderId, total: r.total, paid, ...(r.alreadyPaid ? { already: true } : {}) });
+        setDone({ orderId: r.orderId, total: r.total, paid, ...(r.change > 0 ? { change: r.change } : {}), ...(r.alreadyPaid && !tried ? { already: true } : {}) });
         await onPaid();
       } catch {
+        setTried(true);
         // the connection dropped: say so here instead of the whole page failing. Paying again is safe: a bill that did close is not charged twice.
         setError("เชื่อมต่อไม่ได้ ยังไม่รู้ว่าบิลปิดแล้วหรือยัง กดยืนยันอีกครั้งได้ (ถ้าปิดไปแล้วระบบจะไม่คิดซ้ำ)");
       } finally { busy.current = false; }
@@ -121,6 +124,7 @@ export function CheckoutSheet({ order, latest, shop, onClose, onPaid, doneLabel 
           <span className="check-pop grid h-[4.5rem] w-[4.5rem] place-items-center rounded-full bg-herb-wash text-herb"><IconCheck width={32} height={32} aria-hidden="true" /></span>
           <p className="text-[1.375rem] font-semibold text-ink-soft">ปิดบิลเรียบร้อย</p>
           <p className="num whitespace-nowrap text-[3.75rem] font-bold leading-none tracking-[-0.02em] sm:text-[4.5rem]">฿{baht(done.total)}</p>
+          {done.change ? <p className="num whitespace-nowrap text-lg font-bold text-mustard">เงินทอน ฿{baht(done.change)}</p> : null}
           {done.already ? (
             <p role="status" className="max-w-[22rem] rounded-xl bg-mustard-wash px-3 py-2.5 text-sm font-semibold leading-[1.5] text-mustard">บิลนี้ถูกปิดไปแล้วจากอีกเครื่อง ยอดข้างบนคือยอดที่ปิดจริง วิธีจ่ายดูที่ใบเสร็จ</p>
           ) : done.paid.length > 1 ? (
@@ -320,6 +324,7 @@ export function CheckoutSheet({ order, latest, shop, onClose, onPaid, doneLabel 
   );
   const warnEl = (
     <>
+      {tried && gone && !done && <p role="status" className="rounded-xl bg-mustard-wash px-3 py-2.5 text-sm font-semibold text-mustard">กดยืนยันครั้งก่อนไม่ได้รับคำตอบ บิลนี้น่าจะปิดไปแล้ว กดยืนยันอีกครั้งเพื่อตรวจ ระบบไม่คิดเงินซ้ำ</p>}
       {changed && (
         <p role="alert" className="rounded-xl bg-chili-wash px-3 py-2.5 text-sm font-semibold text-chili-deep">
           {latest === null ? "บิลนี้ถูกปิดหรือยกเลิกไปแล้ว (อาจมีเครื่องอื่นจัดการไว้)" : "บิลนี้มีรายการเปลี่ยนไปหลังเปิดหน้าคิดเงิน — ปิดแล้วเปิดใหม่เพื่อให้ยอดตรงกับบิลล่าสุด"}

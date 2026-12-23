@@ -31,14 +31,18 @@ export function CashClosePanel({ save: saveFn, cashSales, closes, today, what = 
   const router = useRouter();
   const toast = useToast();
 
-  const float = floatText === "" ? 0 : parseBaht(floatText);
-  const counted = countedText === "" ? null : parseBaht(countedText);
+  // Thai digits and a trailing "บาท" are fine; anything else says which field is wrong instead of quietly counting as 0
+  const norm = (v: string) => v.replace(/[๐-๙]/g, (c) => String(c.charCodeAt(0) - 0x0e50)).replace(/บาท/g, "");
+  const float = floatText.trim() === "" ? 0 : parseBaht(norm(floatText));
+  const counted = countedText.trim() === "" ? null : parseBaht(norm(countedText));
+  const floatBad = floatText.trim() !== "" && float === null;
+  const countedBad = countedText.trim() !== "" && counted === null;
   const expected = (float ?? 0) + cashSales;
-  const diff = counted === null ? null : counted - expected;
+  const diff = counted === null || float === null ? null : counted - expected;
   const todays = closes.filter((c) => c.day === today);
 
   function save() {
-    if (float === null || counted === null) { setError("ใส่จำนวนเงินเป็นตัวเลข"); return; }
+    if (float === null || counted === null) { setError(floatBad ? "เงินทอนตั้งต้นไม่ใช่ตัวเลข" : "ใส่เงินที่นับได้เป็นตัวเลข"); return; }
     setError(null);
     start(async () => {
       const r = await saveFn({ float, counted, note: note.trim() || undefined });
@@ -61,12 +65,14 @@ export function CashClosePanel({ save: saveFn, cashSales, closes, today, what = 
           <dd className="display shrink-0 whitespace-nowrap text-xl font-bold">฿{baht(expected)}</dd>
         </div>
       </dl>
-      <div className="mt-3 flex items-center justify-between gap-3">
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-x-3">
         <label htmlFor="close-float" className="text-sm font-semibold text-ink-soft">เงินทอนตั้งต้นในลิ้นชัก</label>
-        <input id="close-float" className="field num !min-h-11 !w-32 text-right" inputMode="decimal" placeholder="0" value={floatText} onChange={(e) => setFloat(e.target.value)} />
+        <input id="close-float" className="field num !min-h-11 !w-32 text-right" inputMode="decimal" placeholder="0" value={floatText} onChange={(e) => setFloat(e.target.value)} aria-invalid={floatBad || undefined} aria-describedby={floatBad ? "close-float-err" : undefined} />
+        {floatBad && <p id="close-float-err" role="alert" className="basis-full text-right text-sm font-semibold text-chili-deep">เงินทอนตั้งต้นไม่ใช่ตัวเลข พิมพ์เฉพาะตัวเลข เช่น 500</p>}
       </div>
       <label htmlFor="close-counted" className="mt-3 block text-sm font-semibold">นับเงินสดจริง</label>
-      <input id="close-counted" className="field num mt-1 !min-h-[3.25rem] w-full !border-info text-xl font-bold" inputMode="decimal" placeholder="฿0" value={countedText} onChange={(e) => setCounted(e.target.value)} />
+      <input id="close-counted" className="field num mt-1 !min-h-[3.25rem] w-full !border-info text-xl font-bold" inputMode="decimal" placeholder="฿0" value={countedText} onChange={(e) => setCounted(e.target.value)} aria-invalid={countedBad || undefined} aria-describedby={countedBad ? "close-counted-err" : undefined} />
+      {countedBad && <p id="close-counted-err" role="alert" className="mt-2 text-sm font-semibold text-chili-deep">เงินที่นับได้ไม่ใช่ตัวเลข พิมพ์เฉพาะตัวเลข เช่น 1250 หรือ 1250.50</p>}
       {diff !== null && (
         <p role="status" aria-live="polite" className={`mt-3 flex items-start gap-3 rounded-2xl px-4 py-3 text-[0.9375rem] leading-[1.6] ${diff === 0 ? "bg-herb-wash text-ok" : diff > 0 ? "bg-sun-wash text-ink" : "bg-chili-wash text-chili-deep"}`}>
           <span><b>{diff === 0 ? "ตรงพอดี" : diff > 0 ? `เงินเกิน ฿${baht(diff)}` : `เงินขาด ฿${baht(-diff)}`}</b>{diff !== 0 && <> {hint}</>}</span>

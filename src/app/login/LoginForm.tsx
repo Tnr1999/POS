@@ -15,6 +15,7 @@ export function LoginForm({ next }: { next: string }) {
   const [pin, setPin] = useState("");
   const [username, setUsername] = useState(() => (typeof window === "undefined" ? "" : window.localStorage.getItem("pos-last-user") ?? ""));
   const [needUser, setNeedUser] = useState(false);
+  const [userFocus, setUserFocus] = useState(false); // the digits go to the PIN unless the user field has the cursor
   // shake the dots again for every wrong attempt (adjust-state-during-render, not an effect)
   const [seen, setSeen] = useState(state);
   const [shake, setShake] = useState(0);
@@ -80,11 +81,14 @@ export function LoginForm({ next }: { next: string }) {
           id="username" name="username" className="field" value={username} autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false}
           inputMode="text" maxLength={20} placeholder="เช่น bank" enterKeyHint="next"
           onChange={(e) => { setUsername(e.target.value.toLowerCase()); setNeedUser(false); }}
+          onFocus={() => setUserFocus(true)} onBlur={() => setUserFocus(false)}
+          onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); e.currentTarget.blur(); } }} // Enter: on to the PIN
         />
       </div>
-      <div key={shake} className={`mt-4 flex justify-center gap-3.5 ${shake > 0 && error ? "shake" : ""}`} role="img" aria-label={`กรอก PIN แล้ว ${pin.length} หลัก`}>
+      <p className={`mt-4 text-center text-sm font-semibold ${userFocus ? "text-ink-faint" : "text-ink"}`} aria-hidden="true">PIN {userFocus ? "· กด Enter เพื่อไปใส่ PIN" : "· พิมพ์ตัวเลขได้เลย"}</p>
+      <div key={shake} className={`mt-2 flex justify-center gap-3.5 rounded-full px-4 py-2 transition-shadow ${!userFocus ? "shadow-[0_0_0_2px_var(--color-line-strong)]" : ""} ${shake > 0 && error ? "shake" : ""}`} role="img" aria-label={`กรอก PIN แล้ว ${pin.length} หลัก`}>
         {Array.from({ length: MAX }, (_, i) => (
-          <span key={i} aria-hidden="true" className={`h-4 w-4 rounded-full border-2 transition-colors ${i < pin.length ? "border-ink bg-ink" : error ? "border-chili" : "border-line-strong"}`} />
+          <span key={i} aria-hidden="true" className={`h-6 w-6 rounded-full border-2 transition-colors ${i < pin.length ? "border-ink bg-ink" : error ? "border-chili" : "border-line-strong"}`} />
         ))}
       </div>
       <p role="alert" className="mt-2 min-h-6 text-center text-sm font-semibold text-chili-deep short:mt-1 short:min-h-5">{error}</p>
@@ -93,9 +97,9 @@ export function LoginForm({ next }: { next: string }) {
       <div className="grid grid-cols-3 gap-2 short:gap-1.5">
         {keys.map((k) =>
           k === "clear" ? (
-            <button key={k} type="button" className="btn btn-quiet !min-h-[3.75rem] short:!min-h-11 [@media(max-height:599px)_and_(orientation:portrait)]:!min-h-12 text-base" onClick={() => setPin("")} disabled={pending || pin.length === 0}>ล้าง</button>
+            <button key={k} type="button" className="btn !bg-paper-deep font-semibold !min-h-[3.75rem] short:!min-h-11 [@media(max-height:599px)_and_(orientation:portrait)]:!min-h-12 text-base" onClick={() => setPin("")} disabled={pending || pin.length === 0}>ล้าง</button>
           ) : k === "back" ? (
-            <button key={k} type="button" className="btn btn-quiet !min-h-[3.75rem] short:!min-h-11 [@media(max-height:599px)_and_(orientation:portrait)]:!min-h-12 text-xl" onClick={() => setPin((p) => p.slice(0, -1))} disabled={pending || pin.length === 0} aria-label="ลบตัวสุดท้าย">⌫</button>
+            <button key={k} type="button" className="btn !bg-paper-deep font-semibold !min-h-[3.75rem] short:!min-h-11 [@media(max-height:599px)_and_(orientation:portrait)]:!min-h-12 text-xl" onClick={() => setPin((p) => p.slice(0, -1))} disabled={pending || pin.length === 0} aria-label="ลบตัวสุดท้าย">⌫</button>
           ) : (
             <button key={k} type="button" className="btn num display !min-h-[3.75rem] !border-transparent !bg-slip shadow-[0_1px_2px_rgb(47_39_32/.10),0_0_0_1px_rgb(43_33_26/.08)] short:!min-h-11 [@media(max-height:599px)_and_(orientation:portrait)]:!min-h-12 text-2xl" onClick={() => press(k)} disabled={pending}>{k}</button>
           ),
