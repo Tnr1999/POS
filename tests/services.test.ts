@@ -14,6 +14,18 @@ describe("stock changes", () => {
     const mv = await prisma.stockMovement.findMany({ orderBy: { createdAt: "asc" } });
     expect(mv.map((m) => [m.reason, m.delta, m.balance])).toEqual([["RESTOCK", 10, 13], ["ADJUST", -6, 7]]);
   });
+  it("TAKE lowers by the amount from the live number, not from a stale page, and never below 0", async () => {
+    const { changeStock } = await import("@/server/catalog");
+    const { cake } = await seedMenu(); // 3
+    const prisma = await db();
+    await prisma.menuItem.update({ where: { id: cake.id }, data: { stock: 2 } }); // 1 sold since the page loaded
+    await changeStock(cake.id, "TAKE", 1);
+    expect((await prisma.menuItem.findUniqueOrThrow({ where: { id: cake.id } })).stock).toBe(1);
+    await changeStock(cake.id, "TAKE", 5);
+    expect((await prisma.menuItem.findUniqueOrThrow({ where: { id: cake.id } })).stock).toBe(0);
+    const mv = await prisma.stockMovement.findMany({ orderBy: { createdAt: "asc" } });
+    expect(mv.map((m) => [m.reason, m.delta, m.balance])).toEqual([["ADJUST", -1, 1], ["ADJUST", -1, 0]]);
+  });
   it("rejects negatives and unknown items", async () => {
     const { changeStock } = await import("@/server/catalog");
     const { cake } = await seedMenu();

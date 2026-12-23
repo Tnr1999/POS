@@ -192,7 +192,8 @@ export async function rotateTableAction(id: string): Promise<ActionState> {
 
 export async function stockAction(_p: ActionState, fd: FormData): Promise<ActionState> {
   await requireRole("OWNER");
-  const mode = text(fd, "mode") === "ADJUST" ? "ADJUST" : "RESTOCK";
+  const m = text(fd, "mode");
+  const mode = m === "ADJUST" ? "ADJUST" : m === "TAKE" ? "TAKE" : "RESTOCK";
   const value = Number(text(fd, "value"));
   if (text(fd, "value") === "" || !Number.isInteger(value) || value < 0) return fail("ใส่จำนวนเป็นเลขจำนวนเต็ม");
   return run("/shop/stock", () => catalog.changeStock(text(fd, "menuItemId"), mode, value, text(fd, "note")), mode === "RESTOCK" ? "เติมสต็อกแล้ว" : "ปรับสต็อกแล้ว");

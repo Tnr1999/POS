@@ -60,14 +60,14 @@ export function CashClosePanel({ save: saveFn, cashSales, closes, today, what = 
       <section className="card p-4 md:p-5" aria-labelledby="close-h">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0">
-            <div className="flex items-center gap-2"><h2 id="close-h" className="text-lg font-semibold leading-normal">ปิดยอด{what}</h2><span className={`rounded-md px-2 py-0.5 text-xs font-semibold ${todays.length ? "bg-herb-wash text-ok" : "bg-paper-deep text-ink-soft"}`}>{todays.length ? "บันทึกแล้ว" : "ยังไม่เคยบันทึก"}</span></div>
+            <div className="flex items-center gap-2"><h2 id="close-h" className="text-lg font-semibold leading-normal">ปิดยอด{what}</h2><span className={`rounded-md px-2 py-0.5 text-xs font-semibold ${todays.length ? "bg-herb-wash text-ok" : "bg-paper-deep text-ink-soft"}`}>{todays.length ? "บันทึกแล้ว" : "วันนี้ยังไม่บันทึก"}</span></div>
             <p className="mt-0.5 text-sm leading-normal text-ink-soft">นับเงินสดในลิ้นชักแล้วบันทึก เจ้าของดูย้อนหลังได้</p>
           </div>
           <button type="button" className="btn btn-brand btn-lg w-full" onClick={() => setOpen(true)}>ปิดยอด{what}</button>
         </div>
         <h3 className="label mt-4">ที่บันทึกไว้</h3>
         {closes.length === 0 ? (
-          <p className="text-sm text-ink-faint">ยังไม่เคยบันทึก</p>
+          <p className="text-sm text-ink-faint">วันนี้ยังไม่บันทึก</p>
         ) : (
           <ul className="divide-y divide-line text-sm">
             {closes.slice(0, 8).map((c) => (

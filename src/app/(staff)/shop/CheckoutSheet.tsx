@@ -140,7 +140,7 @@ export function CheckoutSheet({ order, latest, shop, onClose, onPaid, doneLabel 
   ];
   const recvBaht = received === null ? null : received;
   return (
-    <Sheet open page onClose={() => !pending && onClose()} title={`เก็บเงิน · ${title}`}>
+    <Sheet open page dismissible={!pending} onClose={() => !pending && onClose()} title={`เก็บเงิน · ${title}`}>
       {changed && (
         <p role="alert" className="mx-auto mb-3 max-w-[56rem] rounded-xl border border-chili bg-chili-wash px-3 py-2 font-bold text-chili-deep">
           {latest === null ? "บิลนี้ถูกปิดหรือยกเลิกไปแล้ว (อาจมีเครื่องอื่นจัดการไว้)" : "บิลนี้มีรายการเปลี่ยนไปหลังเปิดหน้านี้ — ปิดแล้วกดคิดเงินใหม่เพื่อให้ยอดถูกต้อง"}

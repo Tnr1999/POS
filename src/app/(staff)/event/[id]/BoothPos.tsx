@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, useTransition } from "react";
 import { useNow } from "@/lib/useNow";
 import { QrSvg } from "@/components/QrSvg";
+import { useToast } from "@/components/Toast";
 import { Sheet } from "@/components/Sheet";
 import { Stepper } from "@/components/Stepper";
 import { OnlineBanner, useOnline } from "@/components/OnlineBanner";
@@ -59,6 +60,7 @@ function mergeBooth(prev: Initial, next: Initial): Initial {
 }
 
 export function BoothPos({ initial, shop, sellerName, staffDeviceNo, takenDeviceNos }: { initial: Initial; shop: ShopPay; sellerName: string | null; /** the signed-in seller's own number (set by the owner), if any */ staffDeviceNo: number | null; /** numbers held by sellers: a device without a seller must not pick one of these */ takenDeviceNos: number[] }) {
+  const toast = useToast();
   const flushRef = useRef<() => Promise<void>>(undefined);
   const { data: live, stale, refresh } = useLive<Initial>(`/api/live/booth/${initial.booth.id}`, initial, 3000, mergeBooth, () => flushRef.current?.());
   const offline = useOfflineSales(initial.booth.id, () => { void refresh(); }, staffDeviceNo);
@@ -75,7 +77,7 @@ export function BoothPos({ initial, shop, sellerName, staffDeviceNo, takenDevice
   const [q, setQ] = useState("");
   const now = useNow();
   // A sale whose answer never came back keeps its id until we know the result, even if the sheet is closed and opened again (otherwise the retry makes a second bill).
-  const unsettled = useRef<{ fp: string; id: string } | null>(null);
+  const unsettled = useRef<{ fp: string; id: string; snap: NonNullable<typeof snap> } | null>(null);
   const [paying, setPaying] = useState<number | null>(null); // a counter: each open is a fresh sheet and a fresh submission id
   const [payMode, setPayMode] = useState<"CASH" | "PROMPTPAY" | "SPLIT">("CASH");
   // The bill is frozen when the pay sheet opens: later stock changes can't change the amount under the cashier's hands.
@@ -107,6 +109,13 @@ export function BoothPos({ initial, shop, sellerName, staffDeviceNo, takenDevice
   });
   const openPay = (m: "CASH" | "PROMPTPAY" | "SPLIT" = "CASH") => {
     if (lines.length === 0 || shortages.length > 0) return;
+    const fpNow = JSON.stringify(lines.map((l) => ({ menuItemId: l.item.id, qty: l.qty, picks: l.picks, unit: l.unit })));
+    const un = unsettled.current;
+    if (un && un.fp !== fpNow) { // an earlier bill never got an answer: it may be in the system already, so settle that one first
+      toast("บิลก่อนหน้ายังไม่รู้ผลว่าเข้าระบบหรือยัง — เก็บเงินบิลนั้นให้เสร็จก่อน (ใช้รหัสเดิม ไม่ซ้ำ)");
+      setSnap(un.snap); setPayMode("CASH"); setPaying((n) => (n ?? 0) + 1);
+      return;
+    }
     setSnap({
       lines: lines.map((l) => ({ menuItemId: l.item.id, qty: l.qty, picks: l.picks, unit: l.unit })),
       bill: lines.map((l) => ({ key: l.key, name: l.item.name + (l.label ? ` · ${l.label}` : ""), qty: l.qty, sum: l.unit * l.qty })),
@@ -462,7 +471,7 @@ function DoneScreen({ done, onNext }: { done: Done; onNext: () => void }) {
 }
 
 function PaySheet({ unsettled, initialMode, issues, boothId, boothName, deviceNo, setDeviceNo, takenDeviceNos, lines, bill, subtotal, shop, onClose, onSold, onFail, saveOffline }: {
-  unsettled: { current: { fp: string; id: string } | null };
+  unsettled: { current: { fp: string; id: string; snap: { lines: { menuItemId: string; qty: number; picks: Pick[]; unit: number }[]; bill: { key: string; name: string; qty: number; sum: number }[]; subtotal: number } } | null };
   deviceNo: number | null; setDeviceNo: (n: number) => void; takenDeviceNos: number[];
   saveOffline: (sale: Omit<OfflineSale, "ticket" | "state" | "boothId">, device: number, day: string) => string | null;
   initialMode: "CASH" | "PROMPTPAY" | "SPLIT"; issues: string[]; boothId: string; boothName: string; lines: { menuItemId: string; qty: number; picks: Pick[]; unit: number }[]; subtotal: number; shop: ShopPay;
@@ -470,6 +479,7 @@ function PaySheet({ unsettled, initialMode, issues, boothId, boothName, deviceNo
   onClose: () => void; onSold: (r: Done) => Promise<void>; onFail: () => Promise<void>;
 }) {
   const online = useOnline();
+  const toast = useToast();
   const [method, setMethod] = useState<Method>(initialMode === "PROMPTPAY" ? "PROMPTPAY" : "CASH");
   const [receivedText, setReceivedText] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -533,7 +543,7 @@ function PaySheet({ unsettled, initialMode, issues, boothId, boothName, deviceNo
       }
       if (r === null) {
         setMaybeSent(true);
-        unsettled.current = { fp, id: submissionId };
+        unsettled.current = { fp, id: submissionId, snap: { lines, bill, subtotal } };
         // Offline: keep the sale on this device. Goods are handed over now; the real queue number comes when it is sent.
         const cashChange = !split && method === "CASH" ? Math.max(0, (received ?? t.total) - t.total) : split ? parts.reduce((s, p) => s + (p.method === "CASH" ? Math.max(0, (p.received ?? p.amount) - p.amount) : 0), 0) : 0;
         const day = new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 10);
@@ -548,6 +558,7 @@ function PaySheet({ unsettled, initialMode, issues, boothId, boothName, deviceNo
         return;
       }
       if (!r.ok) { unsettled.current = null; setError(r.error); await onFail(); return; }
+      if (r.total !== t.total) toast(`บิลแรกเข้าระบบไปแล้ว ยอดจริง ฿${baht(r.total)} (ไม่ใช่ ฿${baht(t.total)} ที่เห็นในปุ่ม) — ตรวจที่รายการบิล`);
       await onSold({ orderId: r.orderId, queueLabel: r.queueLabel, total: r.total, change: r.change, paid: paidOf });
      } finally { busy.current = false; }
     });

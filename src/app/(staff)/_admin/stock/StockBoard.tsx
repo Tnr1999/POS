@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { ItemIcon } from "@/components/FoodIcon";
 import { MenuImg } from "@/components/MenuImg";
@@ -95,7 +95,17 @@ export function StockBoard({ items, moves, isBooth }: { items: Item[]; moves: Mo
       </div>
 
       <div>
-        <Sheet open={sheet} onClose={() => setSheet(false)} title={`ปรับสต็อก · ${cur.name}`}>{sheet && <AdjustPanel key={`${cur.id}:${cur.stock}`} item={cur} moves={curMoves} idp="m" />}</Sheet>
+        <Sheet open={sheet} onClose={() => setSheet(false)} title={`ปรับสต็อก · ${cur.name}`}>{sheet && (
+          <div className="space-y-4">
+            <label className="block">
+              <span className="label">เลือกรายการ</span>
+              <select className="field" value={cur.id} onChange={(e) => setSel(e.target.value)} aria-label="เลือกรายการที่จะปรับสต็อก">
+                {inBooth.map((i) => <option key={i.id} value={i.id}>{i.name} · เหลือ {i.stock}</option>)}
+              </select>
+            </label>
+            <AdjustPanel key={`${cur.id}:${cur.stock}`} item={cur} moves={curMoves} idp="m" />
+          </div>
+        )}</Sheet>
       </div>
     </>
   );
@@ -161,23 +171,34 @@ function AdjustPanel({ item, moves, idp }: { item: Item; moves: Move[]; idp: str
   );
 }
 
-/** −/+ on a row: one piece at a time. "+" books a restock of 1, "−" a count one lower; both go through the normal stock action (history, audit). */
+/** −/+ on a row: one piece per tap. Quick taps are added up and sent once (so 4 taps = 4 pieces); "+" books a restock, "−" takes pieces off the number the database holds right now. */
 function Step({ item }: { item: Item }) {
   const [pending, start] = useTransition();
   const router = useRouter();
   const toast = useToast();
-  const go = (mode: "RESTOCK" | "ADJUST", value: number) => start(async () => {
+  const [wait, setWait] = useState(0); // taps not sent yet: + counts up, − counts down
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const send = (n: number) => start(async () => {
     const fd = new FormData();
-    fd.set("menuItemId", item.id); fd.set("mode", mode); fd.set("value", String(value)); fd.set("note", mode === "RESTOCK" ? "เติม 1 ชิ้น" : "ลด 1 ชิ้น");
+    fd.set("menuItemId", item.id); fd.set("mode", n > 0 ? "RESTOCK" : "TAKE"); fd.set("value", String(Math.abs(n))); fd.set("note", n > 0 ? `เติม ${n} ชิ้น` : `ลด ${-n} ชิ้น`);
     const r = await stockAction({ ok: false }, fd);
     if (!r.ok && r.error) toast(r.error);
     router.refresh();
   });
+  const tap = (d: 1 | -1) => {
+    clearTimeout(timer.current);
+    const n = wait + d;
+    setWait(n);
+    if (n === 0) return;
+    timer.current = setTimeout(() => { setWait(0); send(n); }, 450);
+  };
+  const shownStock = Math.max(0, item.stock + wait);
   const b = "grid h-11 w-11 place-items-center rounded-xl bg-paper-deep text-xl font-medium text-ink transition-transform active:scale-95 disabled:opacity-40 motion-reduce:transition-none";
   return (
-    <span className="flex shrink-0 gap-2">
-      <button type="button" className={b} disabled={pending || item.stock <= 0} aria-label={`ลด ${item.name} 1 ชิ้น`} onClick={() => go("ADJUST", item.stock - 1)}>−</button>
-      <button type="button" className={b} disabled={pending} aria-label={`เพิ่ม ${item.name} 1 ชิ้น`} onClick={() => go("RESTOCK", 1)}>+</button>
+    <span className="flex shrink-0 items-center gap-2">
+      {wait !== 0 && <b className={`num text-sm ${wait > 0 ? "text-herb" : "text-chili-deep"}`} aria-live="polite">{wait > 0 ? `+${wait}` : wait}</b>}
+      <button type="button" className={b} disabled={shownStock <= 0} aria-label={`ลด ${item.name} 1 ชิ้น`} onClick={() => tap(-1)}>−</button>
+      <button type="button" className={b} aria-label={`เพิ่ม ${item.name} 1 ชิ้น`} aria-busy={pending} onClick={() => tap(1)}>+</button>
     </span>
   );
 }

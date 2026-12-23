@@ -46,7 +46,7 @@ export function Sheet({
       ref={ref}
       tabIndex={-1}
       className={`sheet ${wide ? "wide" : ""} ${full ? "full" : ""} ${side ? "side" : ""} ${page ? "page" : ""} ${bare ? "bare" : ""}`}
-      onClose={onClose}
+      onClose={() => { const d = ref.current; if (!dismissible && open && d && !d.open) { d.showModal(); return; } onClose(); }} // a second Esc gets past the browser's one-time guard: reopen while a save is running
       onCancel={(e) => { if (!dismissible) e.preventDefault(); }}
       onClick={(e) => { if (e.target === ref.current && dismissible) onClose(); }}
       aria-label={typeof title === "string" ? title : undefined}

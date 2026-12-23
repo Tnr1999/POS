@@ -91,17 +91,18 @@ export async function deleteItem(id: string) {
 }
 
 /** Restock (+n) or set the counted number, with a movement row for the history. */
-export async function changeStock(menuItemId: string, mode: "RESTOCK" | "ADJUST", value: number, note?: string) {
+/** RESTOCK adds, ADJUST sets the counted number, TAKE removes `value` from whatever is in the database right now (never below 0; booked as ADJUST). */
+export async function changeStock(menuItemId: string, mode: "RESTOCK" | "ADJUST" | "TAKE", value: number, note?: string) {
   if (!Number.isInteger(value) || value < 0 || value > 100000) throw new DomainError("BAD_QTY", "จำนวนไม่ถูกต้อง");
   await prisma.$transaction(async (tx) => {
     const rows = await tx.$queryRaw<{ stock: number; trackStock: boolean }[]>`SELECT stock, "trackStock" FROM "MenuItem" WHERE id = ${menuItemId} FOR UPDATE`;
     if (rows.length === 0) throw new DomainError("NOT_FOUND", "ไม่พบเมนู");
-    const next = mode === "RESTOCK" ? rows[0].stock + value : value;
+    const next = mode === "RESTOCK" ? rows[0].stock + value : mode === "TAKE" ? Math.max(0, rows[0].stock - value) : value;
     const delta = next - rows[0].stock;
     if (delta === 0) return;
     await tx.menuItem.update({ where: { id: menuItemId }, data: { stock: next, trackStock: true } });
     await tx.stockMovement.create({
-      data: { menuItemId, reason: mode, delta, balance: next, note: note?.trim().slice(0, 120) || null },
+      data: { menuItemId, reason: mode === "TAKE" ? "ADJUST" : mode, delta, balance: next, note: note?.trim().slice(0, 120) || null },
     });
   });
 }
