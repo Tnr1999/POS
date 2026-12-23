@@ -28,7 +28,7 @@ export function BoothTile({ item, qty, hint, maxed, onAdd, categories = [] }: { 
       <span className={`relative grid aspect-[2/1] w-full shrink-0 place-items-center overflow-hidden rounded-xl bg-paper-deep text-ink-soft sm:aspect-[16/10] ${out ? "opacity-50 grayscale" : ""}`}>
         <MenuImg src={item.imageUrl} width={400} height={250} className="absolute inset-0 h-full w-full object-cover"
           fallback={item.icon || categories.length ? <span className="absolute inset-0 grid place-items-center bg-brand-wash text-brand-deep"><ItemIcon item={item} categories={categories} width={32} height={32} /></span> : <span className="py-0.5 text-3xl font-semibold leading-[1.3] text-ink-faint" aria-hidden="true">{initial(item.name)}</span>} />
-        {qty > 0 && <span className="num absolute right-1.5 top-1.5 grid h-8 min-w-8 place-items-center rounded-full bg-brand px-2 text-base font-bold leading-none text-onbrand ring-2 ring-slip" aria-hidden="true">{qty}</span>}
+        {qty > 0 && <span key={qty} className="num pop absolute right-1.5 top-1.5 grid h-8 min-w-8 place-items-center rounded-full bg-brand px-2 text-base font-bold leading-none text-onbrand ring-2 ring-slip" aria-hidden="true">{qty}</span>}
       </span>
       <span className="line-clamp-2 min-h-[calc(1rem*1.5*2+2px)] w-full break-words px-1 pb-0 pt-0.5 text-base font-semibold leading-[1.5] [overflow-wrap:anywhere]">{item.name}</span>
       {hint && <span className="block px-1 text-xs leading-[1.5] text-ink-faint">{hint}</span>}

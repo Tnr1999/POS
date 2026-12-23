@@ -85,7 +85,7 @@ export function CategoryTiles({ categories, value, onChange, counts, emptyCheck 
         return (
           <button
             key={c.id} role="tab" aria-selected={on} onClick={() => onChange(c.id)}
-            className={`inline-flex h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-4 text-sm font-medium transition-colors ${on ? ("bg-ink text-paper") : "bg-slip text-ink-soft ring-1 ring-line hover:text-ink"}`}
+            className={`inline-flex min-h-11 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-4 text-[0.9375rem] leading-[1.4] transition-colors motion-reduce:transition-none ${on ? "bg-ink font-semibold text-paper" : "bg-slip font-medium text-ink-soft shadow-[0_1px_2px_rgb(43_33_26/.07),0_0_0_1px_rgb(43_33_26/.08)] hover:text-ink"}`}
           >
             {c.id === "all" ? <IconAll width={18} height={18} /> : iconed.has(c.id) ? <CategoryIcon name={c.name} station={c.station} icon={c.icon} width={18} height={18} /> : null}
             {c.name}

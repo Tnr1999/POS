@@ -11,7 +11,7 @@ import { OnlineBanner, useOnline } from "@/components/OnlineBanner";
 import { CategoryTiles } from "@/components/pos/MenuCard";
 import { BoothTile } from "@/components/pos/BoothTile";
 import { BoothTint } from "@/components/BoothTint";
-import { IconCheck, IconPrint, IconSearch } from "@/components/icons";
+import { IconBag, IconCheck, IconPrint, IconSearch } from "@/components/icons";
 import { baht, parseBaht } from "@/lib/money";
 import { resolvePicks, type OptionGroup, type Pick } from "@/lib/options";
 import { promptPayPayload } from "@/lib/promptpay";
@@ -73,7 +73,10 @@ export function BoothPos({ initial, shop, sellerName, staffDeviceNo, takenDevice
   const [q, setQ] = useState("");
   const now = useNow();
   const [paying, setPaying] = useState<number | null>(null); // a counter: each open is a fresh sheet and a fresh submission id
+  const [payMode, setPayMode] = useState<"CASH" | "PROMPTPAY" | "SPLIT">("CASH");
+  const openPay = (m: "CASH" | "PROMPTPAY" | "SPLIT" = "CASH") => { setPayMode(m); setPaying((n) => (n ?? 0) + 1); };
   const [phoneCart, setPhoneCart] = useState(false);
+  const searchRef = useRef<HTMLInputElement>(null);
   const [bills, setBills] = useState(false);
   const [done, setDone] = useState<Done | null>(null);
   const [cleared, setCleared] = useState<Cart | null>(null); // the cart just cleared, so one tap brings it back
@@ -99,6 +102,27 @@ export function BoothPos({ initial, shop, sellerName, staffDeviceNo, takenDevice
   const subtotal = lines.reduce((s, l) => s + l.unit * l.qty, 0);
   const totals = calcTotals({ lines: lines.map((l) => ({ price: l.unit, qty: l.qty })), serviceBp: shop.serviceBp });
 
+  // Desktop keyboard: "/" search, F1 cash, F2 transfer, F3 split, P receipt on the done screen. Ignored while typing in a field or while a sheet is open.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      const el = e.target as HTMLElement | null;
+      const typing = !!el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT" || el.isContentEditable);
+      if (done) {
+        if ((e.key === "p" || e.key === "P") && !typing && !done.offline) { window.open(`/receipt/${done.orderId}?print=1`, "_blank", "noopener"); e.preventDefault(); }
+        return;
+      }
+      if (paying !== null || phoneCart || bills || choosing || voiding) return;
+      if (e.key === "/" && !typing) { e.preventDefault(); searchRef.current?.focus(); return; }
+      if (typing || count === 0) return;
+      if (e.key === "F1") { e.preventDefault(); openPay("CASH"); }
+      else if (e.key === "F2") { e.preventDefault(); openPay("PROMPTPAY"); }
+      else if (e.key === "F3") { e.preventDefault(); openPay("SPLIT"); }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
+
   const needle = q.trim().toLowerCase();
   const lowItems = data.items.filter((i) => i.trackStock && isLow(i.stock)).sort((a, b) => a.stock - b.stock);
   const shown = data.items.filter((i) => (cat === "all" || i.categoryId === cat) && (!needle || i.name.toLowerCase().includes(needle)));
@@ -112,7 +136,7 @@ export function BoothPos({ initial, shop, sellerName, staffDeviceNo, takenDevice
   const inCart = (id: string) => lines.filter((l) => l.item.id === id).reduce((s, l) => s + l.qty, 0);
 
   const cartBody = (
-    <CartBody lines={lines} totals={totals} shop={shop} nextQueue={data.nextQueue} count={count} onQty={setQty} onClear={() => { setCleared(cart); setCart({}); }} undo={cleared ? () => { setCart(cleared); setCleared(null); } : undefined} onPay={() => { setPhoneCart(false); setPaying((n) => (n ?? 0) + 1); }} />
+    <CartBody lines={lines} totals={totals} shop={shop} nextQueue={data.nextQueue} count={count} onQty={setQty} onClear={() => { setCleared(cart); setCart({}); }} undo={cleared ? () => { setCart(cleared); setCleared(null); } : undefined} onPay={() => { setPhoneCart(false); openPay("CASH"); }} />
   );
 
   return (
@@ -149,7 +173,11 @@ export function BoothPos({ initial, shop, sellerName, staffDeviceNo, takenDevice
           <div className="mt-3 flex flex-wrap items-center gap-2">
             <div className="relative min-w-0 flex-1 basis-36">
               <IconSearch width={20} height={20} aria-hidden="true" className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-ink-faint" />
-              <input className="field !rounded-full !border-line !pl-12" type="search" placeholder="ค้นหาเมนู…" aria-label="ค้นหาเมนู" value={q} onChange={(e) => setQ(e.target.value)} />
+              <input className="field !rounded-full !border-line !pl-12" ref={searchRef} type="search" placeholder="ค้นหาเมนู…" aria-label="ค้นหาเมนู" value={q} onChange={(e) => setQ(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") { e.preventDefault(); const first = shown.find((i) => !(i.trackStock && i.stock <= 0)); if (first) add(first.id); }
+                  else if (e.key === "Escape" && q) { e.preventDefault(); setQ(""); }
+                }} />
             </div>
             <button className="btn shrink-0" onClick={() => setBills(true)}>บิลล่าสุด</button>
           </div>
@@ -182,12 +210,15 @@ export function BoothPos({ initial, shop, sellerName, staffDeviceNo, takenDevice
 
       {/* phone: a bar above the bottom nav, opens the cart */}
       {count > 0 && (
-      <div className="no-print fixed inset-x-0 bottom-[var(--nav-h)] z-30 flex items-center gap-3 border-t border-line bg-slip px-3 py-2 sm:px-4 lg:hidden short:bottom-0 short:left-16">
-        <button className="min-h-12 min-w-0 flex-1 text-left" onClick={() => setPhoneCart(true)} disabled={count === 0} aria-label="ดูตะกร้า">
-          <span className="block truncate text-sm text-ink-soft">{count === 0 ? "ยังไม่ได้เลือก" : `ตะกร้า · ${count} ชิ้น`}</span>
-          <span className="num display block text-2xl font-bold leading-tight">฿{baht(totals.total)}</span>
+      <div className="no-print fixed inset-x-0 bottom-[var(--nav-h)] z-30 flex gap-2.5 bg-paper px-4 py-2.5 lg:hidden short:bottom-0 short:left-16">
+        <button className="relative grid h-16 w-16 shrink-0 place-items-center rounded-[18px] bg-slip shadow-[0_1px_2px_rgb(43_33_26/.07),0_0_0_1px_rgb(43_33_26/.08)]" onClick={() => setPhoneCart(true)} aria-label={`ดูตะกร้า ${count} ชิ้น`}>
+          <IconBag width={26} height={26} aria-hidden="true" />
+          <span key={count} className="num pop absolute -right-1.5 -top-1.5 min-w-[1.625rem] whitespace-nowrap rounded-full bg-brand px-1.5 text-center text-sm font-bold leading-[1.625rem] text-onbrand" aria-hidden="true">{count}</span>
         </button>
-        <button className="btn btn-brand btn-lg shrink-0" onClick={() => setPaying((n) => (n ?? 0) + 1)} disabled={count === 0}>รับเงิน</button>
+        <button className="flex min-h-16 min-w-0 flex-1 items-center justify-between gap-3 rounded-[18px] bg-brand px-5 text-lg font-bold leading-[1.4] text-onbrand transition-[transform] duration-100 active:scale-[.98] motion-reduce:transition-none" onClick={() => openPay("CASH")}>
+          <span className="whitespace-nowrap">เก็บเงิน</span>
+          <span key={totals.total} className="num rise whitespace-nowrap text-2xl leading-[1.1]">฿{baht(totals.total)}</span>
+        </button>
       </div>
       )}
       <Sheet side open={phoneCart} onClose={() => setPhoneCart(false)} title="ตะกร้า">
@@ -197,6 +228,7 @@ export function BoothPos({ initial, shop, sellerName, staffDeviceNo, takenDevice
       {paying !== null && (
         <PaySheet
           key={paying}
+          initialMode={payMode}
           boothId={data.booth.id}
           deviceNo={offline.deviceNo}
           setDeviceNo={offline.setDeviceNo}
@@ -240,7 +272,7 @@ export function BoothPos({ initial, shop, sellerName, staffDeviceNo, takenDevice
                 <button className="btn btn-danger btn-sm row-span-2" onClick={() => setVoiding({ id: b.id, label: b.label, total: b.total })}>ยกเลิก</button>
                 <div className="min-w-0">
                   <span title={b.summary} className="line-clamp-2 break-words text-sm leading-[1.5]">{b.summary}</span>
-                  <span className="num block whitespace-nowrap text-xs text-ink-faint">{clock(b.paidAt)} · {b.method ? METHOD_LABEL[b.method] : ""}</span>
+                  <span className="num mt-0.5 flex items-center gap-2 whitespace-nowrap text-[0.8125rem] leading-[1.5] text-ink-faint">{clock(b.paidAt)}{b.method && <span className={`inline-flex min-h-6 items-center rounded-lg px-2 text-xs font-semibold leading-[1.4] ${b.method === "CASH" ? "bg-mustard-wash text-mustard" : b.method === "PROMPTPAY" ? "bg-info-wash text-info" : "bg-paper-deep text-ink-soft"}`}>{METHOD_LABEL[b.method]}</span>}</span>
                 </div>
               </li>
             ))}
@@ -331,11 +363,11 @@ function DoneScreen({ done, onNext }: { done: Done; onNext: () => void }) {
     <div className="no-print fixed inset-0 z-50 grid overflow-y-auto bg-paper p-5 sm:place-items-center" role="dialog" aria-modal="true" aria-label={`รับเงินแล้ว คิว ${done.queueLabel}`}>
       <div className="mx-auto flex min-h-full w-full max-w-md flex-col justify-center py-4 sm:min-h-0">
         <div className="flex items-center gap-3">
-          <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-brand-wash text-brand"><IconCheck width={24} height={24} aria-hidden="true" /></span>
+          <span className="check-pop grid h-11 w-11 shrink-0 place-items-center rounded-full bg-brand-wash text-brand"><IconCheck width={24} height={24} aria-hidden="true" /></span>
           <h1 className="min-w-0 text-[1.375rem] font-bold leading-[1.45]">รับเงินแล้ว{done.offline ? " · เก็บไว้ในเครื่อง" : ""}</h1>
           <span className="num ml-auto whitespace-nowrap text-sm text-ink-faint">{at}</span>
         </div>
-        <div className="flex flex-col items-start gap-3 pb-5 pt-6">
+        <div className="float-in flex flex-col items-start gap-3 pb-5 pt-6" style={{ "--i": 1 } as React.CSSProperties}>
           <span className="text-sm leading-normal text-ink-soft">ยอดบิล</span>
           <span className={`num font-bold leading-none tracking-[-0.02em] whitespace-nowrap ${shown <= 8 ? "text-[3.5rem] sm:text-[5.5rem]" : shown <= 10 ? "text-[2.75rem] sm:text-[4.5rem]" : "text-4xl sm:text-6xl"}`}>฿{baht(done.total)}</span>
           <ul className="flex flex-wrap gap-2" aria-label="จ่ายด้วย">
@@ -347,12 +379,12 @@ function DoneScreen({ done, onNext }: { done: Done; onNext: () => void }) {
           </ul>
         </div>
         {cashPaid > 0 && (
-          <div className="flex items-center justify-between gap-3 rounded-[18px] bg-slip px-[18px] py-4 shadow-[0_1px_2px_rgb(43_33_26/.07),0_0_0_1px_rgb(43_33_26/.08)]">
+          <div style={{ "--i": 2 } as React.CSSProperties} className="float-in flex items-center justify-between gap-3 rounded-[18px] bg-slip px-[18px] py-4 shadow-[0_1px_2px_rgb(43_33_26/.07),0_0_0_1px_rgb(43_33_26/.08)]">
             <div className="flex min-w-0 flex-col text-sm leading-normal text-ink-soft"><span className="num whitespace-nowrap">รับมา ฿{baht(received)}</span><b className="text-[1.0625rem] font-semibold text-ink">เงินทอน</b></div>
             <span className="num whitespace-nowrap text-[2.5rem] font-bold leading-none">฿{baht(done.change)}</span>
           </div>
         )}
-        <div className="mt-3 flex items-center gap-3.5 rounded-2xl px-4 py-3 shadow-[inset_0_0_0_1.5px_var(--color-edge)]">
+        <div style={{ "--i": 3 } as React.CSSProperties} className="float-in mt-3 flex items-center gap-3.5 rounded-2xl px-4 py-3 shadow-[inset_0_0_0_1.5px_var(--color-edge)]">
           <span className="whitespace-nowrap text-sm text-ink-soft">{done.offline ? "คิว (ออฟไลน์)" : "คิว"}</span>
           {/* one line however long the number gets: the size steps down with its length instead of wrapping */}
           <span className={`num min-w-0 whitespace-nowrap font-bold leading-[1.1] ${q <= 5 ? "text-[1.875rem]" : "text-2xl"}`}>{done.queueLabel}</span>
@@ -368,22 +400,22 @@ function DoneScreen({ done, onNext }: { done: Done; onNext: () => void }) {
   );
 }
 
-function PaySheet({ boothId, deviceNo, setDeviceNo, takenDeviceNos, lines, bill, subtotal, shop, onClose, onSold, onFail, saveOffline }: {
+function PaySheet({ initialMode, boothId, deviceNo, setDeviceNo, takenDeviceNos, lines, bill, subtotal, shop, onClose, onSold, onFail, saveOffline }: {
   deviceNo: number | null; setDeviceNo: (n: number) => void; takenDeviceNos: number[];
   saveOffline: (sale: Omit<OfflineSale, "ticket" | "state" | "boothId">, device: number, day: string) => string | null;
-  boothId: string; lines: { menuItemId: string; qty: number; picks: Pick[]; unit: number }[]; subtotal: number; shop: ShopPay;
+  initialMode: "CASH" | "PROMPTPAY" | "SPLIT"; boothId: string; lines: { menuItemId: string; qty: number; picks: Pick[]; unit: number }[]; subtotal: number; shop: ShopPay;
   bill: { key: string; name: string; qty: number; sum: number }[];
   onClose: () => void; onSold: (r: Done) => Promise<void>; onFail: () => Promise<void>;
 }) {
   const online = useOnline();
-  const [method, setMethod] = useState<Method>("CASH");
+  const [method, setMethod] = useState<Method>(initialMode === "PROMPTPAY" ? "PROMPTPAY" : "CASH");
   const [receivedText, setReceivedText] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const [discountText, setDiscountText] = useState("");
   const [discountOpen, setDiscountOpen] = useState(false);
   const [recapOpen, setRecapOpen] = useState(false);
-  const [split, setSplit] = useState(false); // paying with more than one method / in several goes
+  const [split, setSplit] = useState(initialMode === "SPLIT"); // paying with more than one method / in several goes
   const [parts, setParts] = useState<SplitPart[]>([]);
   // The on-screen keypad types into whichever of the two amount fields was touched last (received by default).
   const [focused, setFocused] = useState<"received" | "discount">("received");
@@ -490,7 +522,7 @@ function PaySheet({ boothId, deviceNo, setDeviceNo, takenDeviceNos, lines, bill,
         <section aria-label="ชำระเงิน" className="card flex min-w-0 flex-col gap-2.5 p-4 max-lg:order-1 lg:order-2">
           <div className="text-center">
             <span className="text-sm text-ink-soft">ยอดที่ต้องชำระ</span>
-            <b className="num block text-[2.75rem] font-semibold leading-[1.15]">฿{baht(t.total)}</b>
+            <b className="num block whitespace-nowrap text-[2.75rem] font-bold leading-[1.15]">฿{baht(t.total)}</b>
           </div>
           {t.total === 0 && <p role="alert" className="text-center text-sm font-semibold text-chili-deep">ยอดสุทธิ ฿0 — เท่ากับไม่คิดเงิน ตรวจให้แน่ใจก่อนกดยืนยัน</p>}
           {!split && (
@@ -511,21 +543,21 @@ function PaySheet({ boothId, deviceNo, setDeviceNo, takenDeviceNos, lines, bill,
             <>
               <div role="group" aria-label="รับเป็นแบงก์" className="grid grid-cols-3 gap-2">
                 {notes.map((n) => (
-                  <button key={n.label} type="button" className="num flex h-[3.25rem] flex-col items-center justify-center rounded-xl text-base font-bold leading-[1.2] text-white" style={{ background: n.bg }} onClick={n.add} aria-label={n.label === "พอดี" ? "รับพอดี" : `เพิ่ม ${n.label} บาท`}>
-                    {n.label}<small className="text-[0.6875rem] font-medium opacity-85">{n.sub}</small>
+                  <button key={n.label} type="button" className={`num flex min-h-[3.5rem] flex-col items-center justify-center whitespace-nowrap rounded-2xl bg-slip text-base font-bold leading-[1.2] shadow-[0_1px_2px_rgb(43_33_26/.07),0_0_0_1px_rgb(43_33_26/.08)] transition-[transform] duration-100 active:scale-[.97] motion-reduce:transition-none ${n.label === "พอดี" ? "text-brand" : ""}`} onClick={n.add} aria-label={n.label === "พอดี" ? "รับพอดี" : `เพิ่ม ${n.label} บาท`}>
+                    {n.label === "พอดี" ? n.label : `฿${n.label}`}<small className="text-xs font-medium text-ink-faint">{n.sub}</small>
                   </button>
                 ))}
               </div>
               <div className="flex items-center justify-between gap-2 rounded-2xl bg-paper px-3.5 py-1.5">
                 <label htmlFor="received" className="text-sm text-ink-soft">รับมา</label>
-                <input id="received" className={`field num !min-h-11 !flex-1 !border-0 !bg-transparent text-right text-[1.625rem] font-semibold placeholder:text-base placeholder:font-normal placeholder:text-ink-faint${activeRing("received")}`} inputMode="none" onFocus={() => setFocused("received")} placeholder="ไม่กรอก = รับพอดี" value={receivedText} onChange={(e) => setReceivedText(e.target.value)} aria-invalid={receivedText !== "" && received === null} />
+                <input id="received" className={`field num !min-h-14 !flex-1 !border-0 !bg-transparent text-right text-[1.75rem] font-bold placeholder:text-base placeholder:font-normal placeholder:text-ink-faint${activeRing("received")}`} inputMode="none" onFocus={() => setFocused("received")} placeholder="ไม่กรอก = รับพอดี" value={receivedText} onChange={(e) => setReceivedText(e.target.value)} aria-invalid={receivedText !== "" && received === null} />
                 <button type="button" className="min-h-11 px-1.5 text-[0.8125rem] font-semibold text-accent-deep" onClick={() => setReceivedText("")}>ล้าง</button>
               </div>
               <div className="[&_button]:!min-h-11 [&_button]:!rounded-xl [&_button]:!border-0 [&_button]:!bg-paper [&_.grid]:!gap-2 [&_.grid]:!mt-0"><Keypad value={target === "discount" ? discountText : receivedText} onChange={target === "discount" ? setDiscountText : setReceivedText} allowDot={target === "discount"} /></div>
-              <div aria-live="polite" className="px-1">
-                <div className="flex items-baseline justify-between">
-                  <span className="text-sm text-ink-soft">{change >= 0 ? "เงินทอน" : "ยังขาดอีก"}</span>
-                  <b className={`num text-[1.375rem] font-semibold ${received !== null && change < 0 ? "text-chili-deep" : change > 0 ? "text-herb" : ""}`}>฿{baht(received === null ? 0 : Math.abs(change))}</b>
+              <div aria-live="polite" className={`rounded-[18px] px-[18px] py-3.5 ${change > 0 ? "bg-mustard-wash" : "bg-paper"}`}>
+                <div className="flex items-center justify-between gap-3">
+                  <span className={`text-[1.0625rem] font-semibold ${change > 0 ? "text-mustard" : "text-ink-soft"}`}>{change >= 0 ? "เงินทอน" : "ยังขาดอีก"}</span>
+                  <b key={received === null ? "x" : change} className={`num rise whitespace-nowrap text-[2.5rem] font-bold leading-none ${received !== null && change < 0 ? "text-chili" : change > 0 ? "text-mustard" : ""}`}>฿{baht(received === null ? 0 : Math.abs(change))}</b>
                 </div>
                 {received !== null && change > 0 && <ChangeBreakdown change={change} />}
               </div>
@@ -558,7 +590,7 @@ function PaySheet({ boothId, deviceNo, setDeviceNo, takenDeviceNos, lines, bill,
               </div>
             </div>
           )}
-          <button className="btn btn-brand btn-lg !min-h-[3.75rem] w-full" onClick={confirm} disabled={pending || short}>
+          <button className="btn btn-brand btn-lg w-full" onClick={confirm} disabled={pending || short}>
             {pending ? "กำลังบันทึก…" : !split && method === "PROMPTPAY" ? "ได้รับเงินแล้ว" : `ยืนยันรับเงิน ฿${baht(t.total)}`}
           </button>
         </section>

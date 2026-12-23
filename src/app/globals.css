@@ -55,7 +55,7 @@
   --color-accent: #8a4f24;
   --color-accent-deep: #6f3d19;
   --color-accent-wash: #f3e3d3;
-  --color-focus: #3d6264;
+  --color-focus: #34527e;
   --color-rail: #fbf7f0;
   --color-booth: #4e5b2a;
   --color-ok: #56653a;
@@ -105,7 +105,7 @@
   --color-accent: #d9a066;
   --color-accent-deep: #e5b583;
   --color-accent-wash: #33231a;
-  --color-focus: #7db0e0;
+  --color-focus: #9db4da;
   --color-rail: #1e1914;
   --color-booth: #a9b86e;
   --color-ok: #a3c47a;
@@ -170,7 +170,7 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 600; line-height: 1.
 /* ---------- buttons ---------- */
 .btn {
   display: inline-flex; align-items: center; justify-content: center; gap: .5rem;
-  min-height: 3rem; padding: 0 1.25rem; border-radius: var(--r-ctl);
+  min-height: 3.5rem; padding: 0 1.25rem; border-radius: var(--r-ctl);
   border: 1.5px solid var(--color-edge); background: var(--color-slip); color: var(--color-ink);
   font-family: var(--font-display); font-weight: 600; font-size: 1rem; line-height: 1.45;
   white-space: nowrap; user-select: none;
@@ -197,7 +197,7 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 600; line-height: 1.
 .btn-danger { color: var(--color-chili-deep); border-color: var(--color-chili); background: transparent; }
 .btn-danger-solid { background: var(--color-chili-deep); border-color: var(--color-chili-deep); color: #fff; }
 .btn-quiet { border-color: transparent; background: transparent; }
-.btn-lg { min-height: 3.5rem; padding: 0 1.25rem; font-size: 1.0625rem; border-radius: 14px; }
+.btn-lg { min-height: 4rem; padding: 0 1.25rem; font-size: 1.125rem; border-radius: 18px; font-weight: 700; }
 .btn-sm { min-height: 2.75rem; padding: 0 .875rem; font-size: .9375rem; }
 
 /* ---------- fields ---------- */
@@ -212,7 +212,7 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 600; line-height: 1.
 
 /* ---------- surfaces ---------- */
 /* cards lift on a soft shadow instead of a line (frames: .box); the dark theme has no shadow to see, so it keeps a hairline */
-.card, .surface { background: var(--color-slip); border-radius: var(--r-card); box-shadow: 0 1px 3px rgb(47 39 32 / .14), 0 2px 8px -2px rgb(47 39 32 / .10); }
+.card, .surface { background: var(--color-slip); border-radius: var(--r-card); box-shadow: 0 1px 2px rgb(43 33 26 / .07), 0 0 0 1px rgb(43 33 26 / .08); }
 :root[data-theme="dark"] .card, :root[data-theme="dark"] .surface { box-shadow: 0 0 0 1px var(--color-line); }
 /* a card with a soft tinted fill instead of a line: summary tiles, grouped settings */
 .panel { background: var(--color-paper-deep); border-radius: var(--r-card); }
@@ -273,10 +273,10 @@ dialog.sheet {
   background: var(--color-slip); color: var(--color-ink);
   border: none; border-radius: var(--r-sheet) var(--r-sheet) 0 0; overflow: hidden;
 }
-dialog.sheet[open] { display: flex; flex-direction: column; animation: sheet-in .22s cubic-bezier(.2,.8,.2,1); }
+dialog.sheet[open] { display: flex; flex-direction: column; animation: sheet-in .24s cubic-bezier(.2,.8,.2,1); }
 dialog.sheet.full { height: 94dvh; max-height: 94dvh; }
 dialog.sheet.page, dialog.sheet.page.wide { margin: 0; width: 100vw; max-width: none; height: 100dvh; max-height: 100dvh; border: none; border-radius: 0; box-shadow: none; }
-dialog.sheet::backdrop { background: rgb(27 29 42 / .5); }
+dialog.sheet::backdrop { background: rgb(43 33 26 / .5); }
 @media (min-width: 768px) {
   dialog.sheet { margin: auto; border-radius: var(--r-sheet); max-height: 94dvh; border: 1px solid var(--color-line); box-shadow: var(--shadow-overlay); }
   dialog.sheet.wide { max-width: 960px; }
@@ -333,3 +333,23 @@ dialog.sheet::backdrop { background: rgb(27 29 42 / .5); }
 
 /* The sheet itself takes focus when it opens; it is not a control, so it gets no outline. */
 dialog.sheet:focus, dialog.sheet:focus-visible { outline: none; }
+
+/* ---------- motion (design B): transform and opacity only, never blocks a tap, all off when the device asks for less motion ---------- */
+@keyframes pop { 0% { transform: scale(.4); } 60% { transform: scale(1.18); } 100% { transform: scale(1); } }
+.pop { animation: pop .18s cubic-bezier(.2,.8,.2,1); }
+@keyframes rise-in { from { transform: translateY(6px); opacity: 0; } to { transform: none; opacity: 1; } }
+.rise { animation: rise-in .16s ease-out; }
+@keyframes float-in { from { transform: translateY(12px); opacity: 0; } to { transform: none; opacity: 1; } }
+.float-in { animation: float-in .22s cubic-bezier(.2,.8,.2,1) both; animation-delay: calc(var(--i, 0) * 80ms); }
+@keyframes check-pop { 0% { transform: scale(.5); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
+.check-pop { animation: check-pop .28s cubic-bezier(.3,1.4,.5,1) both; }
+@keyframes draw { from { stroke-dashoffset: 30; } to { stroke-dashoffset: 0; } }
+.check-pop svg path { stroke-dasharray: 30; animation: draw .26s ease-out .12s both; }
+dialog.sheet::backdrop { animation: fade-in .16s ease-out; }
+@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .pop, .rise, .float-in, .check-pop, .check-pop svg path, dialog.sheet[open], dialog.sheet::backdrop { animation: none !important; }
+  * { transition-duration: .01ms !important; scroll-behavior: auto !important; }
+}
+/* keyboard focus is always visible */
+:focus-visible { outline: 3px solid var(--color-focus); outline-offset: 2px; }
