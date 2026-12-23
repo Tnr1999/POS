@@ -123,6 +123,90 @@
 :root { --bw: 1px; --r-card: 16px; --r-ctl: 12px; --r-sheet: 20px; --shadow-overlay: 0 24px 48px -16px rgb(27 29 42 / .35); --text-hero: 3rem; }
 :root[data-theme="dark"] { --shadow-overlay: 0 24px 48px -16px rgb(0 0 0 / .7); }
 
+/*
+ * Look "b": the brand-new direction (cool paper, ink-black type, one electric-blue "do it" colour). It is opt-in per
+ * device (open any page with ?look=b, back with ?look=a) so the live booth keeps the look it knows until the owner
+ * says switch. It only re-points the same tokens, so every screen follows without per-page styles.
+ */
+:root[data-look="b"] {
+  --color-paper: #eef1f6;
+  --color-paper-deep: #e0e5ee;
+  --color-slip: #ffffff;
+  --color-ink: #0b1220;
+  --color-ink-soft: #364156;
+  --color-ink-faint: #525e75;
+  --color-line: #d6dce7;
+  --color-bd: #76839a;
+  --color-edge: #c1c9d8;
+  --color-line-strong: #c1c9d8;
+  --color-brand: #1f4fff;
+  --color-brand-deep: #1639c4;
+  --color-brand-wash: #e1e8ff;
+  --color-onbrand: #ffffff;
+  --color-sun: #ffd23f;
+  --color-sun-wash: #fff1b8;
+  --color-onsun: #1c1500;
+  --color-accent: #1f4fff;
+  --color-accent-deep: #1639c4;
+  --color-accent-wash: #e1e8ff;
+  --color-focus: #1f4fff;
+  --color-rail: #ffffff;
+  --color-booth: #0b1220;
+  --color-ok: #0b7a4b;
+  --color-chili: #c62828;
+  --color-chili-deep: #a11d1d;
+  --color-chili-wash: #fde3e1;
+  --color-mustard: #8a5a00;
+  --color-mustard-wash: #fff0cc;
+  --color-herb: #0b7a4b;
+  --color-herb-wash: #dcf3e7;
+  --color-info: #0b5cad;
+  --color-info-wash: #dbeafa;
+  --radius-lg: 14px;
+  --radius-xl: 20px;
+  --radius-2xl: 20px;
+  --radius-3xl: 24px;
+  --r-card: 20px;
+  --r-ctl: 14px;
+  --r-sheet: 24px;
+}
+:root[data-look="b"] .display { font-weight: 700; }
+:root[data-look="b"][data-theme="dark"] {
+  --color-paper: #0a0f1d;
+  --color-paper-deep: #1a2236;
+  --color-slip: #131a2c;
+  --color-ink: #eef2fb;
+  --color-ink-soft: #c5cde0;
+  --color-ink-faint: #99a4bd;
+  --color-line: #232c42;
+  --color-bd: #6f7c96;
+  --color-edge: #34405c;
+  --color-line-strong: #34405c;
+  --color-brand: #7c9bff;
+  --color-brand-deep: #9db4ff;
+  --color-brand-wash: #17224a;
+  --color-onbrand: #07102e;
+  --color-sun: #ffd23f;
+  --color-sun-wash: #3a3010;
+  --color-onsun: #1c1500;
+  --color-accent: #7c9bff;
+  --color-accent-deep: #9db4ff;
+  --color-accent-wash: #17224a;
+  --color-focus: #9db4ff;
+  --color-rail: #0e1424;
+  --color-booth: #eef2fb;
+  --color-ok: #5fd39a;
+  --color-chili: #ff8f8a;
+  --color-chili-deep: #ffa7a2;
+  --color-chili-wash: #3d1a1a;
+  --color-mustard: #ffc757;
+  --color-mustard-wash: #3a2e10;
+  --color-herb: #5fd39a;
+  --color-herb-wash: #12301f;
+  --color-info: #8ec1f5;
+  --color-info-wash: #12263b;
+}
+
 html {
   background: var(--color-paper);
   color: var(--color-ink);
@@ -242,6 +326,7 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 600; line-height: 1.
 .text-booth { color: var(--color-booth); }
 :root[data-theme="dark"] .text-booth { color: color-mix(in srgb, var(--color-booth) 40%, white); }
 .bg-booth { background: var(--color-booth); color: #fff; }
+:root[data-look="b"][data-theme="dark"] .bg-booth { color: #0a0f1d; }
 
 
 
