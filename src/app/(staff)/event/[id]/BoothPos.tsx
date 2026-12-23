@@ -172,7 +172,8 @@ export function BoothPos({ initial, shop, sellerName, staffDeviceNo, takenDevice
       <BoothTint prefix={data.booth.prefix} />
       <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_min(21.25rem,40vw)] 2xl:grid-cols-[minmax(0,1fr)_clamp(340px,22vw,420px)]" style={boothStyle(data.booth.prefix)}>
         <section className="flex min-w-0 flex-col px-4 pb-[calc(var(--nav-h)+6rem)] pt-3 lg:min-h-dvh lg:px-6 lg:pb-0 short:pb-24 short:pt-2">
-          <header>
+          <div className="mt-1 lg:flex lg:items-start lg:gap-3">
+          <header className="lg:max-w-[13rem] lg:shrink-0 xl:max-w-[24rem]">
             <div className="flex items-center gap-2">
               <h1 className="min-w-0 truncate text-xl font-semibold leading-[1.45] lg:sr-only">{data.booth.name}</h1>
               <Link href="/event?pick=1" className="btn btn-sm shrink-0 !rounded-full !px-3 lg:!min-h-14 lg:min-w-0 lg:max-w-[22.5rem] lg:!justify-start lg:!rounded-2xl lg:!bg-paper-deep lg:!px-4 lg:!shadow-none" aria-label={`บูธ ${data.booth.name} เปลี่ยนบูธ`}><span className="bg-booth num grid h-6 min-w-6 place-items-center rounded px-1 text-sm font-bold lg:hidden" aria-hidden="true">{data.booth.prefix}</span><span className="lg:hidden">เปลี่ยน ▾</span><span className="hidden min-w-0 items-center gap-2.5 lg:flex"><i className="bg-booth h-2.5 w-2.5 shrink-0 rounded-full" aria-hidden="true" /><span className="truncate font-semibold">{data.booth.name}</span><span aria-hidden="true">▾</span></span></Link>
@@ -187,16 +188,7 @@ export function BoothPos({ initial, shop, sellerName, staffDeviceNo, takenDevice
               )}
             </div>
           </header>
-
-          <div className="mt-5" />
-
-          {lowItems.length > 0 && (
-            <p role="status" className="mt-3 rounded-xl bg-chili-wash px-4 py-2.5 text-sm font-medium text-chili-deep">
-              ของใกล้หมด: {lowItems.map((i) => `${i.name} ${i.stock <= 0 ? "(หมดแล้ว)" : `(เหลือ ${i.stock})`}`).join(" · ")}
-            </p>
-          )}
-
-          <div className="mt-3 flex flex-wrap items-center gap-2">
+          <div className="mt-3 flex flex-wrap items-center gap-2 lg:mt-0 lg:min-w-0 lg:flex-1 lg:flex-nowrap lg:pt-0">
             <div className="relative min-w-0 flex-1 basis-36">
               <IconSearch width={20} height={20} aria-hidden="true" className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-ink-faint" />
               <input className="field !rounded-[14px] !border-line !pl-12 lg:!pr-12" ref={searchRef} type="search" placeholder="ค้นหาเมนู…" aria-label="ค้นหาเมนู" value={q} onChange={(e) => { setQ(e.target.value); setHi(-1); }}
@@ -214,6 +206,13 @@ export function BoothPos({ initial, shop, sellerName, staffDeviceNo, takenDevice
             </div>
             <button className="btn shrink-0" onClick={() => setBills(true)}>บิลล่าสุด</button>
           </div>
+          </div>
+          {lowItems.length > 0 && (
+            <p role="status" className="mt-3 rounded-xl bg-chili-wash px-4 py-2.5 text-sm font-medium text-chili-deep">
+              ของใกล้หมด: {lowItems.map((i) => `${i.name} ${i.stock <= 0 ? "(หมดแล้ว)" : `(เหลือ ${i.stock})`}`).join(" · ")}
+            </p>
+          )}
+
 
           {data.categories.length > 1 && <div className="mt-2"><CategoryTiles categories={data.categories} value={cat} onChange={setCat} emptyCheck={boothCatCounts} /></div>}
 
@@ -235,7 +234,7 @@ export function BoothPos({ initial, shop, sellerName, staffDeviceNo, takenDevice
               })}
             </ul>
           )}
-          <div aria-hidden="true" className="no-print sticky bottom-0 -mx-6 mt-auto hidden gap-5 border-t border-line bg-paper px-6 py-3 text-[0.8125rem] text-ink-faint lg:flex">
+          <div aria-hidden="true" className="no-print sticky bottom-0 -mx-6 mt-auto hidden gap-5 border-t border-line bg-paper px-6 py-3 text-[0.8125rem] text-ink-faint xl:flex">
             {([["/", "ค้นหา"], ["↵", "เพิ่มเมนูที่เลือก"], ["F1", "รับเงินสด"], ["F2", "พร้อมเพย์"], ["F3", "แบ่งจ่าย"], ["Esc", "ล้างค้นหา"]] as const).map(([k, t]) => (
               <span key={k} className="flex items-center gap-1.5 whitespace-nowrap"><kbd className="rounded-md bg-paper-deep px-1.5 py-0.5 text-xs font-semibold text-ink-soft">{k}</kbd>{t}</span>
             ))}
