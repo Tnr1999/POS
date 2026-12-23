@@ -19,13 +19,14 @@ export default async function ShopClosePage() {
   return (
     <PageContainer width="report">
       <PageHeader title="ปิดร้าน" hint={`สรุปยอดขายประจำวัน · ${today}`} />
-      <ShopCloseView
+      <div className="mt-4"><Dashboard r={r} period="วันนี้" showTable aside={
+        <ShopCloseView
         cashSales={cashSales}
         today={today}
         closes={closes.map((c) => ({ id: c.id, day: c.day, float: c.float, cashSales: c.cashSales, expected: c.expected, counted: c.counted, diff: c.diff, note: c.note, staffName: c.staffName, createdAt: c.createdAt.toISOString() }))}
         bills={bills}
       />
-      <div className="mt-4"><Dashboard r={r} period="วันนี้" showTable /></div>
+      } /></div>
     </PageContainer>
   );
 }

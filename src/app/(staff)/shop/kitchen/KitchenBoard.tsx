@@ -75,7 +75,6 @@ export function KitchenBoard({ initial }: { initial: Initial }) {
     const at = (g: { items: KitchenItem[] }) => Math.min(...g.items.map((i) => new Date(i.createdAt).getTime()));
     return [...m.values()].sort((a, b) => at(a) - at(b));
   }, [mine]);
-  const total = data.items.filter((i) => i.status !== "READY").length;
 
   function advance(it: KitchenItem) {
     if (busy.has(it.id)) return;
@@ -104,16 +103,21 @@ export function KitchenBoard({ initial }: { initial: Initial }) {
       <OnlineBanner stale={stale} />
       <PageContainer width="tool">
         <header className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-2">
-          <h1 className="text-2xl font-semibold md:text-3xl">ครัว</h1>
-          {total > 0 && <span className="num grid h-6 min-w-6 place-items-center rounded-full bg-chili px-2 text-xs font-semibold text-white" aria-label={`ค้าง ${total} จาน`}>{total}</span>}
-          <p className="hidden text-sm text-ink-faint lg:block">เรียงเก่าสุดก่อน แตะ เสร็จ แล้วจานส่งไปที่เด็กเสิร์ฟ</p>
-          <span className="mr-auto" />
-          <div className="hscroll flex gap-2 overflow-x-auto max-lg:order-3 max-lg:basis-full" role="group" aria-label="สถานี">
-            {([["ALL", "ทั้งหมด"], ["KITCHEN", STATION_TEXT.KITCHEN], ["BAR", STATION_TEXT.BAR]] as const).map(([k, label]) => (
-              <button key={k} type="button" className="chip" aria-pressed={station === k} onClick={() => setStation(k)}>{label}</button>
-            ))}
+          <h1 className="sr-only">ครัว</h1>
+          <div className="hscroll flex min-w-0 gap-1 rounded-[14px] bg-paper-deep p-1" role="group" aria-label="สถานี">
+            {([["ALL", "ทั้งหมด"], ["KITCHEN", STATION_TEXT.KITCHEN], ["BAR", STATION_TEXT.BAR]] as const).map(([k, label]) => {
+              const n = data.items.filter((i) => i.status !== "READY" && (k === "ALL" || i.station === k)).length;
+              return (
+                <button key={k} type="button" aria-pressed={station === k} onClick={() => setStation(k)}
+                  className={`flex min-h-11 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[10px] px-4 text-[0.9375rem] transition-colors duration-150 ${station === k ? "bg-slip font-bold text-ink shadow-[0_1px_2px_rgb(43_33_26/.07),0_0_0_1px_rgb(43_33_26/.08)]" : "font-medium text-ink-soft hover:text-ink"}`}>
+                  {label}<span className="num">{n}</span>
+                </button>
+              );
+            })}
           </div>
-          <button className={`btn btn-sm max-lg:order-2 ${sound ? "btn-brand" : ""}`} onClick={() => { setSound((s) => !s); if (!sound) chime(); }} aria-pressed={sound} aria-label={`เสียงเตือน ${sound ? "เปิด" : "ปิด"}`}>
+          <p className="hidden text-sm text-ink-soft xl:block">เรียงเก่าสุดก่อน แตะ เสร็จ แล้วจานส่งไปที่เด็กเสิร์ฟ</p>
+          <span className="mr-auto" />
+          <button className={`btn ${sound ? "btn-brand" : ""}`} onClick={() => { setSound((s) => !s); if (!sound) chime(); }} aria-pressed={sound} aria-label={`เสียงเตือน ${sound ? "เปิด" : "ปิด"}`}>
             {sound ? <IconSound width={20} height={20} /> : <IconSoundOff width={20} height={20} />}
             <span className="max-sm:hidden">เสียงเตือน {sound ? "เปิด" : "ปิด"}</span>
           </button>
@@ -127,13 +131,13 @@ export function KitchenBoard({ initial }: { initial: Initial }) {
               const oldest = Math.max(...g.items.map((i) => ageMinutes(i.createdAt, now)));
               const late = oldest >= LATE_AFTER_MIN;
               return (
-                <article key={g.orderId} className={`rounded-2xl bg-slip p-3.5 shadow-[0_1px_3px_rgb(47_39_32/.14),0_2px_8px_-2px_rgb(47_39_32/.10)] ${late ? "ring-2 ring-chili" : ""}`} aria-label={`ออเดอร์ ${g.title}`}>
+                <article key={g.orderId} className={`card p-4 ${late ? "!shadow-[0_0_0_2px_var(--color-chili)]" : ""}`} aria-label={`ออเดอร์ ${g.title}`}>
                   <header className="flex items-center gap-2">
-                    <h2 className="min-w-0 flex-1 truncate text-[1.0625rem] font-semibold leading-[1.5]">{g.title}</h2>
-                    <span className={`num text-sm ${late ? "font-semibold text-chili" : "text-ink-soft"}`}>{late && "ช้าแล้ว · "}{oldest < 1 ? "เพิ่งสั่ง" : ageText(oldest)}</span>
+                    <h2 className="min-w-0 flex-1 truncate text-lg font-bold leading-[1.5]">{g.title}</h2>
+                    <span className={`num shrink-0 whitespace-nowrap rounded-lg px-2 py-0.5 text-xs font-semibold ${late ? "bg-chili-wash text-chili-deep" : "bg-paper-deep text-ink-soft"}`}>{late && "ช้าแล้ว · "}{oldest < 1 ? "เพิ่งสั่ง" : ageText(oldest)}</span>
                   </header>
-                  <ul className="mt-1">
-                    {g.items.map((it) => (
+                  <ul className="mt-2 border-t border-line">
+                    {g.items.map((it, n) => (
                       <li key={it.id} className="flex min-h-[3.25rem] items-center gap-2.5 border-t border-line py-2 first:border-t-0">
                         <span className="num w-7 shrink-0 font-bold">{it.qty}×</span>
                         <span className="min-w-0 flex-1">
@@ -147,7 +151,7 @@ export function KitchenBoard({ initial }: { initial: Initial }) {
                           onClick={() => advance(it)}
                           disabled={busy.has(it.id)}
                           aria-label={`${it.qty} ${it.name} แตะเมื่อทำเสร็จ`}
-                          className="grid h-12 min-w-[5.25rem] shrink-0 place-items-center rounded-xl bg-brand px-3.5 font-semibold leading-[1.45] text-onbrand disabled:opacity-60"
+                          className={`grid h-12 min-w-[5.25rem] shrink-0 place-items-center rounded-xl px-3.5 font-semibold leading-[1.45] transition-transform active:scale-95 disabled:opacity-60 motion-reduce:transition-none ${n === 0 ? "bg-brand text-onbrand" : "bg-slip text-ink shadow-[inset_0_0_0_1.5px_var(--color-edge)]"}`}
                         >
                           เสร็จ
                         </button>
