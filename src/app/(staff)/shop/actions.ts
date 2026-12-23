@@ -69,6 +69,8 @@ const payInput = z.object({
   orderId: z.string().min(1).max(40),
   method: z.enum(["CASH", "PROMPTPAY"]).optional(),
   discount: z.number().int().min(0).max(100_000_000).optional(),
+  /** the total the screen showed: if the bill changed meanwhile nothing is closed */
+  expectedTotal: z.number().int().min(0).max(1_000_000_000).optional(),
   received: z.number().int().min(0).max(1_000_000_000).optional(),
   /** paid with more than one method: the amounts add up to the bill */
   payments: z.array(z.object({

@@ -302,6 +302,8 @@ export type PayInput = {
   by?: Actor | null;
   /** When the money was taken, if not now (an offline sale sent later). */
   paidAt?: Date;
+  /** The bill total (satang) the cashier saw. If the bill changed since (items added, prices moved), nothing is closed (PRICE_CHANGED). Optional so an older open page still pays. */
+  expectedTotal?: number;
 };
 
 /**
@@ -352,6 +354,10 @@ export async function payInTx(tx: Tx, orderId: string, input: PayInput): Promise
     discount: input.discount,
     serviceBp: shop.serviceBp,
   });
+
+  if (input.expectedTotal !== undefined && input.expectedTotal !== t.total) {
+    throw new DomainError("PRICE_CHANGED", `ยอดบิลเปลี่ยนไปแล้ว ยอดใหม่ ฿${(t.total / 100).toLocaleString("en-US", { maximumFractionDigits: 2 })} ตรวจยอดแล้วกดยืนยันอีกครั้ง`);
+  }
 
   const parts = resolveParts(input, t.total);
   const received = parts.reduce((s, p) => s + p.received, 0);

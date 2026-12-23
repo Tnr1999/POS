@@ -271,6 +271,22 @@ describe("cancel", () => {
 });
 
 describe("payOrder", () => {
+  it("refuses to close when the bill changed after the screen showed its total (cash, transfer, split)", async () => {
+    const { placeOrder, payOrder } = await svc();
+    const { rice } = await seedMenu();
+    const prisma = await db();
+    const { orderId } = await placeOrder({ lines: [{ menuItemId: rice.id, qty: 1 }], source: "STAFF" }); // 60.00 on screen
+    await placeOrder({ lines: [{ menuItemId: rice.id, qty: 1 }], source: "STAFF", orderId }); // customer adds one -> 120.00
+    const stale = { expectedTotal: 6000 };
+    await expect(payOrder(orderId, { ...stale, method: "CASH", received: 50000 })).rejects.toMatchObject({ code: "PRICE_CHANGED" });
+    await expect(payOrder(orderId, { ...stale, method: "PROMPTPAY" })).rejects.toMatchObject({ code: "PRICE_CHANGED" });
+    await expect(payOrder(orderId, { ...stale, payments: [{ method: "CASH", amount: 3000, received: 3000 }, { method: "PROMPTPAY", amount: 3000 }] })).rejects.toMatchObject({ code: "PRICE_CHANGED" });
+    const open = await prisma.order.findUniqueOrThrow({ where: { id: orderId } });
+    expect(open.status).toBe("OPEN");
+    const ok = await payOrder(orderId, { expectedTotal: 12000, method: "CASH", received: 12000 });
+    expect(ok.total).toBe(12000);
+  });
+
   it("freezes totals with service charge, and records change", async () => {
     const { placeOrder, payOrder } = await svc();
     const { rice } = await seedMenu();

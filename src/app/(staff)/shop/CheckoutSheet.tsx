@@ -74,6 +74,7 @@ export function CheckoutSheet({ order, latest, shop, onClose, onPaid, doneLabel 
         const r = await payOrderAction({
           orderId: order.id,
           discount: t.discount,
+          expectedTotal: t.total,
           ...(split
             ? { payments: parts.map((p) => ({ method: p.method, amount: p.amount, ...(p.method === "CASH" ? { received: p.received } : {}) })) }
             : { method, ...(method === "CASH" ? { received: received ?? t.total } : {}) }),
