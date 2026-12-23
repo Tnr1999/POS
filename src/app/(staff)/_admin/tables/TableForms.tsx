@@ -129,13 +129,13 @@ export function TablesBoard({ tables }: { tables: BoardTable[] }) {
   );
   return (
     <>
-      <div className="grid min-w-0 items-start gap-3 md:gap-4 min-[1100px]:grid-cols-[minmax(0,1fr)_25rem]">
+      <div className="grid min-w-0 items-start gap-3 md:gap-4 lg:grid-cols-[minmax(0,1fr)_25rem]">
         <ul className="card divide-y divide-line px-4 py-1 md:px-5">
           {tables.map((t) => {
             const on = t.id === cur.id;
             return (
               <li key={t.id}>
-                <button type="button" aria-current={on ? "true" : undefined} onClick={() => { setSel(t.id); setSheet(!window.matchMedia("(min-width: 1100px)").matches); }}
+                <button type="button" aria-current={on ? "true" : undefined} onClick={() => { setSel(t.id); setSheet(!window.matchMedia("(min-width: 1024px)").matches); }}
                   className="flex min-h-16 w-full items-center gap-3 py-2 text-left">
                   <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl ${on ? "bg-brand text-onbrand" : "bg-paper-deep text-ink-soft"}`} aria-hidden="true"><IconTable width={20} height={20} /></span>
                   <span className="min-w-0 flex-1">
@@ -148,9 +148,9 @@ export function TablesBoard({ tables }: { tables: BoardTable[] }) {
             );
           })}
         </ul>
-        <aside className="card hidden p-5 min-[1100px]:block" aria-label={`QR ${cur.name}`}>{detail("d")}</aside>
+        <aside className="card hidden p-5 lg:block" aria-label={`QR ${cur.name}`}>{detail("d")}</aside>
       </div>
-      <div className="min-[1100px]:hidden">
+      <div className="lg:hidden">
         <Sheet open={sheet} onClose={() => setSheet(false)} title={cur.name}>{sheet && detail("m")}</Sheet>
       </div>
     </>
