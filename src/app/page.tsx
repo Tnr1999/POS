@@ -27,13 +27,13 @@ export default async function Home() {
 
   return (
     <div className="min-h-dvh">
-      <main className="mx-auto flex min-h-dvh max-w-xl flex-col px-4 py-6 md:justify-center md:px-8">
+      <main className="mx-auto flex min-h-dvh max-w-xl flex-col px-4 py-6 md:max-w-[58rem] md:justify-center md:px-8">
         <header>
           <p className="truncate text-ink-soft">สวัสดี {me}</p>
           <h1 className="text-[1.75rem] font-bold leading-tight md:text-3xl">วันนี้ทำงานที่ไหน</h1>
         </header>
 
-        <ul className="mt-5 grid gap-3.5">
+        <ul className="mt-5 grid gap-3.5 md:grid-cols-2 md:gap-4">
           {cards.map((c) => (
             <li key={c.href}>
               <Link href={c.href} className="card group flex items-center gap-4 !rounded-[20px] p-4 transition-transform active:scale-[.99] motion-reduce:transition-none focus-visible:outline-offset-4">

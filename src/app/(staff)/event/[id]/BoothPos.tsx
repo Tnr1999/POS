@@ -418,7 +418,7 @@ function DoneScreen({ done, onNext }: { done: Done; onNext: () => void }) {
   return (
     <div className="no-print fixed inset-0 z-50 grid overflow-y-auto bg-paper p-5 sm:place-items-center" role="dialog" aria-modal="true" aria-label={`รับเงินแล้ว คิว ${done.queueLabel}`}>
       <div className="mx-auto w-full max-w-md py-4 sm:min-h-0 lg:max-w-[65rem] lg:overflow-hidden lg:rounded-[28px] lg:bg-slip lg:py-0 lg:shadow-[0_1px_2px_rgb(43_33_26/.07),0_0_0_1px_rgb(43_33_26/.08)] lg:grid lg:grid-cols-[minmax(0,1fr)_22rem]">
-      <div className="flex min-h-full min-w-0 flex-col justify-center sm:min-h-0 lg:p-10">
+      <div className="flex min-h-full min-w-0 flex-col max-sm:justify-start sm:justify-center sm:min-h-0 lg:p-10">
         <div className="flex items-center gap-3">
           <span className="check-pop grid h-11 w-11 shrink-0 place-items-center rounded-full bg-brand-wash text-brand"><IconCheck width={24} height={24} aria-hidden="true" /></span>
           <h1 className="min-w-0 text-[1.375rem] font-bold leading-[1.45]">รับเงินแล้ว{done.offline ? " · เก็บไว้ในเครื่อง" : ""}</h1>
@@ -430,7 +430,7 @@ function DoneScreen({ done, onNext }: { done: Done; onNext: () => void }) {
           <ul className="flex flex-wrap gap-2" aria-label="จ่ายด้วย">
             {done.paid.map((p) => (
               <li key={p.method} className={`num inline-flex min-h-10 items-center gap-2 whitespace-nowrap rounded-xl px-3.5 text-base font-bold leading-[1.4] ${p.method === "CASH" ? "bg-mustard-wash text-mustard" : "bg-info-wash text-info"}`}>
-                {p.method === "CASH" ? "เงินสด" : "โอน"}{done.paid.length > 1 && <> ฿{baht(p.amount)}</>}
+                {p.method === "CASH" ? <PayIconCash /> : <IconQr width={20} height={20} aria-hidden="true" />}{p.method === "CASH" ? "เงินสด" : "โอน"}{done.paid.length > 1 && <> ฿{baht(p.amount)}</>}
               </li>
             ))}
           </ul>
@@ -448,7 +448,7 @@ function DoneScreen({ done, onNext }: { done: Done; onNext: () => void }) {
           <span className="ml-auto whitespace-nowrap text-sm text-ink-soft max-[360px]:hidden">เรียกตามเลขนี้</span>
         </div>
         {done.offline && <p className="mt-3 rounded-xl bg-mustard-wash px-4 py-2.5 text-sm font-medium leading-normal">ออฟไลน์อยู่ — บิลนี้รออยู่ในเครื่อง ส่งของให้ลูกค้าได้เลย เรียกลูกค้าด้วยเลขนี้ตลอด ไม่ต้องแปลงเป็นเลขอื่นเมื่อสัญญาณกลับมา</p>}
-        <div className="mt-6 flex gap-3">
+        <div className="mt-6 flex gap-3 max-sm:mt-auto max-sm:pt-6">
           {!done.offline && <a className="btn btn-lg flex-1" href={`/receipt/${done.orderId}?print=1`} target="_blank" rel="noopener"><IconPrint width={20} height={20} aria-hidden="true" /> ใบเสร็จ<kbd aria-hidden="true" className="ml-2 hidden rounded-md bg-paper-deep px-1.5 text-xs font-semibold text-ink-soft lg:inline">P</kbd></a>}
           <button className="btn btn-brand btn-lg flex-[1.4]" onClick={next} onKeyDown={(e) => { if (e.repeat) e.preventDefault(); }} autoFocus>ขายต่อ<kbd aria-hidden="true" className="ml-2 hidden rounded-md bg-black/15 px-1.5 text-xs font-semibold lg:inline">↵</kbd></button>
         </div>
@@ -797,12 +797,12 @@ function PaySheet({ unsettled, initialMode, issues, boothId, boothName, deviceNo
     </button>
   );
   const goEl = goBtn && <div className="sticky bottom-0 z-10 -mx-4 bg-paper px-4 pb-1 pt-1 max-lg:shadow-[0_-8px_12px_-8px_var(--color-paper)] lg:static lg:mx-0 lg:bg-transparent lg:p-0">{goBtn}</div>;
-  const modeBody = split ? splitEl : method === "CASH" ? <>{meterCash}{brkEl}</> : null;
+  const modeBody = split ? splitEl : method === "CASH" ? <>{meterCash}{!discountOpen && brkEl}</> : null;
   const kbCaption = (
     <p className="mt-2 hidden text-center text-[0.8125rem] text-ink-faint lg:block"><span className="xl:hidden">แตะช่องที่จะพิมพ์ แล้วใช้แป้นนี้</span><span className="hidden xl:inline">พิมพ์ตัวเลขจากคีย์บอร์ดได้ · <kbd className="rounded-md bg-paper-deep px-1.5 font-semibold text-ink-soft">Enter</kbd> ยืนยัน</span></p>
   );
   const needsPad = split || method === "CASH" || (discountOpen && focused === "discount");
-  const kh = discountOpen ? "[--kh:clamp(2.75rem,calc((100dvh-39rem)/4),4.5rem)]" : "${kh}"; // the discount row takes room: shorter keys so the confirm button stays on screen
+  const kh = discountOpen ? "[--kh:clamp(2.625rem,calc((100dvh-39rem)/4),4.5rem)] max-lg:!gap-1.5" : ""; // the discount row takes room: shorter keys so the confirm button stays on screen
   const root = `pay relative flex h-full min-h-0 flex-col gap-2.5 overflow-y-auto px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3 [--bh:clamp(2.875rem,calc((100dvh-33rem)/6),3.25rem)] ${kh} lg:px-7 lg:py-5 lg:[--bh:3.75rem] lg:[--kh:4.875rem] xl:[--kh:5.375rem] lowh:max-lg:gap-2 lowh:max-lg:pt-2.5`;
   return (
     <Sheet open page bare dismissible={!pending} onClose={() => !pending && onClose()} title="เก็บเงิน · บูธ">
@@ -835,7 +835,7 @@ function PaySheet({ unsettled, initialMode, issues, boothId, boothName, deviceNo
           {segEl}
           {!split && method === "PROMPTPAY" ? qrEl : <span className="min-h-0 flex-1" />}
           {modeBody}
-          {!split && method === "CASH" && notesEl}
+          {!split && method === "CASH" && !discountOpen && notesEl}
           {needsPad && <PayKeys dot={target === "discount"} onKey={typeInto} />}
           {splitAdds}
           {warnEl}

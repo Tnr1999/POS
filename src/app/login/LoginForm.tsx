@@ -78,7 +78,7 @@ export function LoginForm({ next }: { next: string }) {
         <label htmlFor="username" className="label">user</label>
         <input
           id="username" name="username" className="field" value={username} autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false}
-          inputMode="text" maxLength={20} placeholder="เช่น bee" enterKeyHint="next"
+          inputMode="text" maxLength={20} placeholder="เช่น bank" enterKeyHint="next"
           onChange={(e) => { setUsername(e.target.value.toLowerCase()); setNeedUser(false); }}
         />
       </div>
@@ -89,23 +89,21 @@ export function LoginForm({ next }: { next: string }) {
       </div>
       <p role="alert" className="mt-2 min-h-6 text-center text-sm font-semibold text-chili-deep short:mt-1 short:min-h-5">{error}</p>
 
-      <div className="mx-auto w-full max-w-xs">
+      <div className="w-full">
       <div className="grid grid-cols-3 gap-2 short:gap-1.5">
         {keys.map((k) =>
           k === "clear" ? (
-            <button key={k} type="button" className="btn btn-quiet !min-h-14 short:!min-h-11 [@media(max-height:599px)_and_(orientation:portrait)]:!min-h-12 text-base" onClick={() => setPin("")} disabled={pending || pin.length === 0}>ล้าง</button>
+            <button key={k} type="button" className="btn btn-quiet !min-h-[3.75rem] short:!min-h-11 [@media(max-height:599px)_and_(orientation:portrait)]:!min-h-12 text-base" onClick={() => setPin("")} disabled={pending || pin.length === 0}>ล้าง</button>
           ) : k === "back" ? (
-            <button key={k} type="button" className="btn btn-quiet !min-h-14 short:!min-h-11 [@media(max-height:599px)_and_(orientation:portrait)]:!min-h-12 text-xl" onClick={() => setPin((p) => p.slice(0, -1))} disabled={pending || pin.length === 0} aria-label="ลบตัวสุดท้าย">⌫</button>
+            <button key={k} type="button" className="btn btn-quiet !min-h-[3.75rem] short:!min-h-11 [@media(max-height:599px)_and_(orientation:portrait)]:!min-h-12 text-xl" onClick={() => setPin((p) => p.slice(0, -1))} disabled={pending || pin.length === 0} aria-label="ลบตัวสุดท้าย">⌫</button>
           ) : (
-            <button key={k} type="button" className="btn num display !min-h-14 !border-transparent !bg-slip shadow-[0_1px_2px_rgb(47_39_32/.10)] short:!min-h-11 [@media(max-height:599px)_and_(orientation:portrait)]:!min-h-12 text-2xl" onClick={() => press(k)} disabled={pending}>{k}</button>
+            <button key={k} type="button" className="btn num display !min-h-[3.75rem] !border-transparent !bg-slip shadow-[0_1px_2px_rgb(47_39_32/.10),0_0_0_1px_rgb(43_33_26/.08)] short:!min-h-11 [@media(max-height:599px)_and_(orientation:portrait)]:!min-h-12 text-2xl" onClick={() => press(k)} disabled={pending}>{k}</button>
           ),
         )}
       </div>
 
-      <button type="button" className="btn btn-brand btn-lg mt-3 w-full short:mt-2 short:!min-h-11 [@media(max-height:599px)_and_(orientation:portrait)]:mt-2 [@media(max-height:599px)_and_(orientation:portrait)]:!min-h-12" onClick={() => submit(pin)} disabled={pending || pin.length < MIN} aria-busy={pending}>
-        {pending ? "กำลังเข้า…" : "ยืนยัน"}
-      </button>
-      <button type="button" className="btn btn-quiet mt-1 w-full short:mt-0" onClick={() => setMode("password")}>ใช้รหัสผ่านร้านแทน</button>
+      <button type="button" className="mx-auto mt-3 flex min-h-11 items-center font-bold underline underline-offset-4" onClick={() => setMode("password")}>ใช้รหัสผ่านร้านแทน</button>
+      <p className="mt-2 text-center text-xs text-ink-faint">ลืม user หรือ PIN ให้เจ้าของร้านตั้งใหม่ในหน้า ตั้งค่า</p>
       </div>
     </div>
   );

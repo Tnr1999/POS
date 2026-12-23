@@ -28,16 +28,11 @@ export default async function ReceiptPage({ params, searchParams }: { params: Pr
   const hasService = (order.serviceAmount ?? 0) > 0;
 
   return (
-    <main className="min-h-dvh bg-paper-deep px-3 py-6 print:bg-white print:p-0">
+    <main data-area={order.booth ? "event" : "shop"} className="min-h-dvh bg-paper-deep px-3 py-10 print:bg-white print:p-0">
       {/* thermal paper: no margins, exactly 80 mm wide */}
       <style>{"@page{size:80mm auto;margin:0}"}</style>
-      <div className="no-print mx-auto mb-4 flex max-w-[22rem] gap-2">
-        <PrintButton auto={print === "1"} />
-        <a href={order.booth ? `/event/${order.booth.id}` : "/shop"} className="btn flex-1">กลับหน้าขาย</a>
-      </div>
-
       {/* 80 mm thermal paper: literal black on white, never themed */}
-      <article className="num mx-auto w-[72mm] max-w-full bg-white px-3 py-4 font-mono text-[12.5px] leading-[1.5] text-black print:w-[72mm] print:max-w-none">
+      <article className="num mx-auto w-[72mm] max-w-full rounded-[10px] bg-white shadow-[0_8px_28px_rgb(43_33_26/.14)] print:shadow-none print:rounded-none px-3 py-4 font-mono text-[12.5px] leading-[1.5] text-black print:w-[72mm] print:max-w-none">
         <h1 className="text-center text-[17px] font-bold" style={{ fontFamily: "var(--font-display)" }}>{shop.name}</h1>
         <hr className="my-2 border-t border-dashed border-black" />
         <div className="flex justify-between"><span>เลขที่ #{order.no}</span><span>{order.table?.name ?? order.booth?.name ?? (order.type === "TAKEAWAY" ? "กลับบ้าน" : "")}</span></div>
@@ -79,6 +74,10 @@ export default async function ReceiptPage({ params, searchParams }: { params: Pr
         </div>
         {shop.receiptFooter && (<><hr className="my-2 border-t border-dashed border-black" /><p className="text-center">{shop.receiptFooter}</p></>)}
       </article>
+      <div className="no-print mx-auto mt-5 flex max-w-[22rem] justify-center gap-3">
+        <PrintButton auto={print === "1"} />
+        <a href={order.booth ? `/event/${order.booth.id}` : "/shop"} className="btn btn-brand btn-lg">กลับหน้าขาย</a>
+      </div>
     </main>
   );
 }
