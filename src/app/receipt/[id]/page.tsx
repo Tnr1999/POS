@@ -28,13 +28,13 @@ export default async function ReceiptPage({ params, searchParams }: { params: Pr
   const hasService = (order.serviceAmount ?? 0) > 0;
 
   return (
-    <main data-area={order.booth ? "event" : "shop"} className="min-h-dvh bg-paper-deep px-3 py-10 print:bg-white print:p-0">
+    <main data-area={order.booth ? "event" : "shop"} className="flex min-h-dvh flex-col justify-center gap-5 bg-paper-deep px-4 py-6 print:block print:bg-white print:p-0">
       {/* thermal paper: no margins, exactly 80 mm wide */}
       <style>{"@page{size:80mm auto;margin:0}"}</style>
       {/* 80 mm thermal paper: literal black on white, never themed */}
-      <article className="num mx-auto w-[72mm] max-w-full rounded-[10px] bg-white shadow-[0_8px_28px_rgb(43_33_26/.14)] print:shadow-none print:rounded-none px-3 py-4 font-mono text-[12.5px] leading-[1.5] text-black print:w-[72mm] print:max-w-none">
+      <article className="num mx-auto w-[21.25rem] max-w-full rounded-md bg-[#fffdf8] px-[22px] py-6 text-sm leading-[1.6] text-[#2b211a] shadow-[0_8px_30px_-10px_rgb(0_0_0/.35)] print:w-[72mm] print:max-w-none print:rounded-none print:bg-white print:px-3 print:py-4 print:text-[12.5px] print:leading-[1.5] print:text-black print:shadow-none">
         <h1 className="text-center text-[17px] font-bold" style={{ fontFamily: "var(--font-display)" }}>{shop.name}</h1>
-        <hr className="my-2 border-t border-dashed border-black" />
+        <hr className="my-2 border-t-[1.5px] border-dashed border-[#c9bba6] print:border-black" />
         <div className="flex justify-between"><span>เลขที่ #{order.no}</span><span>{order.table?.name ?? order.booth?.name ?? (order.type === "TAKEAWAY" ? "กลับบ้าน" : "")}</span></div>
         {order.booth && order.queueNo != null && (
           <p className="my-1 text-center text-[11px]">
@@ -42,7 +42,7 @@ export default async function ReceiptPage({ params, searchParams }: { params: Pr
           </p>
         )}
         <div>{dateTime(order.paidAt ?? order.createdAt)}</div>
-        <hr className="my-2 border-t border-dashed border-black" />
+        <hr className="my-2 border-t-[1.5px] border-dashed border-[#c9bba6] print:border-black" />
 
         <table className="w-full">
           <tbody>
@@ -55,7 +55,7 @@ export default async function ReceiptPage({ params, searchParams }: { params: Pr
             ))}
           </tbody>
         </table>
-        <hr className="my-2 border-t border-dashed border-black" />
+        <hr className="my-2 border-t-[1.5px] border-dashed border-[#c9bba6] print:border-black" />
 
         <Line label="รวม" value={order.subtotal ?? 0} />
         {(order.discount ?? 0) > 0 && <Line label="ส่วนลด" value={-(order.discount ?? 0)} />}
@@ -72,9 +72,9 @@ export default async function ReceiptPage({ params, searchParams }: { params: Pr
           )}
           {(order.change ?? 0) > 0 && (order.payMethod === "CASH" || order.payments.length > 1) && <Line label="เงินทอน" value={order.change ?? 0} />}
         </div>
-        {shop.receiptFooter && (<><hr className="my-2 border-t border-dashed border-black" /><p className="text-center">{shop.receiptFooter}</p></>)}
+        {shop.receiptFooter && (<><hr className="my-2 border-t-[1.5px] border-dashed border-[#c9bba6] print:border-black" /><p className="text-center">{shop.receiptFooter}</p></>)}
       </article>
-      <div className="no-print mx-auto mt-5 flex max-w-[22rem] justify-center gap-3">
+      <div className="no-print mx-auto flex max-w-[22rem] justify-center gap-3">
         <PrintButton auto={print === "1"} />
         <a href={order.booth ? `/event/${order.booth.id}` : "/shop"} className="btn btn-brand btn-lg">กลับหน้าขาย</a>
       </div>
