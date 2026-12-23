@@ -147,7 +147,7 @@ export function KitchenBoard({ initial }: { initial: Initial }) {
                           onClick={() => advance(it)}
                           disabled={busy.has(it.id)}
                           aria-label={`${it.qty} ${it.name} แตะเมื่อทำเสร็จ`}
-                          className="grid h-12 min-w-[5.25rem] shrink-0 place-items-center rounded-xl bg-herb px-3.5 font-semibold leading-[1.45] text-white disabled:opacity-60"
+                          className="grid h-12 min-w-[5.25rem] shrink-0 place-items-center rounded-xl bg-brand px-3.5 font-semibold leading-[1.45] text-onbrand disabled:opacity-60"
                         >
                           เสร็จ
                         </button>

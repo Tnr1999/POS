@@ -67,7 +67,7 @@ export function ServeQueue({ orders, refresh }: { orders: BoardOrder[]; refresh:
                 type="button"
                 onClick={() => serve([it])}
                 disabled={busy.has(it.id)}
-                className="btn shrink-0 !min-h-12 !bg-herb px-5 !text-white"
+                className="btn btn-brand shrink-0 !min-h-12 px-5"
                 aria-label={`เสิร์ฟ ${it.qty} ${it.name} ที่ ${title}`}
               >
                 เสิร์ฟ

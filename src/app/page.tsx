@@ -25,7 +25,7 @@ export default async function Home() {
 
   const cards = [
     { href: "/shop", title: "ร้าน", sub: `${shop.name} · ขาย บิล ครัว`, icon: <IconPot width={34} height={34} />, tone: "bg-brand-wash text-accent-deep" },
-    { href: "/event", title: "บูธ", sub: "ออกงานนอกร้าน · ขายของทำไว้แล้ว", icon: <IconTent width={34} height={34} />, tone: "bg-info-wash text-info" },
+    { href: "/event", title: "บูธ", sub: "ออกงานนอกร้าน · ขายของทำไว้แล้ว", icon: <IconTent width={34} height={34} />, tone: "bg-herb-wash text-herb" },
   ];
 
   return (
