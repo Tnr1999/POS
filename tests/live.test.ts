@@ -48,6 +48,41 @@ describe("polling fingerprints", () => {
     expect((await listMenu()).categories.find((c) => c.name === "เบียร์")?.icon).toBe("beer-bucket");
   });
 
+  it("owner-chosen menu order: moves just the named dishes, keeps the shop and every booth apart, and reaches the booth devices", async () => {
+    const { reorderMenu, listMenu, saveItem } = await import("@/server/catalog");
+    const { boothVersion, menuPartOf, boothDataSlim } = await import("@/server/booth");
+    const { beerBooth } = await seedBooths();
+    const prisma = await db();
+    const mk = (name: string, boothId: string | null, categoryId: string | null = null) => prisma.menuItem.create({ data: { name, price: 1000, boothId, categoryId } });
+    const cat = await prisma.category.create({ data: { name: "หมวด" } });
+    const [a, b, c, d] = [await mk("A", null, cat.id), await mk("B", null), await mk("C", null, cat.id), await mk("D", null)];
+    const names = async () => (await listMenu({ boothId: null })).items.map((i) => i.name).join("");
+    expect(await names()).toBe("ABCD"); // all tied at 0: by name
+    await reorderMenu(null, [c.id, a.id]); // swap A and C inside the "หมวด" category: B and D stay put
+    expect(await names()).toBe("CBAD");
+    await reorderMenu(null, [d.id]); // a single dish: no change
+    expect(await names()).toBe("CBAD");
+    await reorderMenu(null, [d.id, c.id, b.id, a.id]);
+    expect(await names()).toBe("DCBA");
+    // a new dish goes to the end
+    await saveItem(null, { name: "E", description: null, price: 1000, imageUrl: null, categoryId: null, boothId: null, active: true, trackStock: false });
+    expect(await names()).toBe("DCBAE");
+    // the shop's order never touches a booth, and a dish of another menu is refused
+    const v1 = await boothVersion(beerBooth.id);
+    await expect(reorderMenu(null, [(await prisma.menuItem.findFirstOrThrow({ where: { boothId: beerBooth.id } })).id])).rejects.toMatchObject({ code: "INVALID" });
+    await expect(reorderMenu(null, [a.id, a.id])).rejects.toMatchObject({ code: "INVALID" });
+    expect(await names()).toBe("DCBAE");
+    expect(menuPartOf(await boothVersion(beerBooth.id))).toBe(menuPartOf(v1));
+    // booth: a new order changes the menu part so devices reload the menu, and the booth sees it in that order
+    const x = await mk("X", beerBooth.id);
+    const y = await mk("Y", beerBooth.id);
+    const v2 = await boothVersion(beerBooth.id);
+    await reorderMenu(beerBooth.id, [y.id, x.id]);
+    expect(menuPartOf(await boothVersion(beerBooth.id))).not.toBe(menuPartOf(v2));
+    const seen = (await boothDataSlim(beerBooth.id, false))?.items.map((i) => i.name);
+    expect(seen?.indexOf("Y")).toBeLessThan(seen?.indexOf("X") ?? -1);
+  });
+
   it("shop: renaming a table changes the version", async () => {
     const { liveVersion } = await import("@/server/live");
     const { table } = await seedMenu();

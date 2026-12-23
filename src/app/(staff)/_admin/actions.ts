@@ -123,6 +123,14 @@ export async function setItemActiveAction(id: string, active: boolean): Promise<
   }, active ? "เปิดขายแล้ว" : "ปิดขายแล้ว");
 }
 
+/** The "จัดลำดับ" sheet: the new order of some dishes of the shop menu (boothId "") or of one booth's menu. */
+export async function reorderMenuAction(boothId: string, ids: string[]): Promise<ActionState> {
+  await requireRole("OWNER");
+  const parsed = z.object({ boothId: z.string().max(60), ids: z.array(z.string().max(60)).min(1).max(500) }).safeParse({ boothId, ids });
+  if (!parsed.success) return fail("ลำดับไม่ถูกต้อง");
+  return run("/shop/menu", () => catalog.reorderMenu(parsed.data.boothId || null, parsed.data.ids), "บันทึกลำดับแล้ว");
+}
+
 export async function deleteItemAction(id: string): Promise<ActionState> {
   await requireRole("OWNER");
   return run("/shop/stock", async () => {
