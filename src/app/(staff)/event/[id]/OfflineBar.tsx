@@ -56,7 +56,7 @@ export function OfflineBar({ online, syncing, queue, synced, onRetry, deviceNo, 
             {queue.map((s) => (
               <li key={s.submissionId} className="py-3">
                 <div className="flex items-baseline gap-3">
-                  <span className="num display text-xl font-bold">{s.ticket}</span>
+                  <span className="num display whitespace-nowrap text-xl font-bold">{s.ticket}</span>
                   <span className="num text-sm text-ink-soft">{new Date(s.at).toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit" })}</span>
                   <span className="num ml-auto font-semibold">฿{baht(s.total)}</span>
                 </div>
