@@ -2,11 +2,11 @@
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { IconPrint } from "@/components/icons";
-import { btConnect, btQueue, btSupported, btWrite, savedSend, StepError } from "@/lib/print/bluetooth";
+import { btConnect, btQueue, btSupported, btWrite, savedSend, StepError, thaiReason } from "@/lib/print/bluetooth";
 import { renderBoothBill } from "@/lib/print/booth/render";
 import { boothTextParts } from "@/lib/print/booth/text";
 import type { Bill } from "@/lib/print/common";
-import { boothReceiptAction } from "../actions";
+import type { BoothReceipt } from "@/server/booth";
 
 /** What the done screen knows about a sale made with no signal (nothing is on the server yet). */
 export type PrintOffline = { queueLabel: string; total: number; change: number; paid: { method: "CASH" | "PROMPTPAY"; amount: number }[]; bill: { name: string; qty: number; sum: number }[] };
@@ -30,9 +30,15 @@ async function billOf(orderId: string, boothName: string, off: PrintOffline | nu
     };
     return { bill, name: boothName, foot: FOOT };
   }
-  const r = await boothReceiptAction(orderId);
-  if (!r.ok) throw new Error(r.error);
-  const x = r.receipt, cashPays = x.pays.filter((p) => p.method === "CASH"), cashGot = cashPays.reduce((n, p) => n + p.received, 0);
+  // a plain GET with a time limit: a slow network must not hold up the next sale, and a stuck read ends by itself
+  const ac = new AbortController(), timer = setTimeout(() => ac.abort(), 8000);
+  let x: BoothReceipt;
+  try {
+    const res = await fetch(`/api/live/booth-receipt/${encodeURIComponent(orderId)}`, { signal: ac.signal, cache: "no-store" });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    x = ((await res.json()) as { receipt: BoothReceipt }).receipt;
+  } finally { clearTimeout(timer); }
+  const cashPays = x.pays.filter((p) => p.method === "CASH"), cashGot = cashPays.reduce((n, p) => n + p.received, 0);
   const bill: Bill = {
     no: String(x.no).padStart(4, "0"), by: "", at: when(new Date(x.paidAt)), k: x.queueLabel, svcBp: x.serviceBp,
     it: x.items.map((i) => ({ q: i.qty, n: i.name, p: i.price / 100, ...(i.note ? { o: i.note } : {}) })),
@@ -84,7 +90,7 @@ export function PrintBill({ orderId, boothName, offline }: { orderId: string; bo
       if (job.logo) { try { await btWrite(c, job.logo, o, step); } catch { /* the logo is a bonus: the text still prints */ } }
       await btWrite(c, job.text, o, step); })
       .then(() => set({ s: "sent", msg: "ส่งไปเครื่องพิมพ์แล้ว" }))
-      .catch((e) => set({ s: "failed", msg: `พิมพ์ไม่สำเร็จ ตอน: ${e instanceof StepError ? `${e.step} — ${e.message}` : String(e)}` }));
+      .catch((e) => set({ s: "failed", msg: `พิมพ์ไม่สำเร็จ ตอน: ${e instanceof StepError ? `${e.step} — ${thaiReason(e)}` : thaiReason(e)} · เปิดเครื่องพิมพ์ให้พร้อมแล้วกดลองอีกครั้ง` }));
   }, [sheet, bt.s]);
   const press = useCallback(async () => {
     if (st === "failed") { setSt("drawing"); setTries((n) => n + 1); return; }

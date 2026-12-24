@@ -10,10 +10,24 @@ export type TextOpts = { codePage: number; marksTakeColumn: boolean; feed: numbe
 const MARK = /[\u0E31\u0E34-\u0E3A\u0E47-\u0E4E]/;
 const width = (s: string, marks: boolean) => { let n = 0; for (const c of s) if (marks || !MARK.test(c)) n++; return n; };
 
+const SWAP: Record<string, string> = { "·": "-", "•": "-", "–": "-", "—": "-", "“": '"', "”": '"', "„": '"', "‘": "'", "’": "'", "…": "...", "×": "x", "\u00a0": " ", "\u2009": " ", "\u200a": " " };
+/** Text the printer's Thai code page can show: quotes and dashes made plain, Latin accents dropped, emoji and invisible marks removed. */
+export function plain(s: string): string {
+  let o = "";
+  for (const ch of s.normalize("NFD")) {
+    const c = ch.codePointAt(0)!;
+    if (c >= 0x0300 && c <= 0x036f) continue; // Latin accent
+    if (c === 0x200d || (c >= 0xfe00 && c <= 0xfe0f) || c === 0x200b || c === 0x200c || c === 0xfeff || (c >= 0x1f3fb && c <= 0x1f3ff)) continue; // joiners, variation selectors, skin tones
+    if (/\p{Extended_Pictographic}/u.test(ch)) continue; // emoji
+    o += SWAP[ch] ?? ch;
+  }
+  return o;
+}
+
 /** Unicode -> CP874/TIS-620 bytes (Thai block maps straight to 0xA1..0xFB). */
 export function cp874(s: string): number[] {
   const out: number[] = [];
-  for (const ch of s) {
+  for (const ch of plain(s)) {
     const c = ch.codePointAt(0)!;
     if (c < 0x80) out.push(c);
     else if (c >= 0x0e01 && c <= 0x0e3a) out.push(c - 0x0e01 + 0xa1);

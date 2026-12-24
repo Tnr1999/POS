@@ -32,6 +32,24 @@ export const btConnected = () => !!st.dev?.gatt?.connected;
 export const btInfo = () => ({ name: st.name, found: st.found, known: !!st.dev });
 const short = (u: string) => (u.endsWith("-0000-1000-8000-00805f9b34fb") ? u.slice(4, 8) : u);
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const T_CONNECT = 15000, T_CHUNK = 8000;
+/** Gives up on one step that never answers (printer off or out of range) so the button comes back; each step has its own limit, a long bill that keeps moving is never cut. */
+function limit<T>(p: Promise<T>, ms: number, what: string, giveUp: () => void): Promise<T> {
+  let t: ReturnType<typeof setTimeout>;
+  const stop = new Promise<never>((_, no) => { t = setTimeout(() => { giveUp(); no(new Error(`ไม่มีการตอบกลับจากเครื่องพิมพ์ภายใน ${ms / 1000} วินาที (${what})`)); }, ms); });
+  return Promise.race([p, stop]).finally(() => clearTimeout(t));
+}
+/** A short Thai reason for the booth screen: never the browser's English text. */
+export function thaiReason(e: unknown): string {
+  const m = e instanceof Error ? e.message : String(e), n = (e as { name?: string })?.name ?? "";
+  if (/[\u0E00-\u0E7F]/.test(m)) return m; // already Thai (our own timeout text)
+  if (n === "NotFoundError" || /cancel|chooser|no device/i.test(m)) return "ไม่ได้เลือกเครื่องพิมพ์";
+  if (n === "SecurityError" || n === "NotAllowedError") return "เบราว์เซอร์ไม่อนุญาตให้ใช้บลูทูธ";
+  if (n === "NetworkError" || /disconnect|GATT|not connected/i.test(m)) return "เครื่องพิมพ์หลุดการเชื่อมต่อ";
+  return "เครื่องพิมพ์ไม่ตอบ";
+}
+/** Drop the link and forget the characteristic so the next print starts clean. */
+function dropLink() { st.ch = null; try { st.dev?.gatt?.disconnect(); } catch { /* already gone */ } }
 
 /** Finds the printer (asks the person only when `choose` or none was picked yet) and returns a characteristic that can be written. */
 export async function btConnect(choose: boolean, onStep: (s: string) => void = () => {}): Promise<Char> {
@@ -46,17 +64,17 @@ export async function btConnect(choose: boolean, onStep: (s: string) => void = (
   if (st.ch && st.dev!.gatt?.connected) return st.ch;
   onStep("เชื่อมต่อ");
   let gatt: Gatt;
-  try { gatt = await st.dev!.gatt!.connect(); } catch (e) { throw new StepError("เชื่อมต่อเครื่อง (เครื่องปิดอยู่ ไกลเกินไป หรือแอปอื่นต่ออยู่)", e); }
+  try { gatt = await limit(st.dev!.gatt!.connect(), T_CONNECT, "เชื่อมต่อ", dropLink); } catch (e) { throw new StepError("เชื่อมต่อเครื่อง (เครื่องปิดอยู่ ไกลเกินไป หรือแอปอื่นต่ออยู่)", e); }
   onStep("หา service");
   let services: Service[];
-  try { services = await gatt.getPrimaryServices(); } catch (e) { throw new StepError("หา service ของเครื่อง", e); }
+  try { services = await limit(gatt.getPrimaryServices(), T_CONNECT, "หา service", dropLink); } catch (e) { throw new StepError("หา service ของเครื่อง", e); }
   if (!services.length) throw new StepError("หา service ของเครื่อง", "ไม่เจอ service ที่อยู่ในรายการที่ลอง (ส่งภาพหน้าจอมาให้ผม)");
   onStep("หา characteristic ที่เขียนได้");
   const lines: string[] = [];
   let pick: Char | null = null;
   for (const s of services) {
     let cs: Char[] = [];
-    try { cs = await s.getCharacteristics(); } catch (e) { lines.push(`service ${short(s.uuid)}: อ่าน characteristic ไม่ได้ (${e instanceof Error ? e.message : e})`); continue; }
+    try { cs = await limit(s.getCharacteristics(), T_CONNECT, "หา characteristic", dropLink); } catch (e) { lines.push(`service ${short(s.uuid)}: อ่าน characteristic ไม่ได้ (${e instanceof Error ? e.message : e})`); continue; }
     for (const c of cs) {
       const p = [c.properties.write ? "write" : "", c.properties.writeWithoutResponse ? "writeWithoutResponse" : ""].filter(Boolean).join("+") || "อ่านอย่างเดียว/แจ้งเตือน";
       lines.push(`service ${s.uuid} → characteristic ${c.uuid} [${p}]`);
@@ -76,7 +94,7 @@ export async function btWrite(c: Char, data: Uint8Array, s: SendSettings, onStep
   for (let i = 0; i < n; i++) {
     onStep(`ส่งข้อมูล ${i + 1}/${n}`);
     const part = data.subarray(i * s.chunk, (i + 1) * s.chunk) as BufferSource;
-    try { await (wantNoResp ? c.writeValueWithoutResponse!(part) : c.writeValue(part)); } catch (e) { throw new StepError(`ส่งข้อมูลก้อนที่ ${i + 1} จาก ${n} (ถ้าหลุดกลางทาง ลองลดขนาดก้อนหรือเพิ่มหน่วงเวลา)`, e); }
+    try { await limit(Promise.resolve(wantNoResp ? c.writeValueWithoutResponse!(part) : c.writeValue(part)), T_CHUNK, "ส่งข้อมูล", dropLink); } catch (e) { throw new StepError(`ส่งข้อมูลก้อนที่ ${i + 1} จาก ${n} (ถ้าหลุดกลางทาง ลองลดขนาดก้อนหรือเพิ่มหน่วงเวลา)`, e); }
     if (s.delay) await sleep(s.delay);
   }
   return { chunks: n, bytes: data.length, mode: wantNoResp ? "writeWithoutResponse" : "write" };
