@@ -21,14 +21,8 @@ const ACCESS = [
 function AccessSelect({ id, role, area }: { id: string; role: string; area: string }) {
   return (
     <select
-      id={id} aria-label="สิทธิ์" className="field"
+      id={id} name="access" aria-label="สิทธิ์" className="field"
       defaultValue={`${role}:${role === "OWNER" ? "ALL" : area}`}
-      onChange={(e) => {
-        const [r, a] = e.target.value.split(":");
-        const f = e.target.form!;
-        (f.elements.namedItem("role") as HTMLInputElement).value = r;
-        (f.elements.namedItem("area") as HTMLInputElement).value = a;
-      }}
     >
       {ACCESS.map((a) => <option key={a.label} value={`${a.role}:${a.area}`}>{a.label}</option>)}
     </select>
@@ -63,8 +57,6 @@ export function AddStaffForm() {
       </div>
       <div className="sm:col-span-2">
         <label className="mb-1 block text-sm font-medium" htmlFor="st-access">เข้าได้ที่ไหน</label>
-        <input type="hidden" name="role" defaultValue="STAFF" />
-        <input type="hidden" name="area" defaultValue="EVENT" />
         <AccessSelect id="st-access" role="STAFF" area="EVENT" />
       </div>
       <div className="sm:col-span-2"><SubmitButton className="btn btn-brand w-full sm:w-auto">เพิ่มพนักงาน</SubmitButton></div>
@@ -92,8 +84,6 @@ export function StaffRow({ p }: { p: Person }) {
             <h3 className="label">เข้าได้ที่ไหน</h3>
             <ActionForm action={setAccessAction} className="flex gap-2">
               <input type="hidden" name="id" value={p.id} />
-              <input type="hidden" name="role" defaultValue={p.role} />
-              <input type="hidden" name="area" defaultValue={p.area} />
               <div className="min-w-0 flex-1"><AccessSelect id={`ac-${p.id}`} role={p.role} area={p.area} /></div>
               <SubmitButton className="btn btn-brand" pendingText="…">บันทึก</SubmitButton>
             </ActionForm>
