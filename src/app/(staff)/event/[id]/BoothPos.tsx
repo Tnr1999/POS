@@ -877,7 +877,7 @@ function PaySheet({ unsettled, onPending, onDiscard, initialMode, issues, boothI
         const u = used.has(m);
         const dis = u || splitTyped === 0 || splitBad;
         return (
-          <button key={m} type="button" disabled={dis} onClick={() => addPart(m)} className={`flex min-h-[52px] items-center justify-center gap-2 whitespace-nowrap rounded-[14px] px-3 text-base font-bold ${u ? "bg-paper-deep text-ink-faint" : `bg-slip shadow-[inset_0_0_0_1.5px_var(--color-edge)] ${m === "CASH" ? "text-mustard" : "text-info"}`} disabled:opacity-60`}>
+          <button key={m} type="button" disabled={dis} onClick={() => addPart(m)} className={`flex min-h-[52px] min-w-0 flex-wrap items-center justify-center gap-x-2 gap-y-0 rounded-[14px] px-2 py-1 text-base font-bold ${u ? "bg-paper-deep text-ink-faint" : `bg-slip shadow-[inset_0_0_0_1.5px_var(--color-edge)] ${m === "CASH" ? "text-mustard" : "text-info"}`} disabled:opacity-60`}>
             {m === "CASH" ? <PayIconCash /> : <IconQr width={20} height={20} aria-hidden="true" />}
             {u ? <>{m === "CASH" ? "เงินสด" : "พร้อมเพย์"} <small className="font-medium">ใช้แล้ว</small></> : <>+ {m === "CASH" ? "เงินสด" : "พร้อมเพย์"} <span className="num">฿{baht(m === "CASH" ? cashShown : typedAmt)}</span></>}
           </button>

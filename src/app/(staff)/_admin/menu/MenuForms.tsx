@@ -168,6 +168,18 @@ function ImageField({ k, itemId, url, setUrl, canUpload, busy, setBusy }: { k: s
           )}
         </div>
       )}
+      {!canUpload && showImg && (
+        <div className="flex items-start gap-3">
+          <div className="relative aspect-[4/3] w-[8.25rem] shrink-0 overflow-hidden rounded-xl border border-line-strong bg-paper-deep">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={url} alt="รูปเมนูที่เลือก" width={420} height={315} loading="lazy" className="absolute inset-0 h-full w-full object-cover" onError={() => setBroken(url)} />
+          </div>
+          <div className="grid min-w-0 flex-1 gap-2">
+            <button type="button" className="btn" onClick={() => setShowUrl(true)}><IconEdit width={18} height={18} aria-hidden="true" /> เปลี่ยนรูป</button>
+            <button type="button" className="btn !border-chili !text-chili-deep" onClick={() => { setRemoved(url); setUrl(""); }}>ลบรูป</button>
+          </div>
+        </div>
+      )}
       {urlOpen && (
         <div className={canUpload ? "mt-2" : ""}>
           <label className="label" htmlFor={`i-${k}`}>{canUpload ? "ลิงก์รูป" : "ลิงก์รูป (ไม่บังคับ)"}</label>
