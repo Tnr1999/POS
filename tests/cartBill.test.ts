@@ -13,3 +13,14 @@ describe("withoutBill", () => {
   });
   it("an emptied cart stays empty", () => { expect(withoutBill({}, [{ menuItemId: "beer", qty: 1, picks: [] }])).toEqual({}); });
 });
+
+describe("withoutBill on a stored cart (D1)", () => {
+  it("keeps what the next customer added and drops the paid bill", () => {
+    const k = lineKey("beer", []);
+    const w = lineKey("water", []);
+    const stored = { [k]: { itemId: "beer", picks: [], qty: 2 }, [w]: { itemId: "water", picks: [], qty: 1 } };
+    const left = withoutBill(stored, [{ menuItemId: "beer", qty: 2, picks: [] }]);
+    expect(Object.values(left).some((l) => l.qty > 0 && l.itemId === "beer")).toBe(false);
+    expect(left[w].qty).toBe(1);
+  });
+});

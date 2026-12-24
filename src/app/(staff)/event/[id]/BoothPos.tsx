@@ -34,7 +34,7 @@ import { PayIconCash, PayIconClose, PayIconDown, PayIconPencil, PayIconPlus, Pay
 import { IconQr } from "@/components/icons";
 import { remainingOf, type SplitPart } from "@/components/pos/SplitPay";
 import { logoutAction } from "@/app/login/actions";
-import { lineKey, sameCart, withoutBill } from "@/lib/cartBill";
+import { lineKey, withoutBill } from "@/lib/cartBill";
 import { claimOnce, idFor, orphan, type Orphan } from "@/lib/pendingBill";
 import { boothSaleAction, boothSaleStatusAction, voidBoothAction } from "../actions";
 
@@ -111,7 +111,15 @@ export function BoothPos({ initial, shop, sellerName, staffDeviceNo, takenDevice
   const toast = useToast();
   const payingRef = useRef<number | null>(null);
   const savePending = () => { try { if (unsettled.current || orphans.current.length) sessionStorage.setItem(pendKey, JSON.stringify({ cur: unsettled.current, orphans: orphans.current })); else sessionStorage.removeItem(pendKey); } catch { /* ignore */ } };
-  const said = (r: { queueLabel?: string; total?: number }, tail: string) => toast(`บิลก่อนหน้าเข้าระบบแล้ว คิว ${r.queueLabel ?? ""} ฿${baht(r.total ?? 0)} ${tail}`);
+  // The page that sent a bill may already be gone when its answer comes: take the bill's lines out of the stored cart too, so a page opened later never shows them again.
+  const dropFromStore = (lines: NonNullable<typeof snap>["lines"]) => { try { const raw = sessionStorage.getItem(cartKey); if (!raw) return; const n = withoutBill(JSON.parse(raw) as Cart, lines); if (Object.values(n).some((l) => l.qty > 0)) sessionStorage.setItem(cartKey, JSON.stringify(n)); else sessionStorage.removeItem(cartKey); } catch { /* ignore */ } };
+  const clearedBill = useRef<string | null>(null); // the id of the pending bill the cart held when it was cleared (what "put it back" gives back)
+  // The notice waits while a pay sheet is open (it would sit under it, unseen) and shows once the sheet closes.
+  const sayQueue = useRef<string[]>([]);
+  const said = (r: { queueLabel?: string; total?: number }, tail: string) => {
+    const msg = `บิลก่อนหน้าเข้าระบบแล้ว คิว ${r.queueLabel ?? ""} ฿${baht(r.total ?? 0)} ${tail}`;
+    if (payingRef.current !== null) sayQueue.current.push(msg); else toast(msg);
+  };
   const settling = useRef(false);
   /** Asks the system about every bill whose answer never came: the one the cart still holds (when no pay sheet is open) and the ones whose cart was cleared. */
   async function settleAll() {
@@ -152,16 +160,18 @@ export function BoothPos({ initial, shop, sellerName, staffDeviceNo, takenDevice
   const undoClear = () => {
     const back = cleared;
     if (!back) return;
-    const paid = paidOrphans.current.find((p) => sameCart(back, p.snap.lines));
+    const cid = clearedBill.current;
+    const paid = cid ? paidOrphans.current.find((p) => p.id === cid) : undefined;
     if (paid) { setCart(withoutBill(back, paid.snap.lines)); toast("บิลนี้เข้าระบบไปแล้ว เอาออกจากตะกร้าให้"); }
     else {
       setCart(back);
-      const o = orphans.current.find((x) => sameCart(back, x.snap.lines));
+      const o = cid ? orphans.current.find((x) => x.id === cid) : undefined;
       if (o && !unsettled.current) { orphans.current = orphans.current.filter((x) => x.id !== o.id); unsettled.current = { fp: o.fp, id: o.id, snap: o.snap }; savePending(); }
     }
     setCleared(null);
   };
-  useEffect(() => { payingRef.current = paying; }, [paying]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { payingRef.current = paying; if (paying === null && sayQueue.current.length) { const m = sayQueue.current; sayQueue.current = []; m.forEach((x) => toast(x, "ok", { label: "รับทราบ", run: () => {} })); } }, [paying]);
   // Something is waiting for an answer: keep asking (a network blip the device never noticed must not leave the cashier guessing).
   useEffect(() => {
     const t = setInterval(() => { if (unsettled.current || orphans.current.length) void settleAll(); }, 5000);
@@ -282,7 +292,7 @@ export function BoothPos({ initial, shop, sellerName, staffDeviceNo, takenDevice
 
   /* eslint-disable react-hooks/immutability -- unsettled is a ref (not state); writes happen in event handlers */
   const cartBody = (
-    <CartBody dropped={dropped} lines={lines} totals={totals} shop={shop} nextQueue={data.nextQueue} count={count} onQty={setQty} onClear={() => { paidOrphans.current = []; setCleared(cart); setCart({}); }} undo={cleared ? undoClear : undefined} onPay={(m) => { setPhoneCart(false); openPay(m); }} recent={data.recent} shortages={shortages} />
+    <CartBody dropped={dropped} lines={lines} totals={totals} shop={shop} nextQueue={data.nextQueue} count={count} onQty={setQty} onClear={() => { clearedBill.current = unsettled.current?.id ?? null; paidOrphans.current = []; setCleared(cart); setCart({}); }} undo={cleared ? undoClear : undefined} onPay={(m) => { setPhoneCart(false); openPay(m); }} recent={data.recent} shortages={shortages} />
   );
 
   return (
@@ -404,10 +414,11 @@ export function BoothPos({ initial, shop, sellerName, staffDeviceNo, takenDevice
           issues={snapIssues}
           shop={shop}
           onClose={() => setPaying(null)}
-          onSold={async (r, sid) => { if (!claimOnce(handled.current, sid)) return; unsettled.current = null; savePending(); setCart((c) => withoutBill(c, snap.lines)); setCleared(null); setPaying(null); setDone({ ...r, bill: snap.bill }); await refresh(); }}
+          onSold={async (r, sid) => { if (!claimOnce(handled.current, sid)) return; unsettled.current = null; savePending(); dropFromStore(snap.lines); setCart((c) => withoutBill(c, snap.lines)); setCleared(null); setPaying(null); setDone({ ...r, bill: snap.bill }); await refresh(); }}
           onFail={async () => { await refresh(); }}
-          onDiscard={(sid) => { if (!claimOnce(handled.current, sid)) return; unsettled.current = null; savePending(); setCart((c) => withoutBill(c, snap.lines)); setPaying(null); }}
+          onDiscard={(sid) => { if (!claimOnce(handled.current, sid)) return; unsettled.current = null; savePending(); dropFromStore(snap.lines); setCart((c) => withoutBill(c, snap.lines)); setPaying(null); }}
           saveOffline={offline.enqueue}
+          isHandled={(id) => handled.current.has(id)}
         />
       )}
 
@@ -590,9 +601,10 @@ function DoneScreen({ done, onNext, deviceNo }: { done: Done; onNext: () => void
   );
 }
 
-function PaySheet({ unsettled, onPending, onDiscard, initialMode, issues, boothId, boothName, deviceNo, setDeviceNo, takenDeviceNos, lines, bill, subtotal, shop, onClose, onSold, onFail, saveOffline }: {
+function PaySheet({ unsettled, onPending, onDiscard, initialMode, issues, boothId, boothName, deviceNo, setDeviceNo, takenDeviceNos, lines, bill, subtotal, shop, onClose, onSold, onFail, saveOffline, isHandled }: {
   unsettled: { current: { fp: string; id: string; snap: { lines: { menuItemId: string; qty: number; picks: Pick[]; unit: number }[]; bill: { key: string; name: string; qty: number; sum: number }[]; subtotal: number } } | null };
   deviceNo: number | null; setDeviceNo: (n: number) => void; takenDeviceNos: number[];
+  isHandled: (submissionId: string) => boolean; // this bill was already taken out of the cart: a late answer must not bring it back
   saveOffline: (sale: Omit<OfflineSale, "ticket" | "state" | "boothId">, device: number, day: string) => string | null;
   onPending: () => void; onDiscard: (submissionId: string) => void; initialMode: "CASH" | "PROMPTPAY" | "SPLIT"; issues: string[]; boothId: string; boothName: string; lines: { menuItemId: string; qty: number; picks: Pick[]; unit: number }[]; subtotal: number; shop: ShopPay;
   bill: { key: string; name: string; qty: number; sum: number }[];
@@ -688,6 +700,7 @@ function PaySheet({ unsettled, onPending, onDiscard, initialMode, issues, boothI
         try { r = await withTimeout(boothSaleAction(send), 8000); } catch { r = null; } // no answer: treat as offline, the same id makes a retry safe
       }
       if (r === null) {
+        if (isHandled(submissionId)) return; // it was found booked while we waited: nothing to keep
         setMaybeSent(true);
         unsettled.current = { fp, id: submissionId, snap: { lines, bill, subtotal } };
         onPending(); // remember it with the cart now: the sheet may be left by any route
