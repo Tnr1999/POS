@@ -86,7 +86,7 @@ export async function voidBoothAction(orderId: string, reason?: string): Promise
     if (!why) return { ok: false, error: "เลือกเหตุผลที่ยกเลิกบิล" };
     const who = await whoForAction();
     const changed = await voidBoothOrder({ orderId: String(orderId), reason: why, by: who ?? (await auditActor()) });
-    if (changed) notifyVoided(String(orderId), why);
+    if (changed) notifyVoided(String(orderId), why, false, (who ?? (await auditActor()))?.name);
     return { ok: true, changed };
   } catch (e) {
     if (!isDomainError(e)) console.error("void failed", e);

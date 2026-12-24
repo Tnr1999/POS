@@ -66,3 +66,30 @@ describe("sending", () => {
     expect(JSON.parse(body).content.length).toBe(1900);
   });
 });
+
+import { cashOffMessage, crossings, lowStockMessage } from "@/lib/discord";
+describe("urgent room", () => {
+  it("cancel names who pressed it", () => {
+    expect(voidMessage({ label: "A5", where: "บูธ", total: 10000, reason: "กดผิด", by: "สมชาย" })).toBe("ยกเลิกบิล A5 · บูธ · ฿100 · โดย สมชาย · เหตุผล: กดผิด");
+  });
+  it("cash that does not match says short or over, with both numbers", () => {
+    expect(cashOffMessage({ where: "บูธ", day: "2026-12-24", diff: -1000, counted: 59000, expected: 60000 })).toBe("เงินสดไม่ตรง บูธ · 2026-12-24 · ขาด ฿10 (นับได้ ฿590 ควรมี ฿600)");
+    expect(cashOffMessage({ where: "ร้าน", day: "d", diff: 500, counted: 1, expected: 1 })).toContain("เกิน ฿5");
+  });
+  it("low stock warns only at the crossing, not on every bill", () => {
+    // low line 5: 7 -> 4 crosses; 4 -> 3 does not; 6 -> 5 crosses (5 is low); 9 -> 8 does not
+    expect(crossings([{ name: "ช้าง", qty: 3, after: 4 }], 5)).toEqual([{ name: "ช้าง", left: 4 }]);
+    expect(crossings([{ name: "ช้าง", qty: 1, after: 3 }], 5)).toEqual([]);
+    expect(crossings([{ name: "ช้าง", qty: 1, after: 5 }], 5)).toEqual([{ name: "ช้าง", left: 5 }]);
+    expect(crossings([{ name: "ช้าง", qty: 1, after: 8 }], 5)).toEqual([]);
+  });
+  it("running out is said when it hits zero from stock, and not again afterwards", () => {
+    expect(crossings([{ name: "สิงห์", qty: 2, after: 0 }], 5)).toEqual([{ name: "สิงห์", left: 0 }]);
+    expect(crossings([{ name: "สิงห์", qty: 2, after: 0 }], 5)).toHaveLength(1);
+    expect(crossings([{ name: "สิงห์", qty: 1, after: -1 }], 5)).toEqual([]); // was already at 0
+  });
+  it("messages", () => {
+    expect(lowStockMessage({ where: "บูธเบียร์", name: "เบียร์ช้าง", left: 4 })).toBe("ใกล้หมด เบียร์ช้าง เหลือ 4 · บูธเบียร์");
+    expect(lowStockMessage({ where: "บูธเบียร์", name: "เบียร์ช้าง", left: 0 })).toBe("หมดแล้ว เบียร์ช้าง · บูธเบียร์");
+  });
+});

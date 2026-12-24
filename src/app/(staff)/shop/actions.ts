@@ -102,7 +102,7 @@ export async function refundShopAction(orderId: string, reason?: string): Promis
   if (!why) return { ok: false, error: "เลือกเหตุผลที่คืนเงิน" };
   return guarded(async () => {
     const changed = await refundShopOrder({ orderId: String(orderId), reason: why, by: await auditActor() });
-    if (changed) notifyVoided(String(orderId), why, true);
+    if (changed) notifyVoided(String(orderId), why, true, (await auditActor())?.name);
     return { changed };
   });
 }

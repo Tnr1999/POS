@@ -2,7 +2,8 @@ import "server-only";
 import { after } from "next/server";
 import { prisma } from "./db";
 import { addDays, dayStart, todayInShop } from "./reports";
-import { closeMessage, paidMessage, sendDiscord, voidMessage } from "@/lib/discord";
+import { cashOffMessage, closeMessage, crossings, lowStockMessage, paidMessage, sendDiscord, voidMessage } from "@/lib/discord";
+import { LOW_STOCK } from "@/lib/stock";
 
 /**
  * Tell the owners in Discord. Always AFTER the response, so a sale is never slower, and never throws: if Discord is down
@@ -10,8 +11,10 @@ import { closeMessage, paidMessage, sendDiscord, voidMessage } from "@/lib/disco
  *   DISCORD_WEBHOOK_BOOTH   paid / cancelled booth bills
  *   DISCORD_WEBHOOK_SHOP    paid / refunded restaurant bills
  *   DISCORD_WEBHOOK_SUMMARY closing summaries (booth and restaurant)
+ *   DISCORD_WEBHOOK_ALERT   urgent only: cancelled/refunded bills (with who), cash that does not match, drinks running low or out
+ *                           (if not set, cancellations still go to the sales room as before)
  */
-const hook = (k: "BOOTH" | "SHOP" | "SUMMARY") => process.env[`DISCORD_WEBHOOK_${k}`] || undefined;
+const hook = (k: "BOOTH" | "SHOP" | "SUMMARY" | "ALERT") => process.env[`DISCORD_WEBHOOK_${k}`] || undefined;
 
 function later(job: () => Promise<void>) {
   try {
@@ -22,7 +25,7 @@ function later(job: () => Promise<void>) {
 async function orderInfo(orderId: string) {
   const o = await prisma.order.findUnique({
     where: { id: orderId },
-    select: { no: true, queueNo: true, total: true, discount: true, boothId: true, table: { select: { name: true } }, booth: { select: { name: true, prefix: true } }, payments: { select: { method: true, amount: true } } },
+    select: { id: true, no: true, queueNo: true, total: true, discount: true, boothId: true, table: { select: { name: true } }, booth: { select: { name: true, prefix: true } }, payments: { select: { method: true, amount: true } }, items: { where: { status: { not: "CANCELLED" } }, select: { menuItemId: true, name: true, qty: true } } },
   });
   if (!o) return null;
   const booth = !!o.boothId;
@@ -31,6 +34,7 @@ async function orderInfo(orderId: string) {
     label: booth ? `${o.booth?.prefix ?? ""}${o.queueNo ?? ""}` : `#${o.no}`,
     where: booth ? (o.booth?.name ?? "บูธ") : `ร้าน${o.table?.name ? ` ${o.table.name}` : ""}`,
     pays: o.payments.map((p) => ({ method: p.method as string, amount: p.amount })),
+    items: o.items,
   };
 }
 
@@ -41,15 +45,21 @@ export function notifyPaid(orderId: string, opts: { duplicate?: boolean; offline
     const o = await orderInfo(orderId);
     if (!o) return;
     await sendDiscord(hook(o.booth ? "BOOTH" : "SHOP"), paidMessage({ ...o, offline: opts.offline }));
+    // Drinks that this very sale pushed under the low line (or to zero): said once, at the crossing, not on every bill.
+    const ids = [...new Set(o.items.map((i) => i.menuItemId).filter((x): x is string => !!x))];
+    if (ids.length === 0) return;
+    const stock = await prisma.menuItem.findMany({ where: { id: { in: ids }, trackStock: true }, select: { id: true, name: true, stock: true } });
+    const sold = stock.map((m) => ({ name: m.name, after: m.stock, qty: o.items.filter((i) => i.menuItemId === m.id).reduce((s, i) => s + i.qty, 0) }));
+    for (const c of crossings(sold, LOW_STOCK)) await sendDiscord(hook("ALERT"), lowStockMessage({ where: o.where, ...c }));
   });
 }
 
 /** A paid bill was cancelled (booth) or refunded (restaurant). Only call when something really changed. */
-export function notifyVoided(orderId: string, reason: string, refund = false) {
+export function notifyVoided(orderId: string, reason: string, refund = false, by?: string | null) {
   later(async () => {
     const o = await orderInfo(orderId);
     if (!o) return;
-    await sendDiscord(hook(o.booth ? "BOOTH" : "SHOP"), voidMessage({ ...o, reason, refund }));
+    await sendDiscord(hook("ALERT") ?? hook(o.booth ? "BOOTH" : "SHOP"), voidMessage({ ...o, reason, refund, by }));
   });
 }
 
@@ -65,6 +75,8 @@ export function notifyClosed(scope: { boothId: string | null }, c: { counted: nu
       scope.boothId ? prisma.booth.findUnique({ where: { id: scope.boothId }, select: { name: true } }) : null,
     ]);
     const sum = (m: string) => pays.find((p) => p.method === m)?._sum.amount ?? 0;
-    await sendDiscord(hook("SUMMARY"), closeMessage({ where: scope.boothId ? (booth?.name ?? "บูธ") : "ร้าน", day, bills, cash: sum("CASH"), transfer: sum("PROMPTPAY"), ...c }));
+    const place = scope.boothId ? (booth?.name ?? "บูธ") : "ร้าน";
+    await sendDiscord(hook("SUMMARY"), closeMessage({ where: place, day, bills, cash: sum("CASH"), transfer: sum("PROMPTPAY"), ...c }));
+    if (c.diff !== 0) await sendDiscord(hook("ALERT"), cashOffMessage({ where: place, day, ...c }));
   });
 }

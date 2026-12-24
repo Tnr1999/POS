@@ -23,8 +23,8 @@ export function paidMessage(x: { label: string; where: string; pays: PayLine[]; 
   return `บิล ${clean(x.label, 20)} · ${clean(x.where, 40)} · ${payText(pays)}${x.discount && x.discount > 0 ? ` · ลด ${baht(x.discount)}` : ""}${x.offline ? " · ขายตอนเน็ตหลุด" : ""}`;
 }
 
-export function voidMessage(x: { label: string; where: string; total: number; reason?: string | null; refund?: boolean }): string {
-  return `${x.refund ? "คืนเงิน" : "ยกเลิกบิล"} ${clean(x.label, 20)} · ${clean(x.where, 40)} · ${baht(x.total)}${x.reason ? ` · เหตุผล: ${clean(x.reason, 100)}` : ""}`;
+export function voidMessage(x: { label: string; where: string; total: number; reason?: string | null; refund?: boolean; by?: string | null }): string {
+  return `${x.refund ? "คืนเงิน" : "ยกเลิกบิล"} ${clean(x.label, 20)} · ${clean(x.where, 40)} · ${baht(x.total)}${x.by ? ` · โดย ${clean(x.by, 40)}` : ""}${x.reason ? ` · เหตุผล: ${clean(x.reason, 100)}` : ""}`;
 }
 
 export function closeMessage(x: { where: string; day: string; bills: number; cash: number; transfer: number; counted: number; expected: number; diff: number }): string {
@@ -33,6 +33,26 @@ export function closeMessage(x: { where: string; day: string; bills: number; cas
     `บิล ${x.bills} · เงินสด ${baht(x.cash)} · เงินโอน ${baht(x.transfer)} · รวม ${baht(x.cash + x.transfer)}`,
     `นับเงินสดได้ ${baht(x.counted)} (ควรมี ${baht(x.expected)}${x.diff === 0 ? ", ตรง" : x.diff > 0 ? `, เกิน ${baht(x.diff)}` : `, ขาด ${baht(-x.diff)}`})`,
   ].join("\n");
+}
+
+/** Cash counted at closing is not what it should be (never sent when it matches). */
+export function cashOffMessage(x: { where: string; day: string; diff: number; counted: number; expected: number }): string {
+  return `เงินสดไม่ตรง ${clean(x.where, 40)} · ${x.day} · ${x.diff < 0 ? "ขาด" : "เกิน"} ${baht(Math.abs(x.diff))} (นับได้ ${baht(x.counted)} ควรมี ${baht(x.expected)})`;
+}
+
+/** An item crossed the low line with this sale, or ran out. */
+export function lowStockMessage(x: { where: string; name: string; left: number }): string {
+  return x.left <= 0 ? `หมดแล้ว ${clean(x.name, 60)} · ${clean(x.where, 40)}` : `ใกล้หมด ${clean(x.name, 60)} เหลือ ${x.left} · ${clean(x.where, 40)}`;
+}
+
+/** Which of the items sold just now crossed a line: from above the low line to at or under it, or from in stock to none. */
+export function crossings(sold: { name: string; qty: number; after: number }[], low: number): { name: string; left: number }[] {
+  const out: { name: string; left: number }[] = [];
+  for (const s of sold) {
+    const before = s.after + s.qty;
+    if ((before > low && s.after <= low) || (before > 0 && s.after <= 0)) out.push({ name: s.name, left: Math.max(0, s.after) });
+  }
+  return out;
 }
 
 type Fetch = (url: string, init: { method: string; headers: Record<string, string>; body: string; signal: AbortSignal }) => Promise<{ status: number; headers: { get(n: string): string | null }; json(): Promise<unknown> }>;
