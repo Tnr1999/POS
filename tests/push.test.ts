@@ -42,13 +42,10 @@ vi.mock("web-push", () => ({
 describe("sending to the stations' phones", () => {
   beforeEach(async () => { await reset(); sent.length = 0; });
   const sub = (endpoint: string, station: string) => ({ endpoint, p256dh: "k", auth: "a", station });
-  it("goes only to that station, drops dead phones, and does nothing without keys", async () => {
+  it("goes only to that station, drops dead phones", async () => {
     const prisma = await db();
     await prisma.pushSubscription.createMany({ data: [sub("https://p/kitchen1", "KITCHEN"), sub("https://p/gone-kitchen", "KITCHEN"), sub("https://p/bar1", "BAR")] });
     const { sendStationPush } = await import("@/server/push");
-    await sendStationPush("KITCHEN", "โต๊ะ 1", [{ name: "ผัดกะเพรา", qty: 1 }]);
-    expect(sent).toHaveLength(0); // no VAPID_* set
-    vi.stubEnv("VAPID_PUBLIC_KEY", "pub"); vi.stubEnv("VAPID_PRIVATE_KEY", "priv"); vi.stubEnv("VAPID_SUBJECT", "mailto:shop@example.com");
     await sendStationPush("KITCHEN", "โต๊ะ 1", [{ name: "ผัดกะเพรา", qty: 1 }]);
     expect(sent.map((s) => s.endpoint).sort()).toEqual(["https://p/gone-kitchen", "https://p/kitchen1"]);
     expect(JSON.parse(sent[0].payload).title).toBe("ครัวเข้าแล้ว · โต๊ะ 1");
@@ -58,7 +55,7 @@ describe("sending to the stations' phones", () => {
 });
 
 describe("telling the floor staff a dish is ready", () => {
-  beforeEach(async () => { await reset(); sent.length = 0; vi.stubEnv("VAPID_PUBLIC_KEY", "pub"); vi.stubEnv("VAPID_PRIVATE_KEY", "priv"); vi.stubEnv("VAPID_SUBJECT", "mailto:shop@example.com"); });
+  beforeEach(async () => { await reset(); sent.length = 0;  });
   const setup = async () => {
     const prisma = await db();
     await prisma.pushSubscription.createMany({ data: [{ endpoint: "https://p/waiter", p256dh: "k", auth: "a", station: "SERVE" }, { endpoint: "https://p/kitchen", p256dh: "k", auth: "a", station: "KITCHEN" }] });
@@ -87,5 +84,19 @@ describe("telling the floor staff a dish is ready", () => {
     expect(sent).toHaveLength(0);
     await announceReady(a.id, 0);
     expect(sent).toHaveLength(1);
+  });
+});
+
+describe("VAPID keys", () => {
+  it("come from AUTH_SECRET: same secret, same keys; another secret, other keys; valid P-256", async () => {
+    const { vapidFor } = await import("@/server/push");
+    const a = vapidFor("a-long-enough-secret-1234", {}), b = vapidFor("a-long-enough-secret-1234", {}), c = vapidFor("another-secret-value-5678", {});
+    expect(a).toEqual(b); expect(a.publicKey).not.toBe(c.publicKey); expect(a.privateKey).not.toBe(a.publicKey);
+    expect(Buffer.from(a.publicKey, "base64url")).toHaveLength(65); expect(Buffer.from(a.privateKey, "base64url")).toHaveLength(32);
+    expect(a.subject).toMatch(/^(mailto:|https:)/);
+  });
+  it("explicit environment keys win", async () => {
+    const { vapidFor } = await import("@/server/push");
+    expect(vapidFor("a-long-enough-secret-1234", { VAPID_PUBLIC_KEY: "P", VAPID_PRIVATE_KEY: "S", VAPID_SUBJECT: "mailto:x@y.z" })).toEqual({ publicKey: "P", privateKey: "S", subject: "mailto:x@y.z" });
   });
 });
