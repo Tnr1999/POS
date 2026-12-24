@@ -23,10 +23,10 @@ export function BluetoothPrint() {
   const [band, setBand] = useState(64);
   const [feed, setFeed] = useState(3);
   const [noResp, setNoResp] = useState(true);
-  const [mode, setMode] = useState<"image" | "text" | "test" | "logotest">("image");
+  const [mode, setMode] = useState<"image" | "text" | "test" | "logotest">("text");
   const [codePage, setCodePage] = useState(30);
   const [marksCol, setMarksCol] = useState(false);
-  const [logo, setLogo] = useState(true);
+  const [logo, setLogo] = useState(false);
   const [logoFull, setLogoFull] = useState(true);
   const [logoOnly, setLogoOnly] = useState(false);
   const [speed, setSpeed] = useState<"fast" | "mid" | "slow">("mid");
