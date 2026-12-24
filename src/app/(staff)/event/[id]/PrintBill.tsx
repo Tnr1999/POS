@@ -1,8 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { IconPrint } from "@/components/icons";
-import { btConnect, btQueue, btSupported, btWrite, savedSend, StepError, thaiReason } from "@/lib/print/bluetooth";
+import { IconCheck, IconPrint } from "@/components/icons";
+import { btConnect, btQueue, btStatus, btSupported, btWrite, decodeStatus, savedSend, statusWorks, StepError, thaiReason } from "@/lib/print/bluetooth";
 import { renderBoothBill } from "@/lib/print/booth/render";
 import { boothTextParts } from "@/lib/print/booth/text";
 import type { Bill } from "@/lib/print/common";
@@ -67,6 +67,7 @@ export function PrintBill({ orderId, boothName, offline }: { orderId: string; bo
   const [off] = useState(offline); // a finished sale never changes
   const [bt, setBt] = useState<{ s: "idle" | "busy" | "sent" | "failed"; msg: string }>({ s: "idle", msg: "" });
   const alive = useRef(true);
+  const btnRef = useRef<HTMLButtonElement>(null);
   const lock = useRef(false); // one tap = one job, even for two taps in the same instant
   const jobs = useRef(0);
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
@@ -92,10 +93,14 @@ export function PrintBill({ orderId, boothName, offline }: { orderId: string; bo
     // the first tap must reach the chooser straight away (iOS needs the tap): the job bytes are already built
     void btQueue(async () => { const c = await btConnect(false, (x) => set({ s: "busy", msg: `กำลังพิมพ์… ${x}` })); const step = (x: string) => set({ s: "busy", msg: `กำลังพิมพ์… ${x}` });
       if (job.logo) { try { await btWrite(c, job.logo, o, step); } catch { /* the logo is a bonus: the text still prints */ } }
-      return btWrite(c, job.text, o, step); })
-      .then((w) => set({ s: "sent", msg: `ส่งไปเครื่องพิมพ์แล้ว (ครั้งที่ ${no} ของหน้านี้ · ${w.chunks} ก้อน ${w.bytes} ไบต์ · ส่งครั้งเดียว ไม่ส่งซ้ำเอง)` }))
+      const w = await btWrite(c, job.text, o, step);
+      // only where the test page saw this printer answer: one short question about the paper, never longer than half a second, nothing is printed
+      let paper: "ok" | "out" | "near" | null = null;
+      if (statusWorks()) { step("เช็กกระดาษ"); const r = await btStatus(c, 4, 500); if (r.bytes) { const d = decodeStatus(4, r.bytes[0]); paper = d.problem === "paper" ? "out" : d.problem === "nearend" ? "near" : "ok"; } }
+      return { w, paper }; })
+      .then(({ w, paper }) => set(paper === "out" ? { s: "failed", msg: "กระดาษหมด ใส่กระดาษแล้วกดพิมพ์อีกครั้ง" } : { s: "sent", msg: `${paper === "ok" ? "พิมพ์สำเร็จ" : paper === "near" ? "พิมพ์สำเร็จ · กระดาษใกล้หมด เตรียมม้วนใหม่" : "ส่งไปเครื่องพิมพ์แล้ว"} (ครั้งที่ ${no} ของหน้านี้ · ${w.chunks} ก้อน ${w.bytes} ไบต์)` }))
       .finally(() => { lock.current = false; })
-      .catch((e) => set({ s: "failed", msg: `พิมพ์ไม่สำเร็จ ตอน: ${e instanceof StepError ? `${e.step} — ${thaiReason(e)}` : thaiReason(e)} · เปิดเครื่องพิมพ์ให้พร้อมแล้วกดลองอีกครั้ง` }));
+      .catch((e) => set({ s: "failed", msg: `พิมพ์ไม่สำเร็จ ตอน: ${e instanceof StepError ? `${e.step.replace(/\s*\([^)]*\)/g, "")} — ${thaiReason(e)}` : thaiReason(e)} · เปิดเครื่องพิมพ์ให้พร้อมแล้วกดลองอีกครั้ง` }));
   }, [sheet, bt.s]);
   const press = useCallback(async () => {
     if (st === "failed") { setSt("drawing"); setTries((n) => n + 1); return; }
@@ -108,14 +113,33 @@ export function PrintBill({ orderId, boothName, offline }: { orderId: string; bo
     }
     setFallback(true); // cannot share a file here: show the picture to save by long-press
   }, [st, file, url, direct, printDirect]);
+  // the P key on the done screen = this button (BoothPos sends the event); a held key and two taps at once still make one job
+  const pressRef = useRef(press);
+  useEffect(() => { pressRef.current = press; }, [press]);
+  useEffect(() => {
+    const on = () => { const b = btnRef.current; if (b && !b.disabled) void pressRef.current(); };
+    window.addEventListener("pos-print-bill", on);
+    return () => window.removeEventListener("pos-print-bill", on);
+  }, []);
+  // "พิมพ์สำเร็จ" pops up at the top for a moment, away from the sell-next button, and needs no tap to close
+  const [toast, setToast] = useState("");
+  useEffect(() => {
+    const first = direct && bt.s === "sent" ? bt.msg.split(" (")[0] : "";
+    const t0 = setTimeout(() => setToast(first), 0), t1 = first ? setTimeout(() => setToast(""), 3200) : undefined; // any other state closes it at once
+    return () => { clearTimeout(t0); if (t1) clearTimeout(t1); };
+  }, [bt.s, bt.msg, direct]);
   const label = st === "drawing" ? "กำลังเตรียมบิล…" : st === "failed" ? "เตรียมบิลไม่สำเร็จ · ลองอีกครั้ง" : direct ? (bt.s === "busy" ? "กำลังพิมพ์…" : bt.s === "sent" ? "พิมพ์อีกครั้ง" : bt.s === "failed" ? "ลองพิมพ์อีกครั้ง" : "พิมพ์บิล") : "พิมพ์บิล";
   return (
     <div className="mt-6 max-sm:mt-auto">
-      <button type="button" className="btn btn-lg w-full whitespace-nowrap" onClick={press} disabled={st === "drawing" || (direct && bt.s === "busy")} aria-busy={st === "drawing" || bt.s === "busy"}>
+      {toast && <div role="status" aria-live="polite" className="pointer-events-none fixed inset-x-0 top-4 z-[70] flex justify-center px-4"><span className="float-in inline-flex items-center gap-2 rounded-2xl bg-ink px-5 py-3 text-base font-bold text-paper shadow-lg"><IconCheck width={20} height={20} aria-hidden="true" />{toast}</span></div>}
+      <button ref={btnRef} type="button" className="btn btn-lg w-full whitespace-nowrap" onClick={press} disabled={st === "drawing" || (direct && bt.s === "busy")} aria-busy={st === "drawing" || bt.s === "busy"}>
         <IconPrint width={20} height={20} aria-hidden="true" />
         {label}
+        <kbd aria-hidden="true" className="ml-2 hidden rounded-md bg-paper-deep px-1.5 text-xs font-semibold text-ink-soft lg:inline">P</kbd>
       </button>
       {direct && bt.msg && <p role="status" className={`mt-2 text-sm font-semibold leading-normal ${bt.s === "failed" ? "text-chili-deep" : "text-ink-soft"}`}>{bt.s === "sent" ? "✓ " : ""}{bt.msg}</p>}
+      {/* the old receipt page is the spare way: when there is no Bluetooth here, or the print did not work */}
+      {!off && (!direct || bt.s === "failed") && <a className="btn mt-2 w-full whitespace-nowrap" href={`/receipt/${orderId}?print=1`} target="_blank" rel="noopener">พิมพ์จากหน้าใบเสร็จ (ทางสำรอง)</a>}
       {fallback && url && (
         <div className="mt-3 rounded-2xl bg-paper-deep p-3" role="status">
           <p className="text-sm leading-normal text-ink-soft">เครื่องนี้แชร์ไฟล์ตรงๆ ไม่ได้ กดค้างที่รูป แล้วเลือกบันทึกหรือแชร์ไปแอปเครื่องพิมพ์</p>

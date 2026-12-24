@@ -12,7 +12,7 @@ import { OnlineBanner, useOnline } from "@/components/OnlineBanner";
 import { CategoryTiles } from "@/components/pos/MenuCard";
 import { BoothTile } from "@/components/pos/BoothTile";
 import { BoothTint } from "@/components/BoothTint";
-import { IconBag, IconCheck, IconPrint, IconSearch } from "@/components/icons";
+import { IconBag, IconCheck, IconSearch } from "@/components/icons";
 import { baht, parseBaht } from "@/lib/money";
 import { resolvePicks, type OptionGroup, type Pick } from "@/lib/options";
 import { promptPayPayload } from "@/lib/promptpay";
@@ -254,14 +254,14 @@ export function BoothPos({ initial, shop, sellerName, staffDeviceNo, takenDevice
     }),
   ] : [];
 
-  // Desktop keyboard: "/" search, F1 cash, F2 transfer, F3 split, P receipt on the done screen. Ignored while typing in a field or while a sheet is open.
+  // Desktop keyboard: "/" search, F1 cash, F2 transfer, F3 split, P print bill on the done screen. Ignored while typing in a field or while a sheet is open.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       const el = e.target as HTMLElement | null;
       const typing = !!el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT" || el.isContentEditable);
       if (done) {
-        if (e.code === "KeyP" && !e.repeat && !e.isComposing && !typing && !done.offline) { window.open(`/receipt/${done.orderId}?print=1`, "_blank", "noopener"); e.preventDefault(); }
+        if (e.code === "KeyP" && !e.repeat && !e.isComposing && !typing) { window.dispatchEvent(new Event("pos-print-bill")); e.preventDefault(); } // the print button on this screen listens
         return;
       }
       if (paying !== null || phoneCart || bills || choosing) return;
@@ -580,7 +580,6 @@ function DoneScreen({ done, onNext, deviceNo, boothName }: { done: Done; onNext:
         {done.bill && done.bill.length > 0 && <p className="mt-3 hidden text-sm text-ink-soft lg:block wide:hidden">{done.bill.length} รายการ{deviceNo !== null ? ` · เครื่อง ${deviceNo}` : ""}</p>}
         {(done.orderId || (done.offline && done.bill)) && <PrintBill key={done.orderId || done.queueLabel} orderId={done.orderId} boothName={boothName} offline={done.offline && done.bill ? { queueLabel: done.queueLabel, total: done.total, change: done.change, paid: done.paid, bill: done.bill } : null} />}
         <div className="mt-3 flex gap-3 max-sm:pt-3">
-          {!done.offline && <a className="btn btn-lg flex-1" href={`/receipt/${done.orderId}?print=1`} target="_blank" rel="noopener"><IconPrint width={20} height={20} aria-hidden="true" /> ใบเสร็จ<kbd aria-hidden="true" className="ml-2 hidden rounded-md bg-paper-deep px-1.5 text-xs font-semibold text-ink-soft lg:inline">P</kbd></a>}
           <button className="btn btn-brand btn-lg flex-[1.4] focus:!outline-none focus-visible:!outline-none" onClick={next} onKeyDown={(e) => { if (e.repeat) e.preventDefault(); }} autoFocus>ขายต่อ<kbd aria-hidden="true" className="ml-2 hidden rounded-md bg-black/15 px-1.5 text-xs font-semibold 2xl:inline">↵</kbd></button>
         </div>
       </div>

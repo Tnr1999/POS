@@ -1,6 +1,12 @@
 // Web Bluetooth link to a cheap thermal printer (Bluefy on iPhone, Chrome on Android). One connection per page, shared by the test page and the booth.
 
-type Char = { uuid: string; properties: { write: boolean; writeWithoutResponse: boolean }; writeValue(v: BufferSource): Promise<void>; writeValueWithoutResponse?(v: BufferSource): Promise<void> };
+type Char = {
+  uuid: string; properties: { write: boolean; writeWithoutResponse: boolean; notify?: boolean; indicate?: boolean };
+  writeValue(v: BufferSource): Promise<void>; writeValueWithoutResponse?(v: BufferSource): Promise<void>;
+  startNotifications?(): Promise<unknown>; stopNotifications?(): Promise<unknown>;
+  addEventListener?(t: string, f: (e: Event) => void): void; removeEventListener?(t: string, f: (e: Event) => void): void;
+  value?: DataView | null;
+};
 type Service = { uuid: string; getCharacteristics(): Promise<Char[]> };
 type Gatt = { connected: boolean; connect(): Promise<Gatt>; disconnect(): void; getPrimaryServices(): Promise<Service[]> };
 type Dev = { name?: string; gatt?: Gatt; addEventListener(t: string, f: () => void): void };
@@ -26,7 +32,7 @@ export function savedSend(): SendSettings & { codePage: number; marksCol: boolea
 }
 export function saveSend(s: object) { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* private mode */ } }
 
-const st: { dev: Dev | null; ch: Char | null; name: string; found: string[] } = { dev: null, ch: null, name: "", found: [] };
+const st: { dev: Dev | null; ch: Char | null; notify: Char | null; name: string; found: string[] } = { dev: null, ch: null, notify: null, name: "", found: [] };
 /** Still connected to the printer? (false after it dropped the link) */
 export const btConnected = () => !!st.dev?.gatt?.connected;
 export const btInfo = () => ({ name: st.name, found: st.found, known: !!st.dev });
@@ -49,7 +55,7 @@ export function thaiReason(e: unknown): string {
   return "เครื่องพิมพ์ไม่ตอบ";
 }
 /** Drop the link and forget the characteristic so the next print starts clean. */
-function dropLink() { st.ch = null; try { st.dev?.gatt?.disconnect(); } catch { /* already gone */ } }
+function dropLink() { st.ch = null; st.notify = null; try { st.dev?.gatt?.disconnect(); } catch { /* already gone */ } }
 
 /** Finds the printer (asks the person only when `choose` or none was picked yet) and returns a characteristic that can be written. */
 export async function btConnect(choose: boolean, onStep: (s: string) => void = () => {}): Promise<Char> {
@@ -58,7 +64,7 @@ export async function btConnect(choose: boolean, onStep: (s: string) => void = (
     onStep("เลือกเครื่องพิมพ์");
     try { st.dev = await bt.requestDevice({ acceptAllDevices: true, optionalServices: SERVICES }); } catch (e) { throw new StepError("เลือกเครื่องพิมพ์ (ปิดหน้าต่างเลือก หรือเบราว์เซอร์ไม่ให้ใช้บลูทูธ)", e); }
     st.ch = null;
-    st.dev.addEventListener("gattserverdisconnected", () => { st.ch = null; });
+    st.dev.addEventListener("gattserverdisconnected", () => { st.ch = null; st.notify = null; });
     st.name = st.dev.name ?? "(ไม่มีชื่อ)";
   }
   if (st.ch && st.dev!.gatt?.connected) return st.ch;
@@ -71,19 +77,22 @@ export async function btConnect(choose: boolean, onStep: (s: string) => void = (
   if (!services.length) throw new StepError("หา service ของเครื่อง", "ไม่เจอ service ที่อยู่ในรายการที่ลอง (ส่งภาพหน้าจอมาให้ผม)");
   onStep("หา characteristic ที่เขียนได้");
   const lines: string[] = [];
-  let pick: Char | null = null;
-  for (const s of services) {
+  let pick: Char | null = null, pickSvc = -1;
+  const notifiers: { c: Char; svc: number }[] = [];
+  for (const [si, s] of services.entries()) {
     let cs: Char[] = [];
     try { cs = await limit(s.getCharacteristics(), T_CONNECT, "หา characteristic", dropLink); } catch (e) { lines.push(`service ${short(s.uuid)}: อ่าน characteristic ไม่ได้ (${e instanceof Error ? e.message : e})`); continue; }
     for (const c of cs) {
       const p = [c.properties.write ? "write" : "", c.properties.writeWithoutResponse ? "writeWithoutResponse" : ""].filter(Boolean).join("+") || "อ่านอย่างเดียว/แจ้งเตือน";
       lines.push(`service ${s.uuid} → characteristic ${c.uuid} [${p}]`);
-      if (!pick && (c.properties.write || c.properties.writeWithoutResponse)) pick = c;
+      if (!pick && (c.properties.write || c.properties.writeWithoutResponse)) { pick = c; pickSvc = si; }
+      if (c.properties.notify || c.properties.indicate) notifiers.push({ c, svc: si });
     }
   }
   st.found = lines;
   if (!pick) throw new StepError("หา characteristic ที่เขียนได้", "ไม่มีตัวที่เขียนได้ (ดูรายการ UUID แล้วส่งภาพหน้าจอมาให้ผม)");
   st.ch = pick;
+  st.notify = (notifiers.find((x) => x.svc === pickSvc) ?? notifiers[0])?.c ?? null; // the same service first: that is where a printer answers
   return pick;
 }
 
@@ -106,4 +115,57 @@ export function btQueue<T>(fn: () => Promise<T>): Promise<T> {
   const r = chain.then(fn, fn);
   chain = r.catch(() => {});
   return r;
+}
+
+// ---- asking the printer how it is (ESC/POS DLE EOT n): prints nothing, the answer is one byte over a notify characteristic ----
+
+const FLAG = "pos-bt-status";
+/** Set only after the test page got a real answer from this printer: the booth asks for status only then. */
+export const statusWorks = () => { try { return localStorage.getItem(FLAG) === "1"; } catch { return false; } };
+export function setStatusWorks(on: boolean) { try { if (on) localStorage.setItem(FLAG, "1"); else localStorage.removeItem(FLAG); } catch { /* private mode */ } }
+
+/** One real-time status request. Never waits longer than `ms` for the answer and always cleans up. bytes is null when the printer stayed silent. */
+export async function btStatus(c: Char, n: 1 | 2 | 3 | 4, ms = 600): Promise<{ bytes: number[] | null; why: string }> {
+  const nf = st.notify;
+  if (!nf || !nf.startNotifications || !nf.addEventListener) return { bytes: null, why: "เครื่องนี้ไม่มีช่องส่งสถานะกลับ" };
+  const got: number[] = [];
+  const on = () => { const v = nf.value; if (v) for (let i = 0; i < v.byteLength; i++) got.push(v.getUint8(i)); };
+  try {
+    await limit(Promise.resolve(nf.startNotifications()), 3000, "เปิดช่องสถานะ", () => {});
+    nf.addEventListener("characteristicvaluechanged", on);
+    const cmd = new Uint8Array([0x10, 0x04, n]);
+    await limit(Promise.resolve(c.properties.writeWithoutResponse && c.writeValueWithoutResponse ? c.writeValueWithoutResponse(cmd) : c.writeValue(cmd)), 3000, "ถามสถานะ", () => {});
+    const t0 = Date.now();
+    while (!got.length && Date.now() - t0 < ms) await sleep(30);
+  } catch (e) {
+    return { bytes: null, why: thaiReason(e) };
+  } finally {
+    nf.removeEventListener?.("characteristicvaluechanged", on);
+    try { await nf.stopNotifications?.(); } catch { /* link already gone */ }
+  }
+  return got.length ? { bytes: got.slice(0, 4), why: "" } : { bytes: null, why: "เครื่องไม่ตอบสถานะ" };
+}
+
+export type StatusRead = { ok: boolean; lines: string[]; problem: "paper" | "nearend" | "cover" | "error" | null };
+/** What one status byte means (DLE EOT 1..4). Bits that are always 0 or 1 by the standard are not read. */
+export function decodeStatus(n: 1 | 2 | 3 | 4, b: number): StatusRead {
+  const lines: string[] = []; let problem: StatusRead["problem"] = null;
+  const set = (m: number) => (b & m) !== 0;
+  if (n === 1) { lines.push(set(0x08) ? "เครื่องออฟไลน์" : "เครื่องพร้อม (ออนไลน์)"); if (set(0x08)) problem = "error"; }
+  if (n === 2) {
+    lines.push(set(0x04) ? "ฝาเครื่องเปิดอยู่" : "ฝาเครื่องปิดอยู่"); if (set(0x04)) problem = "cover";
+    if (set(0x08)) lines.push("กำลังเลื่อนกระดาษด้วยปุ่ม");
+    if (set(0x20)) { lines.push("หยุดพิมพ์เพราะกระดาษหมด"); problem = "paper"; }
+    if (set(0x40)) { lines.push("มีข้อผิดพลาดของเครื่อง"); problem ??= "error"; }
+  }
+  if (n === 3) {
+    if (set(0x04)) lines.push("กลไกขัดข้อง"); if (set(0x08)) lines.push("ใบมีดตัดขัดข้อง"); if (set(0x20)) lines.push("ข้อผิดพลาดที่แก้เองไม่ได้"); if (set(0x40)) lines.push("ข้อผิดพลาดที่อาจกู้ได้ (เช่น หัวพิมพ์ร้อน)");
+    if (!(b & 0x6c)) lines.push("ไม่มีข้อผิดพลาด"); else problem = "error";
+  }
+  if (n === 4) {
+    if (set(0x60)) { lines.push("กระดาษหมด"); problem = "paper"; }
+    else if (set(0x0c)) { lines.push("กระดาษใกล้หมด"); problem = "nearend"; }
+    else lines.push("มีกระดาษ");
+  }
+  return { ok: !problem, lines, problem };
 }

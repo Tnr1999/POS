@@ -14,3 +14,23 @@ describe("text for the thermal printer", () => {
     expect(cp874("ก็")).toEqual([0xa1, 0xe7]);
   });
 });
+
+import { decodeStatus } from "@/lib/print/bluetooth";
+describe("printer status bytes (DLE EOT)", () => {
+  it("paper sensor: normal, near end, out", () => {
+    expect(decodeStatus(4, 0x12)).toMatchObject({ ok: true, problem: null, lines: ["มีกระดาษ"] });
+    expect(decodeStatus(4, 0x1e).problem).toBe("nearend");
+    expect(decodeStatus(4, 0x72).problem).toBe("paper");
+  });
+  it("offline status: cover open, paper end stop", () => {
+    expect(decodeStatus(2, 0x12).ok).toBe(true);
+    expect(decodeStatus(2, 0x16).problem).toBe("cover");
+    expect(decodeStatus(2, 0x32).problem).toBe("paper");
+  });
+  it("error status and online flag", () => {
+    expect(decodeStatus(3, 0x12).ok).toBe(true);
+    expect(decodeStatus(3, 0x72).problem).toBe("error");
+    expect(decodeStatus(1, 0x1a).problem).toBe("error");
+    expect(decodeStatus(1, 0x12).ok).toBe(true);
+  });
+});
