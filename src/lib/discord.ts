@@ -18,10 +18,38 @@ export function payText(pays: PayLine[]): string {
   return order.map((p) => `${METHOD[p.method] ?? p.method} ${baht(p.amount)}`).join(" + ");
 }
 
-export function paidMessage(x: { label: string; where: string; pays: PayLine[]; total: number; discount?: number | null; offline?: boolean }): string {
+export type SoldItem = { name: string; qty: number; note?: string | null };
+/** "เบียร์ x6, ข้าวผัด x2 (ไม่เผ็ด)": every item of the bill (cancelled ones are left out by the caller), menu options/notes in brackets. */
+export function itemEntries(items: SoldItem[]): string[] {
+  return items.map((l) => `${clean(l.name, 60)} x${l.qty}${l.note ? ` (${clean(l.note, 60)})` : ""}`);
+}
+
+const billHead = (x: { label: string; where: string; pays: PayLine[]; total: number; discount?: number | null; offline?: boolean }) => {
   const pays = x.pays.length ? x.pays : [{ method: "CASH", amount: x.total }];
   return `บิล ${clean(x.label, 20)} · ${clean(x.where, 40)} · ${payText(pays)}${x.discount && x.discount > 0 ? ` · ลด ${baht(x.discount)}` : ""}${x.offline ? " · ขายตอนเน็ตหลุด" : ""}`;
+};
+
+/** The bill line and, under it, what was sold. Never cut: a bill longer than one Discord message comes back as several parts (each says whose bill it is). */
+export function paidParts(x: { label: string; where: string; pays: PayLine[]; total: number; discount?: number | null; offline?: boolean; items?: SoldItem[] }, limit = 1900): string[] {
+  const head = billHead(x);
+  const entries = itemEntries(x.items ?? []);
+  if (entries.length === 0) return [head];
+  const parts: string[] = [];
+  let cur = head;
+  let line = "";
+  const flush = () => { if (line) { cur += `\n${line}`; line = ""; } };
+  for (const e of entries) {
+    if (line && cur.length + 1 + line.length + 2 + e.length > limit) {
+      flush(); parts.push(cur); cur = `บิล ${clean(x.label, 20)} (ต่อ)`;
+    }
+    if (!line && cur.length + 1 + e.length > limit) { parts.push(cur); cur = `บิล ${clean(x.label, 20)} (ต่อ)`; }
+    line = line ? `${line}, ${e}` : e;
+  }
+  flush(); parts.push(cur);
+  return parts;
 }
+
+export function paidMessage(x: Parameters<typeof paidParts>[0]): string { return paidParts(x, 1_000_000).join("\n"); }
 
 export function voidMessage(x: { label: string; where: string; total: number; reason?: string | null; refund?: boolean; by?: string | null }): string {
   return `${x.refund ? "คืนเงิน" : "ยกเลิกบิล"} ${clean(x.label, 20)} · ${clean(x.where, 40)} · ${baht(x.total)}${x.by ? ` · โดย ${clean(x.by, 40)}` : ""}${x.reason ? ` · เหตุผล: ${clean(x.reason, 100)}` : ""}`;

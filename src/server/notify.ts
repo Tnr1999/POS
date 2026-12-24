@@ -2,7 +2,7 @@ import "server-only";
 import { after } from "next/server";
 import { prisma } from "./db";
 import { addDays, dayStart, todayInShop } from "./reports";
-import { createBatcher, crossingsFromMovements, orderContent, orderEmbed, cashOffMessage, closeMessage, lowStockMessage, paidMessage, sendDiscord, voidMessage } from "@/lib/discord";
+import { createBatcher, crossingsFromMovements, orderContent, orderEmbed, cashOffMessage, closeMessage, lowStockMessage, paidParts, sendDiscord, voidMessage } from "@/lib/discord";
 import { resolveWebhook } from "./discordBot";
 import { sendServedPush, sendStationPush } from "./push";
 import { LOW_STOCK } from "@/lib/stock";
@@ -20,9 +20,9 @@ import { LOW_STOCK } from "@/lib/stock";
 /** A link in the environment wins; otherwise the bot finds the room's own link (after "ตั้งห้อง Discord" in settings). */
 const batched = createBatcher((url, text) => sendDiscord(url, text));
 /** Rooms that carry many short lines (bills, summaries, alerts) merge lines that come close together into one message. */
-async function room(k: "BOOTH" | "SHOP" | "SUMMARY" | "ALERT", text: string, fallback?: "BOOTH" | "SHOP") {
+async function room(k: "BOOTH" | "SHOP" | "SUMMARY" | "ALERT", text: string | string[], fallback?: "BOOTH" | "SHOP") {
   const url = (await hook(k)) ?? (fallback ? await hook(fallback) : undefined);
-  if (url) await batched(url, text);
+  if (url) await Promise.all((Array.isArray(text) ? text : [text]).map((t) => batched(url, t)));
 }
 const hook = (k: "BOOTH" | "SHOP" | "SUMMARY" | "ALERT" | "KITCHEN" | "BAR") => resolveWebhook(k);
 
@@ -35,7 +35,7 @@ function later(job: () => Promise<void>) {
 async function orderInfo(orderId: string) {
   const o = await prisma.order.findUnique({
     where: { id: orderId },
-    select: { id: true, no: true, queueNo: true, total: true, discount: true, boothId: true, table: { select: { name: true } }, booth: { select: { name: true, prefix: true } }, payments: { select: { method: true, amount: true } }, items: { where: { status: { not: "CANCELLED" } }, select: { menuItemId: true, name: true, qty: true } } },
+    select: { id: true, no: true, queueNo: true, total: true, discount: true, boothId: true, table: { select: { name: true } }, booth: { select: { name: true, prefix: true } }, payments: { select: { method: true, amount: true } }, items: { where: { status: { not: "CANCELLED" } }, select: { menuItemId: true, name: true, qty: true, note: true } } },
   });
   if (!o) return null;
   const booth = !!o.boothId;
@@ -101,7 +101,7 @@ export function notifyPaid(orderId: string, opts: { duplicate?: boolean; offline
   later(async () => {
     const o = await orderInfo(orderId);
     if (!o) return;
-    await room(o.booth ? "BOOTH" : "SHOP", paidMessage({ ...o, offline: opts.offline }));
+    await room(o.booth ? "BOOTH" : "SHOP", paidParts({ ...o, offline: opts.offline }));
     // Booth stock is taken when the bill is made: say "running low" from the movements this bill wrote. (The restaurant says it when the order is placed.)
     if (!o.booth) return;
     const moves = await prisma.stockMovement.findMany({ where: { orderId, reason: "SALE", delta: { lt: 0 } }, orderBy: { createdAt: "asc" }, select: { delta: true, balance: true, menuItem: { select: { name: true } } } });
