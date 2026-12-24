@@ -49,8 +49,9 @@ export function BoothBills({ boothId, bills: live, voided: cancelled = [], count
     </section>
   );
   const panel = sel && (
-    <section aria-label={`ยกเลิกบิล ${sel.label}`} className={`rounded-[18px] bg-slip p-5 ${card}`}>
+    <section aria-label={`ยกเลิกบิล ${sel.label}`} className={`rounded-[18px] bg-slip p-5 max-lg:flex max-lg:max-h-full max-lg:min-h-0 max-lg:flex-col ${card}`}>
       <div className="flex items-center gap-3"><h2 className="mr-auto min-w-0 truncate text-xl font-bold leading-[1.4]">ยกเลิกบิล {sel.label}</h2><a className="btn btn-sm shrink-0" href={`/receipt/${sel.id}?print=1`} target="_blank" rel="noopener">พิมพ์ซ้ำ</a></div>
+      <div className="min-h-0 max-lg:flex-1 max-lg:overflow-y-auto max-lg:overscroll-contain">
       <div className="mt-3 flex items-baseline justify-between gap-3 border-b border-line pb-3">
         <span className="min-w-0 text-[0.9375rem] leading-[1.5] [overflow-wrap:anywhere]">{sel.summary}<span className="num block text-[0.8125rem] text-ink-faint">{clock(sel.paidAt)}{sel.method ? ` · ${LABEL[sel.method] ?? sel.method}` : ""}</span></span>
         <b className="num shrink-0 whitespace-nowrap">฿{baht(sel.total)}</b>
@@ -66,7 +67,8 @@ export function BoothBills({ boothId, bills: live, voided: cancelled = [], count
       )}
       <p className="mt-3 rounded-xl bg-chili-wash px-3 py-2.5 text-sm leading-[1.6] text-chili-deep">คืนเงิน <b className="num">฿{baht(sel.total)}</b> ให้ลูกค้า บิลนี้จะไม่ถูกนับในยอดขาย และสต็อกที่ตัดไปจะกลับคืน</p>
       {error && <p role="alert" className="mt-2 font-bold text-chili-deep">{error}</p>}
-      <div className="mt-3 flex gap-3">
+      </div>
+      <div className="mt-3 flex shrink-0 gap-3">
         <button type="button" className="btn btn-lg flex-1" disabled={pending} onClick={() => setSel(null)}>ไม่ทำ</button>
         <button type="button" className="btn btn-danger-solid btn-lg flex-1" disabled={pending || !why} onClick={() => start(async () => {
           const r = await onVoid(sel, why);
@@ -130,7 +132,7 @@ export function BoothBills({ boothId, bills: live, voided: cancelled = [], count
             )}
           </div>
           {!panel && <div className="max-lg:hidden">{empty}</div>}
-          {panel && <div className="max-lg:fixed max-lg:inset-x-0 max-lg:bottom-0 max-lg:z-30 max-lg:max-h-[88dvh] max-lg:overflow-y-auto max-lg:rounded-t-[28px] max-lg:bg-paper max-lg:p-3 max-lg:shadow-[0_-8px_28px_rgb(43_33_26/.22)]">{panel}</div>}
+          {panel && <div className="max-lg:fixed max-lg:inset-x-0 max-lg:bottom-[var(--nav-h)] max-lg:z-30 max-lg:flex max-lg:max-h-[calc(100dvh-var(--nav-h)-0.75rem)] max-lg:flex-col max-lg:rounded-t-[28px] short:bottom-0 short:left-16 short:max-h-[100dvh] max-lg:bg-paper max-lg:p-3 max-lg:shadow-[0_-8px_28px_rgb(43_33_26/.22)]">{panel}</div>}
         </div>
       </div>
     </>
