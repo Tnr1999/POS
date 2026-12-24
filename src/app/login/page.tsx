@@ -25,7 +25,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
           <p className="mt-1 text-[1.0625rem] text-ink-soft">ขาย เก็บเงิน ครัว และปิดยอด</p>
         </div>
       </section>
-      <div className="mx-auto flex w-full max-w-[26rem] flex-col justify-center px-5 py-6 lg:max-w-[28rem] lg:px-0 short:py-3">
+      <div className="mx-auto flex w-full max-w-[26rem] flex-col justify-center px-5 py-6 lg:max-w-[30rem] lg:px-10 short:py-3">
         <div className="mb-5 flex items-center gap-3 lg:hidden short:mb-2">
           <span className="grid h-12 w-12 place-items-center rounded-[14px] bg-brand text-onbrand" aria-hidden="true"><IconStore width={24} height={24} /></span>
           <span className="min-w-0 truncate text-xl font-bold">{name}</span>

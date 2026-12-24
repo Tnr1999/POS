@@ -101,7 +101,7 @@ export function LoginForm({ next }: { next: string }) {
           ) : k === "back" ? (
             <button key={k} type="button" className="btn !bg-paper-deep font-semibold !min-h-[3.75rem] short:!min-h-11 [@media(max-height:599px)_and_(orientation:portrait)]:!min-h-12 text-xl" onClick={() => setPin((p) => p.slice(0, -1))} disabled={pending || pin.length === 0} aria-label="ลบตัวสุดท้าย">⌫</button>
           ) : (
-            <button key={k} type="button" className="btn num display !min-h-[3.75rem] !border-transparent !bg-slip shadow-[0_1px_2px_rgb(47_39_32/.10),0_0_0_1px_rgb(43_33_26/.08)] short:!min-h-11 [@media(max-height:599px)_and_(orientation:portrait)]:!min-h-12 text-2xl" onClick={() => press(k)} disabled={pending}>{k}</button>
+            <button key={k} type="button" className="btn num display !min-h-[3.75rem] !border-transparent !bg-slip shadow-[0_1px_2px_rgb(47_39_32/.10),0_0_0_1px_rgb(43_33_26/.08)] short:!min-h-11 [@media(max-height:599px)_and_(orientation:portrait)]:!min-h-12 !text-2xl" onClick={() => press(k)} disabled={pending}>{k}</button>
           ),
         )}
       </div>

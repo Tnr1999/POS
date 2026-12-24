@@ -191,11 +191,11 @@ export function CheckoutSheet({ order: opened, latest, shop, onClose, onPaid, do
       </dl>
     </>
   );
-  const tableChip = <span className="inline-flex min-h-8 items-center gap-1.5 whitespace-nowrap rounded-full bg-brand-wash px-3 text-sm font-bold text-brand-deep"><IconTable width={16} height={16} aria-hidden="true" />{title}</span>;
+  const tableChip = <span className="inline-flex min-h-8 min-w-0 items-center gap-1.5 rounded-full bg-brand-wash px-3 text-sm font-bold text-brand-deep"><IconTable width={16} height={16} aria-hidden="true" className="shrink-0" /><span className="min-w-0 truncate">{title}</span></span>;
   const topBar = (
     <div className="relative flex min-h-11 items-center gap-2.5">
       <button type="button" aria-label="ปิด" disabled={pending} onClick={askClose} className={`grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-slip ${EDGE}`}><PayIconClose /></button>
-      <h2 className="min-w-0 truncate text-[1.1875rem] font-bold leading-[1.4]">คิดเงิน</h2>
+      <h2 className="shrink-0 whitespace-nowrap text-[1.1875rem] font-bold leading-[1.4]">คิดเงิน</h2>
       {tableChip}
       <span className="flex-1" />
       {wide ? (

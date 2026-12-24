@@ -26,9 +26,9 @@ export function BoothChoices({ booths }: { booths: B[] }) {
           </li>
         ))}
       </ul>
-      <div className="mt-5 flex justify-end">
+      <div className="sticky bottom-[calc(var(--nav-h)+0.5rem)] z-10 mt-5 flex justify-end max-lg:rounded-2xl max-lg:bg-paper max-lg:py-2 lg:static">
         {chosen
-          ? <Link href={`/event/${chosen.id}`} className="btn btn-brand btn-lg">เข้าบูธนี้ · {chosen.name} <IconArrowRight width={18} height={18} aria-hidden="true" /></Link>
+          ? <Link href={`/event/${chosen.id}`} className="btn btn-brand btn-lg max-sm:w-full">เข้าบูธนี้ · {chosen.name} <IconArrowRight width={18} height={18} aria-hidden="true" /></Link>
           : <button type="button" className="btn btn-brand btn-lg" disabled>เลือกบูธก่อน</button>}
       </div>
     </>
