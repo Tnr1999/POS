@@ -4,6 +4,7 @@ import { z } from "zod";
 import { explain, isDomainError } from "@/server/errors";
 import { saveShopClose } from "@/server/closing";
 import { cancelItem, cancelOrder, payOrder, placeOrder, refundShopOrder, stepItem } from "@/server/orders";
+import { notifyClosed, notifyPaid, notifyVoided } from "@/server/notify";
 import { denyKitchen, requireRole } from "@/server/session";
 import { auditActor, whoForAction } from "@/server/who";
 
@@ -88,6 +89,7 @@ export async function payOrderAction(input: unknown): Promise<Result<{ orderId: 
   return guarded(async () => {
     const { orderId, ...rest } = p.data;
     const r = await payOrder(orderId, { ...rest, by: await auditActor() });
+    notifyPaid(r.orderId, { duplicate: r.alreadyPaid });
     return { orderId: r.orderId, total: r.total, change: r.change, alreadyPaid: r.alreadyPaid };
   });
 }
@@ -98,7 +100,11 @@ export async function refundShopAction(orderId: string, reason?: string): Promis
   await denyKitchen();
   const why = typeof reason === "string" ? reason.trim().slice(0, 100) : "";
   if (!why) return { ok: false, error: "เลือกเหตุผลที่คืนเงิน" };
-  return guarded(async () => ({ changed: await refundShopOrder({ orderId: String(orderId), reason: why, by: await auditActor() }) }));
+  return guarded(async () => {
+    const changed = await refundShopOrder({ orderId: String(orderId), reason: why, by: await auditActor() });
+    if (changed) notifyVoided(String(orderId), why, true);
+    return { changed };
+  });
 }
 
 const close = z.object({
@@ -116,6 +122,7 @@ export async function saveShopCloseAction(input: unknown): Promise<Result<{ diff
   return guarded(async () => {
     const who = await whoForAction();
     const r = await saveShopClose({ ...p.data, staffName: who?.name });
+    notifyClosed({ boothId: null }, { counted: r.counted, expected: r.expected, diff: r.diff });
     return { diff: r.diff, expected: r.expected };
   });
 }

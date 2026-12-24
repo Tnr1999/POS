@@ -5,6 +5,7 @@ import { explain, isDomainError } from "@/server/errors";
 import { saveBoothClose } from "@/server/closing";
 import { boothBillsMore } from "@/server/booth";
 import { boothSale, boothSaleStatus, voidBoothOrder } from "@/server/orders";
+import { notifyClosed, notifyPaid, notifyVoided } from "@/server/notify";
 import { canWorkIn } from "@/lib/auth";
 import { currentSession, replacedSession, requireRole } from "@/server/session";
 import { auditActor, whoForAction } from "@/server/who";
@@ -49,6 +50,7 @@ export async function boothSaleAction(input: unknown): Promise<Result<{ orderId:
   try {
     const who = late ?? (await whoForAction());
     const r = await boothSale({ ...p.data, soldBy: who, by: late ?? (await auditActor()), ...(late ? { fromReplacedLogin: true } : {}) });
+    notifyPaid(r.orderId, { duplicate: r.duplicate, offline: !!p.data.offline });
     return { ok: true, orderId: r.orderId, queueLabel: r.queueLabel, total: r.total, change: r.change, duplicate: r.duplicate, ...(r.notice ? { notice: r.notice } : {}) };
   } catch (e) {
     if (!isDomainError(e)) console.error("booth sale failed", e);
@@ -83,7 +85,9 @@ export async function voidBoothAction(orderId: string, reason?: string): Promise
     const why = typeof reason === "string" ? reason.trim().slice(0, 100) : "";
     if (!why) return { ok: false, error: "เลือกเหตุผลที่ยกเลิกบิล" };
     const who = await whoForAction();
-    return { ok: true, changed: await voidBoothOrder({ orderId: String(orderId), reason: why, by: who ?? (await auditActor()) }) };
+    const changed = await voidBoothOrder({ orderId: String(orderId), reason: why, by: who ?? (await auditActor()) });
+    if (changed) notifyVoided(String(orderId), why);
+    return { ok: true, changed };
   } catch (e) {
     if (!isDomainError(e)) console.error("void failed", e);
     return { ok: false, error: explain(e) };
@@ -105,6 +109,7 @@ export async function saveCloseAction(input: unknown): Promise<Result<{ diff: nu
   try {
     const who = await whoForAction();
     const r = await saveBoothClose({ ...p.data, staffName: who?.name });
+    notifyClosed({ boothId: p.data.boothId }, { counted: r.counted, expected: r.expected, diff: r.diff });
     return { ok: true, diff: r.diff, expected: r.expected };
   } catch (e) {
     if (!isDomainError(e)) console.error("booth close failed", e);
