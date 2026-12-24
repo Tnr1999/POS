@@ -130,7 +130,6 @@ export function CheckoutSheet({ order: opened, latest, shop, onClose, onPaid, do
           <span className="check-pop grid h-[4.5rem] w-[4.5rem] place-items-center rounded-full bg-herb-wash text-herb"><IconCheck width={32} height={32} aria-hidden="true" /></span>
           <p className="text-[1.375rem] font-semibold text-ink-soft">ปิดบิลเรียบร้อย</p>
           <p className="num whitespace-nowrap text-[3.75rem] font-bold leading-none tracking-[-0.02em] sm:text-[4.5rem]">฿{baht(done.total)}</p>
-          {done.change ? <p className="num whitespace-nowrap text-lg font-bold text-mustard">เงินทอน ฿{baht(done.change)}</p> : null}
           {done.already ? (
             <p role="status" className="max-w-[22rem] rounded-xl bg-mustard-wash px-3 py-2.5 text-sm font-semibold leading-[1.5] text-mustard">บิลนี้ถูกปิดไปแล้วจากอีกเครื่อง ยอดข้างบนคือยอดที่ปิดจริง วิธีจ่ายดูที่ใบเสร็จ</p>
           ) : done.paid.length > 1 ? (
@@ -297,6 +296,7 @@ export function CheckoutSheet({ order: opened, latest, shop, onClose, onPaid, do
           ))}
         </div>
       )}
+      {split && left < 0 && <p role="alert" className="rounded-xl bg-chili-wash px-3 py-2.5 text-sm font-semibold leading-[1.6] text-chili-deep">ยอดที่รับไว้เกินยอดบิลอยู่ <span className="num">฿{baht(-left)}</span> ลบยอดที่รับแล้วแล้วใส่ใหม่ให้ตรงยอดบิล และต้องคืนลูกค้า <span className="num">฿{baht(-left)}</span></p>}
       {left > 0 && used.has("CASH") && used.has("PROMPTPAY") && <p role="alert" className="text-sm font-semibold text-chili-deep">ใช้ครบทั้งสองวิธีแล้วแต่ยังเหลือ ฿{baht(left)} — ลบรายการที่รับไว้ แล้วเพิ่มใหม่</p>}
     </div>
   );
