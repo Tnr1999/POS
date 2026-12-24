@@ -3,7 +3,7 @@
 import { createContext, useCallback, useContext, useRef, useState } from "react";
 
 type Kind = "ok" | "error";
-type Action = { label: string; run: () => void };
+type Action = { label: string; run: () => void; /** stay on screen until the button is tapped */ keep?: boolean };
 type Item = { id: number; text: string; kind: Kind; action?: Action };
 const Ctx = createContext<(text: string, kind?: Kind, action?: Action) => void>(() => {});
 
@@ -14,8 +14,8 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
   const seq = useRef(0);
   const push = useCallback((text: string, kind: Kind = "ok", action?: Action) => {
     const id = ++seq.current;
-    setItems((xs) => [...xs.slice(-2), { id, text, kind, action }]);
-    setTimeout(() => setItems((xs) => xs.filter((x) => x.id !== id)), kind === "error" ? 5000 : action ? 5000 : 2600);
+    setItems((xs) => { const all = [...xs, { id, text, kind, action }]; while (all.length > 3) { const i = all.findIndex((x) => !x.action?.keep); all.splice(i < 0 ? 0 : i, 1); } return all; }); // a message that must be acknowledged is the last one pushed out
+    if (!action?.keep) setTimeout(() => setItems((xs) => xs.filter((x) => x.id !== id)), kind === "error" ? 5000 : action ? 5000 : 2600);
   }, []);
 
   return (
