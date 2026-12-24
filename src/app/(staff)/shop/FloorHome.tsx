@@ -8,7 +8,12 @@ import { ageMinutes, ageText } from "@/lib/time";
 import { useNow } from "@/lib/useNow";
 import { useLive } from "@/lib/useLive";
 import type { BoardData } from "@/server/live";
+import { useEffect, useRef, useState } from "react";
+import { useToast } from "@/components/Toast";
 import { SERVE_LATE_MIN, ServeQueue } from "./ServeQueue";
+import { PushToggle } from "./kitchen/PushToggle";
+import { sayServed, wake } from "./kitchen/KitchenBoard";
+import { SOUND_KEY, readSound } from "@/lib/kitchenSound";
 import { TableList } from "./TableList";
 
 type Initial = BoardData & { v: string };
@@ -17,10 +22,26 @@ type Initial = BoardData & { v: string };
  * The shop opens here: the floor plan. Tap a table (free or with a bill) to sell to it, tap
  * "กลับบ้าน" for a takeaway bill. The strip of finished dishes sits on top - the one place a dish is marked served.
  */
-export function FloorHome({ initial }: { initial: Initial }) {
+export function FloorHome({ initial, pushKey = null }: { initial: Initial; pushKey?: string | null }) {
   const { data, stale, refresh } = useLive<Initial>("/api/live/pos", initial);
   const router = useRouter();
   const now = useNow();
+  const toast = useToast();
+  // "อาหารเสร็จแล้ว" out loud when a new dish becomes ready while this page is open (the sound setting is shared with the kitchen page).
+  const [sound, setSound] = useState(false);
+  useEffect(() => { void Promise.resolve().then(() => { try { setSound(readSound(localStorage.getItem(SOUND_KEY))); } catch { /* ignore */ } }); }, []);
+  useEffect(() => {
+    const wakeOnce = () => { if (sound) wake(); };
+    window.addEventListener("pointerup", wakeOnce, { once: true }); window.addEventListener("keydown", wakeOnce, { once: true });
+    return () => { window.removeEventListener("pointerup", wakeOnce); window.removeEventListener("keydown", wakeOnce); };
+  }, [sound]);
+  const seenReady = useRef<Set<string> | null>(null);
+  useEffect(() => {
+    const ids = new Set(data.orders.flatMap((o) => o.items.filter((i) => i.status === "READY").map((i) => i.id)));
+    const seen = seenReady.current;
+    seenReady.current = ids;
+    if (seen && sound && [...ids].some((id) => !seen.has(id))) sayServed();
+  }, [data.orders, sound]);
   const busy = new Set(data.orders.map((o) => o.tableId).filter(Boolean));
   const free = data.tables.filter((t) => !busy.has(t.id)).length;
   const takeaway = data.orders.filter((o) => !o.tableId);
@@ -43,7 +64,11 @@ export function FloorHome({ initial }: { initial: Initial }) {
               {ready > 0 && <li className="rounded-lg bg-herb-wash px-2 py-1 sm:px-2.5 text-ok">รอเสิร์ฟ {ready}</li>}
               {late > 0 && <li className="rounded-lg bg-chili-wash px-2 py-1 sm:px-2.5 text-chili-deep">รอนาน {late}</li>}
             </ul>
-            <Link href="/shop?takeaway=1" className="btn btn-sm shrink-0 whitespace-nowrap !px-3 lg:!hidden">+ กลับบ้าน</Link>
+            <span className="flex shrink-0 items-center gap-1.5">
+              <button className={`btn btn-sm !px-3 ${sound ? "btn-brand" : ""}`} aria-pressed={sound} onClick={() => { const on = !sound; setSound(on); try { localStorage.setItem(SOUND_KEY, on ? "1" : "0"); } catch { /* ignore */ } if (on) { wake(); sayServed(); } else window.speechSynthesis?.cancel(); }}>เสียง {sound ? "เปิด" : "ปิด"}</button>
+              <PushToggle publicKey={pushKey} station="SERVE" toast={toast} />
+              <Link href="/shop?takeaway=1" className="btn btn-sm whitespace-nowrap !px-3 lg:!hidden">+ กลับบ้าน</Link>
+            </span>
             </div>
           )}
           <ServeQueue orders={data.orders} refresh={refresh} />

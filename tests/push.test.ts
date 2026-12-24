@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseSubscription, pushPayload, pushSupport, urlBase64ToBytes } from "@/lib/push";
+import { parseSubscription, pushPayload, pushSupport, servedPayload, urlBase64ToBytes } from "@/lib/push";
 
 describe("kitchen notifications", () => {
   it("says what the station expects, with the table and dishes", () => {
@@ -54,5 +54,38 @@ describe("sending to the stations' phones", () => {
     expect(JSON.parse(sent[0].payload).title).toBe("ครัวเข้าแล้ว · โต๊ะ 1");
     expect((await prisma.pushSubscription.findMany()).map((s) => s.endpoint).sort()).toEqual(["https://p/bar1", "https://p/kitchen1"]);
     vi.unstubAllEnvs();
+  });
+});
+
+describe("telling the floor staff a dish is ready", () => {
+  beforeEach(async () => { await reset(); sent.length = 0; vi.stubEnv("VAPID_PUBLIC_KEY", "pub"); vi.stubEnv("VAPID_PRIVATE_KEY", "priv"); vi.stubEnv("VAPID_SUBJECT", "mailto:shop@example.com"); });
+  const setup = async () => {
+    const prisma = await db();
+    await prisma.pushSubscription.createMany({ data: [{ endpoint: "https://p/waiter", p256dh: "k", auth: "a", station: "SERVE" }, { endpoint: "https://p/kitchen", p256dh: "k", auth: "a", station: "KITCHEN" }] });
+    const table = await prisma.table.create({ data: { name: "โต๊ะ 5", token: "tok-t5" } });
+    const order = await prisma.order.create({ data: { type: "DINE_IN", tableId: table.id } });
+    const mk = (name: string) => prisma.orderItem.create({ data: { orderId: order.id, name, price: 5000, qty: 1, status: "READY" } });
+    return { prisma, order, a: await mk("ข้าวผัด"), b: await mk("ต้มยำ") };
+  };
+  it("says only 'อาหารเสร็จแล้ว', table underneath, tap opens that bill", () => {
+    const p = servedPayload("โต๊ะ 5", "o1");
+    expect(p.title).toBe("อาหารเสร็จแล้ว"); expect(p.body).toBe("โต๊ะ 5"); expect(p.url).toBe("/shop?order=o1");
+  });
+  it("two dishes of one table pressed close together give one alert, to the floor staff only", async () => {
+    const { a, b, prisma } = await setup();
+    await prisma.orderItem.update({ where: { id: b.id }, data: { updatedAt: new Date(Date.now() + 1000) } });
+    const { announceReady } = await import("@/server/notify");
+    await announceReady(a.id, 0); await announceReady(b.id, 0);
+    expect(sent.map((s) => s.endpoint)).toEqual(["https://p/waiter"]);
+    expect(JSON.parse(sent[0].payload).body).toBe("โต๊ะ 5");
+  });
+  it("no alert if the kitchen took it back before it was sent; the earlier dish still speaks", async () => {
+    const { a, b, prisma } = await setup();
+    await prisma.orderItem.update({ where: { id: b.id }, data: { status: "PREPARING" } });
+    const { announceReady } = await import("@/server/notify");
+    await announceReady(b.id, 0);
+    expect(sent).toHaveLength(0);
+    await announceReady(a.id, 0);
+    expect(sent).toHaveLength(1);
   });
 });

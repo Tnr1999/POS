@@ -4,7 +4,7 @@ import { prisma } from "./db";
 import { addDays, dayStart, todayInShop } from "./reports";
 import { createBatcher, crossingsFromMovements, orderContent, orderEmbed, cashOffMessage, closeMessage, lowStockMessage, paidMessage, sendDiscord, voidMessage } from "@/lib/discord";
 import { resolveWebhook } from "./discordBot";
-import { sendStationPush } from "./push";
+import { sendServedPush, sendStationPush } from "./push";
 import { LOW_STOCK } from "@/lib/stock";
 
 /**
@@ -77,6 +77,22 @@ export function notifyOrdered(orderId: string, submissionId: string, duplicate: 
     });
     for (const c of crossingsFromMovements(moves.map((m) => ({ name: m.menuItem.name, delta: m.delta, balance: m.balance })), LOW_STOCK)) await room("ALERT", lowStockMessage({ where: "ร้าน", ...c }));
   });
+}
+
+/**
+ * The kitchen finished a dish: tell the floor staff's phones - once for several dishes of one table pressed close together, and not at all if
+ * the kitchen took it back in the meantime. After `waitMs` only the LAST ready dish of the table speaks (a later one makes this one stay quiet).
+ */
+export function notifyReady(itemId: string, waitMs = 3000) {
+  later(() => announceReady(itemId, waitMs));
+}
+export async function announceReady(itemId: string, waitMs = 3000) {
+  await new Promise((r) => setTimeout(r, waitMs));
+  const it = await prisma.orderItem.findUnique({ where: { id: itemId }, select: { status: true, updatedAt: true, orderId: true, order: { select: { no: true, table: { select: { name: true } } } } } });
+  if (!it || it.status !== "READY") return; // taken back (or already carried out)
+  const newer = await prisma.orderItem.count({ where: { orderId: it.orderId, status: "READY", updatedAt: { gt: it.updatedAt } } });
+  if (newer > 0) return; // a dish pressed after this one will announce for both
+  await sendServedPush(it.order.table?.name ?? `กลับบ้าน #${it.order.no}`, it.orderId);
 }
 
 /** A bill was paid (a retry that found the bill already booked is not announced again). */

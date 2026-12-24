@@ -2,7 +2,14 @@
 import { clean } from "./discord";
 
 export type PushStation = "KITCHEN" | "BAR";
+/** Who a phone listens for: the kitchen, the bar, or the floor staff ("a dish is ready to carry"). */
+export type PushTopic = PushStation | "SERVE";
 export const PUSH_SAY: Record<PushStation, string> = { KITCHEN: "ครัวเข้าแล้ว", BAR: "เครื่องดื่มเข้าแล้ว" };
+
+/** For the floor staff: only that food is ready, with the table small underneath. Tapping opens that table's bill. */
+export function servedPayload(where: string, orderId: string) {
+  return { title: "อาหารเสร็จแล้ว", body: clean(where, 30), tag: `served-${Date.now()}`, url: `/shop?order=${encodeURIComponent(orderId)}`, station: "SERVE" as const };
+}
 
 /** What the phone shows: "ครัวเข้าแล้ว · โต๊ะ 3" and the dishes. Text is bounded, because a push payload is small. */
 export function pushPayload(station: PushStation, where: string, lines: { name: string; qty: number; note?: string | null }[]) {

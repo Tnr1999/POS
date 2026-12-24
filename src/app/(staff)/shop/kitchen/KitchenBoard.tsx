@@ -24,7 +24,7 @@ function audio(): AudioContext | null {
   try { sharedCtx ??= new AudioContext(); return sharedCtx; } catch { return null; }
 }
 /** Call from inside a tap or key press: wakes the sound (chime) and the voice (speech) for the rest of this page. */
-function wake() {
+export function wake() {
   try { void audio()?.resume(); } catch { /* ignore */ }
   try { const s = window.speechSynthesis; if (s) { s.getVoices(); const u = new SpeechSynthesisUtterance(""); u.volume = 0; s.speak(u); } } catch { /* ignore */ }
 }
@@ -48,6 +48,23 @@ function chime() {
   } catch {
     /* no audio available - the visual cue is enough */
   }
+}
+
+/** The floor staff's voice alert: just "อาหารเสร็จแล้ว" (no table, no dishes). English fallback when the device has no Thai voice. */
+export function sayServed() {
+  try {
+    const synth = window.speechSynthesis;
+    if (!synth || typeof SpeechSynthesisUtterance === "undefined") { chime(); return; }
+    const voices = synth.getVoices();
+    const thai = voices.find((v) => v.lang.toLowerCase().replace("_", "-").startsWith("th"));
+    const en = voices.find((v) => v.lang.toLowerCase().replace("_", "-").startsWith("en"));
+    synth.cancel();
+    const u = new SpeechSynthesisUtterance(thai ? "อาหารเสร็จแล้ว" : "Food is ready");
+    u.lang = thai ? "th-TH" : "en-US";
+    const v = thai ?? en; if (v) u.voice = v;
+    u.onerror = (e) => { if (e.error !== "interrupted" && e.error !== "canceled") chime(); };
+    synth.speak(u);
+  } catch { chime(); }
 }
 
 /** Say it with the device voice: Thai if the device has a Thai voice, else the two English words "Kitchen order" / "Bar order". Speech impossible -> the chime. One phrase per kind, never over each other. */
@@ -112,6 +129,8 @@ export function KitchenBoard({ initial, pushKey = null }: { initial: Initial; pu
   }, [data.items, sound]);
 
   // The kitchen's job ends at "ทำเสร็จ": finished dishes leave this screen and wait on the waiter's page (บิล/โต๊ะ).
+  const [pushTopic, setPushTopic] = useState<"KITCHEN" | "BAR" | "SERVE">("KITCHEN");
+  useEffect(() => { void Promise.resolve().then(() => { try { const v = localStorage.getItem("pos-push-topic"); if (v === "BAR" || v === "SERVE") setPushTopic(v); } catch { /* ignore */ } }); }, []);
   const [station, setStationState] = useState<"ALL" | "KITCHEN" | "BAR">("ALL");
   const setStation = (k: "ALL" | "KITCHEN" | "BAR") => { setStationState(k); try { localStorage.setItem(STATION_KEY, k); } catch { /* private mode */ } };
   useEffect(() => {
@@ -178,7 +197,10 @@ export function KitchenBoard({ initial, pushKey = null }: { initial: Initial; pu
             {sound ? <IconSound width={20} height={20} /> : <IconSoundOff width={20} height={20} />}
             <span className="max-sm:hidden">เสียงเตือน {sound ? "เปิด" : "ปิด"}</span><span className="sm:hidden">{sound ? "เปิด" : "ปิด"}</span>
           </button>
-          <PushToggle publicKey={pushKey} station={station} toast={toast} />
+          <select aria-label="แจ้งเตือนมือถือของ" className="input !min-h-11 shrink-0 !py-0 max-sm:!px-2" value={pushTopic} onChange={(e) => { const v = e.target.value === "BAR" ? "BAR" : e.target.value === "SERVE" ? "SERVE" : "KITCHEN"; setPushTopic(v); try { localStorage.setItem("pos-push-topic", v); } catch { /* private mode */ } }}>
+            <option value="KITCHEN">ครัว</option><option value="BAR">บาร์</option><option value="SERVE">เสิร์ฟ</option>
+          </select>
+          <PushToggle publicKey={pushKey} station={pushTopic} toast={toast} />
         </header>
         {sound && !unlocked && <p role="status" className="mb-3 rounded-xl bg-chili-wash px-3 py-2.5 text-sm font-semibold text-chili-deep">เสียงเตือนเปิดอยู่ แต่เครื่องนี้ยังไม่เล่นเสียงจนกว่าจะแตะหน้าจอหนึ่งครั้ง แตะตรงไหนก็ได้</p>}
 

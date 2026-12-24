@@ -1,7 +1,7 @@
 import "server-only";
 import { sendNotification } from "web-push";
 import { prisma } from "./db";
-import { pushPayload, type PushStation } from "@/lib/push";
+import { pushPayload, servedPayload, type PushStation, type PushTopic } from "@/lib/push";
 
 /**
  * New-order notifications to the phones that asked for them on the kitchen / bar screen. Environment (names only, values live in Vercel):
@@ -13,10 +13,19 @@ export function pushReady(): boolean {
 }
 
 export async function sendStationPush(station: PushStation, where: string, lines: { name: string; qty: number; note?: string | null }[]) {
+  await sendTopic(station, pushPayload(station, where, lines));
+}
+
+/** A dish the kitchen finished: tell the floor staff who asked for it. */
+export async function sendServedPush(where: string, orderId: string) {
+  await sendTopic("SERVE", servedPayload(where, orderId));
+}
+
+async function sendTopic(station: PushTopic, message: object) {
   if (!pushReady()) return;
   const subs = await prisma.pushSubscription.findMany({ where: { station } });
   if (subs.length === 0) return;
-  const payload = JSON.stringify(pushPayload(station, where, lines));
+  const payload = JSON.stringify(message);
   const opts = { vapidDetails: { subject: process.env.VAPID_SUBJECT!, publicKey: process.env.VAPID_PUBLIC_KEY!, privateKey: process.env.VAPID_PRIVATE_KEY! }, TTL: 600, urgency: "high" as const, timeout: 4000 };
   const dead: string[] = [];
   await Promise.all(subs.map(async (s) => {

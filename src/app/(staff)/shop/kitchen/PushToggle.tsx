@@ -8,7 +8,7 @@ import { removePushAction, savePushAction } from "./actions";
  * "แจ้งเตือนมือถือ": this device is told about new orders for the station on screen even when the screen is off or the page is closed.
  * Per device, can be turned off. iPhone only does this from the Home Screen app, so it says how.
  */
-export function PushToggle({ publicKey, station, toast }: { publicKey: string | null; station: "KITCHEN" | "BAR" | "ALL"; toast: (msg: string, kind?: "ok" | "error") => void }) {
+export function PushToggle({ publicKey, station, toast }: { publicKey: string | null; station: "KITCHEN" | "BAR" | "SERVE"; toast: (msg: string, kind?: "ok" | "error") => void }) {
   const [state, setState] = useState<"loading" | PushSupport | "off" | "on" | "denied">("loading");
   const [busy, setBusy] = useState(false);
 
@@ -21,10 +21,15 @@ export function PushToggle({ publicKey, station, toast }: { publicKey: string | 
     })();
   }, []);
 
+  // The list on the screen was changed while this phone is already subscribed: move the phone to the new one.
+  useEffect(() => {
+    if (state !== "on") return;
+    void navigator.serviceWorker.ready.then((r) => r.pushManager.getSubscription()).then((sub) => sub && savePushAction(sub.toJSON(), station));
+  }, [station, state]);
+
   if (!publicKey || state === "loading" || state === "unsupported") return null;
 
   const turnOn = async () => {
-    if (station === "ALL") { toast("เลือกแท็บ ครัว หรือ บาร์ ก่อน แล้วค่อยเปิด", "error"); return; }
     setBusy(true);
     try {
       const perm = await Notification.requestPermission();
@@ -33,7 +38,7 @@ export function PushToggle({ publicKey, station, toast }: { publicKey: string | 
       const sub = (await reg.pushManager.getSubscription()) ?? (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlBase64ToBytes(publicKey) as BufferSource }));
       const r = await savePushAction(sub.toJSON(), station);
       if (!r.ok) throw new Error("save");
-      setState("on"); toast(`เปิดแล้ว: จะแจ้งเมื่อมีออเดอร์ของ${station === "BAR" ? "บาร์" : "ครัว"}`, "ok");
+      setState("on"); toast(station === "SERVE" ? "เปิดแล้ว: จะแจ้งเมื่ออาหารเสร็จ" : `เปิดแล้ว: จะแจ้งเมื่อมีออเดอร์ของ${station === "BAR" ? "บาร์" : "ครัว"}`, "ok");
     } catch { toast("เปิดแจ้งเตือนไม่สำเร็จ ลองใหม่อีกครั้ง", "error"); } finally { setBusy(false); }
   };
   const turnOff = async () => {

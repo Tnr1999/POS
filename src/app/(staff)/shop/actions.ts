@@ -4,7 +4,7 @@ import { z } from "zod";
 import { explain, isDomainError } from "@/server/errors";
 import { saveShopClose } from "@/server/closing";
 import { cancelItem, cancelOrder, payOrder, placeOrder, refundShopOrder, stepItem } from "@/server/orders";
-import { notifyClosed, notifyOrdered, notifyPaid, notifyVoided } from "@/server/notify";
+import { notifyClosed, notifyOrdered, notifyPaid, notifyReady, notifyVoided } from "@/server/notify";
 import { denyKitchen, requireRole } from "@/server/session";
 import { auditActor, whoForAction } from "@/server/who";
 
@@ -52,7 +52,11 @@ export async function stepItemAction(itemId: string, from: string, dir: "forward
   await requireRole("STAFF", "SHOP");
   const s = status.safeParse(from);
   if (!s.success || typeof itemId !== "string") return { ok: false, error: "ข้อมูลไม่ถูกต้อง" };
-  return guarded(async () => ({ changed: await stepItem(itemId, s.data, dir === "back" ? "back" : "forward") }));
+  return guarded(async () => {
+    const changed = await stepItem(itemId, s.data, dir === "back" ? "back" : "forward");
+    if (changed && dir !== "back" && s.data === "PREPARING") notifyReady(itemId); // the dish just became READY
+    return { changed };
+  });
 }
 
 export async function cancelItemAction(itemId: string): Promise<Result<{ changed: boolean }>> {

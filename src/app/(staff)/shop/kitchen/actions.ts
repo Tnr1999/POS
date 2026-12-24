@@ -8,7 +8,7 @@ import { parseSubscription } from "@/lib/push";
 export async function savePushAction(sub: unknown, station: unknown): Promise<{ ok: boolean }> {
   await requireRole("STAFF", "SHOP");
   const s = parseSubscription(sub);
-  if (!s || (station !== "KITCHEN" && station !== "BAR")) return { ok: false };
+  if (!s || (station !== "KITCHEN" && station !== "BAR" && station !== "SERVE")) return { ok: false };
   await prisma.pushSubscription.upsert({ where: { endpoint: s.endpoint }, create: { ...s, station }, update: { p256dh: s.p256dh, auth: s.auth, station } });
   return { ok: true };
 }
