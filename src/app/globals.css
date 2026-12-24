@@ -32,6 +32,9 @@
   @media (max-height: 699px) { @slot; }
 }
 
+/* an icon beside text never shrinks to a dot when the text is long */
+svg { flex-shrink: 0; }
+
 @theme {
   --breakpoint-2xl: 90rem;
   --breakpoint-3xl: 100rem;

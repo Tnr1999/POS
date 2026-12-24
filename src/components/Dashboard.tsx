@@ -51,13 +51,13 @@ export function Dashboard({ r, period, showTable = false, aside, lead, chartAsid
         </div>
       </section>
 
-      <div className={aside ? "grid items-start gap-3 md:gap-4 xl:grid-cols-[minmax(0,1fr)_25rem]" : undefined}>
+      <div className={aside ? "grid items-start gap-3 md:gap-4 lg:grid-cols-[minmax(0,1fr)_21.25rem] xl:grid-cols-[minmax(0,1fr)_25rem]" : undefined}>
         <div className="min-w-0 space-y-3 md:space-y-4">
           {lead}
       {r.bills === 0 ? (
         <p className="card border-dashed px-4 py-10 text-center text-ink-faint">ไม่มีบิลที่ชำระในช่วงนี้</p>
       ) : (
-        <div className="grid gap-3 md:gap-4 lg:grid-cols-2 2xl:grid-cols-[2fr_1fr]">
+        <div className={`grid gap-3 md:gap-4 ${aside ? "xl:grid-cols-2 2xl:grid-cols-[2fr_1fr]" : "lg:grid-cols-2 2xl:grid-cols-[2fr_1fr]"}`}>
           {chartAside ? (
             <div className="grid items-start gap-3 md:gap-4 lg:col-span-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,26rem)]">
               <Panel title={r.singleDay ? "ยอดขายรายชั่วโมง" : "ยอดขายรายวัน"}>
@@ -66,7 +66,7 @@ export function Dashboard({ r, period, showTable = false, aside, lead, chartAsid
               {chartAside}
             </div>
           ) : (
-          <Panel title={r.singleDay ? "ยอดขายรายชั่วโมง" : "ยอดขายรายวัน"} className="lg:col-span-2 2xl:order-1 2xl:col-span-1">
+          <Panel title={r.singleDay ? "ยอดขายรายชั่วโมง" : "ยอดขายรายวัน"} className={`${aside ? "xl:col-span-2" : "lg:col-span-2"} 2xl:order-1 2xl:col-span-1`}>
             <SalesChart series={r.series} hourly={r.singleDay} from={r.from} to={r.to} />
           </Panel>
           )}
@@ -113,7 +113,7 @@ export function Dashboard({ r, period, showTable = false, aside, lead, chartAsid
               {r.splitBills > 0 && <p className="mt-3 text-sm text-ink-faint">บิลที่แบ่งจ่ายหลายวิธี {r.splitBills} บิล · ยอดเงินแยกอยู่ในแต่ละช่องทางด้านบนแล้ว ไม่ได้นับเป็นบิลของช่องทางใดช่องทางหนึ่ง</p>}
             </Panel>
 
-          <Panel title="บิลล่าสุด" className="lg:col-span-2 2xl:order-4 2xl:col-span-1">
+          <Panel title="บิลล่าสุด" className={`${aside ? "xl:col-span-2" : "lg:col-span-2"} 2xl:order-4 2xl:col-span-1`}>
             <table className="num w-full text-left">
               <thead className="text-sm text-ink-faint">
                 <tr><th className="pb-2 font-bold">บิล</th>{showTable && <th className="pb-2 font-bold">โต๊ะ</th>}<th className="pb-2 font-bold">เวลา</th><th className="pb-2 font-bold">ชำระ</th><th className="pb-2 text-right font-bold">ยอด</th></tr>
@@ -134,7 +134,7 @@ export function Dashboard({ r, period, showTable = false, aside, lead, chartAsid
         </div>
       )}
         </div>
-        {aside && <div className="order-first min-w-0 xl:order-none">{aside}</div>}
+        {aside && <div className="order-first min-w-0 lg:order-none">{aside}</div>}
       </div>
     </div>
   );

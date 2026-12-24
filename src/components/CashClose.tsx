@@ -65,14 +65,15 @@ export function CashClosePanel({ save: saveFn, cashSales, closes, today, what = 
           <dd className="display shrink-0 whitespace-nowrap text-xl font-bold">฿{baht(expected)}</dd>
         </div>
       </dl>
-      <div className="mt-3 flex flex-wrap items-center justify-between gap-x-3">
+      <div className="md:grid md:grid-cols-2 md:items-end md:gap-x-4 lg:block"><div className="mt-3 flex flex-wrap items-center justify-between gap-x-3 md:order-2 md:flex-col md:items-stretch md:justify-end lg:flex-row lg:items-center lg:justify-between">
         <label htmlFor="close-float" className="text-sm font-semibold text-ink-soft">เงินทอนตั้งต้นในลิ้นชัก</label>
-        <input id="close-float" className="field num !min-h-11 !w-32 text-right" inputMode="decimal" placeholder="0" value={floatText} onChange={(e) => setFloat(e.target.value)} aria-invalid={floatBad || undefined} aria-describedby={floatBad ? "close-float-err" : undefined} />
+        <input id="close-float" className="field num !min-h-11 !w-32 text-right md:!w-full lg:!w-32" inputMode="decimal" placeholder="0" value={floatText} onChange={(e) => setFloat(e.target.value)} aria-invalid={floatBad || undefined} aria-describedby={floatBad ? "close-float-err" : undefined} />
         {floatBad && <p id="close-float-err" role="alert" className="basis-full text-right text-sm font-semibold text-chili-deep">เงินทอนตั้งต้นไม่ใช่ตัวเลข พิมพ์เฉพาะตัวเลข เช่น 500</p>}
       </div>
-      <label htmlFor="close-counted" className="mt-3 block text-sm font-semibold">นับเงินสดจริง</label>
+      <div className="md:order-1">      <label htmlFor="close-counted" className="mt-3 block text-sm font-semibold">นับเงินสดจริง</label>
       <input id="close-counted" className="field num mt-1 !min-h-[3.25rem] w-full focus:!border-info text-xl font-bold" inputMode="decimal" placeholder="฿0" value={countedText} onChange={(e) => setCounted(e.target.value)} aria-invalid={countedBad || undefined} aria-describedby={countedBad ? "close-counted-err" : undefined} />
       {countedBad && <p id="close-counted-err" role="alert" className="mt-2 text-sm font-semibold text-chili-deep">เงินที่นับได้ไม่ใช่ตัวเลข พิมพ์เฉพาะตัวเลข เช่น 1250 หรือ 1250.50</p>}
+      </div></div>
       {diff !== null && (
         <p role="status" aria-live="polite" className={`mt-3 flex items-start gap-3 rounded-2xl px-4 py-3 text-[0.9375rem] leading-[1.6] ${diff === 0 ? "bg-herb-wash text-ok" : diff > 0 ? "bg-sun-wash text-ink" : "bg-chili-wash text-chili-deep"}`}>
           <span><b>{diff === 0 ? "ตรงพอดี" : diff > 0 ? `เงินเกิน ฿${baht(diff)}` : `เงินขาด ฿${baht(-diff)}`}</b>{diff !== 0 && <> {hint}</>}</span>

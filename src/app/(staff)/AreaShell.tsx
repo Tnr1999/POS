@@ -100,7 +100,7 @@ function TopInfo({ me }: { me: string }) {
 function TopBar({ title, me }: { title: string; me: string }) {
   const info = useInfo();
   return (
-    <div className="no-print flex h-14 items-center gap-3 border-b border-line bg-slip px-4 sm:px-6 lg:sticky lg:top-[var(--topnav-h)] lg:z-20 lg:h-[4.5rem] lg:px-7">
+    <div className="no-print flex h-14 items-center gap-3 px-4 sm:px-6 lg:h-[4.5rem] lg:px-7 min-[1200px]:sticky min-[1200px]:top-0 min-[1200px]:z-20 min-[1200px]:border-b min-[1200px]:border-line min-[1200px]:bg-slip">
       <p role="presentation" className="mr-auto min-w-0 truncate text-[1.375rem] font-bold leading-[1.4] lg:text-[1.625rem]">{title}</p>
       <span className="num hidden whitespace-nowrap text-sm text-ink-soft sm:inline topnav:!hidden">{info.date}</span>
       <span className="hidden whitespace-nowrap text-sm text-ink-soft sm:inline topnav:!hidden">{me}{info.device}</span>
