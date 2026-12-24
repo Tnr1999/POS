@@ -67,6 +67,8 @@ export function PrintBill({ orderId, boothName, offline }: { orderId: string; bo
   const [off] = useState(offline); // a finished sale never changes
   const [bt, setBt] = useState<{ s: "idle" | "busy" | "sent" | "failed"; msg: string }>({ s: "idle", msg: "" });
   const alive = useRef(true);
+  const lock = useRef(false); // one tap = one job, even for two taps in the same instant
+  const jobs = useRef(0);
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
   useEffect(() => {
     let live = true;
@@ -80,7 +82,9 @@ export function PrintBill({ orderId, boothName, offline }: { orderId: string; bo
     return () => { live = false; };
   }, [orderId, boothName, off, tries, direct]);
   const printDirect = useCallback(() => {
-    if (!sheet || bt.s === "busy") return;
+    if (!sheet || bt.s === "busy" || lock.current) return;
+    lock.current = true;
+    const no = ++jobs.current;
     setBt({ s: "busy", msg: "กำลังพิมพ์…" });
     const set = (v: { s: "idle" | "busy" | "sent" | "failed"; msg: string }) => { if (alive.current) setBt(v); };
     const o = savedSend();
@@ -88,8 +92,9 @@ export function PrintBill({ orderId, boothName, offline }: { orderId: string; bo
     // the first tap must reach the chooser straight away (iOS needs the tap): the job bytes are already built
     void btQueue(async () => { const c = await btConnect(false, (x) => set({ s: "busy", msg: `กำลังพิมพ์… ${x}` })); const step = (x: string) => set({ s: "busy", msg: `กำลังพิมพ์… ${x}` });
       if (job.logo) { try { await btWrite(c, job.logo, o, step); } catch { /* the logo is a bonus: the text still prints */ } }
-      await btWrite(c, job.text, o, step); })
-      .then(() => set({ s: "sent", msg: "ส่งไปเครื่องพิมพ์แล้ว" }))
+      return btWrite(c, job.text, o, step); })
+      .then((w) => set({ s: "sent", msg: `ส่งไปเครื่องพิมพ์แล้ว (ครั้งที่ ${no} ของหน้านี้ · ${w.chunks} ก้อน ${w.bytes} ไบต์ · ส่งครั้งเดียว ไม่ส่งซ้ำเอง)` }))
+      .finally(() => { lock.current = false; })
       .catch((e) => set({ s: "failed", msg: `พิมพ์ไม่สำเร็จ ตอน: ${e instanceof StepError ? `${e.step} — ${thaiReason(e)}` : thaiReason(e)} · เปิดเครื่องพิมพ์ให้พร้อมแล้วกดลองอีกครั้ง` }));
   }, [sheet, bt.s]);
   const press = useCallback(async () => {

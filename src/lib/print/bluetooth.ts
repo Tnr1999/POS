@@ -93,7 +93,7 @@ export async function btWrite(c: Char, data: Uint8Array, s: SendSettings, onStep
   const n = Math.ceil(data.length / s.chunk);
   for (let i = 0; i < n; i++) {
     onStep(`ส่งข้อมูล ${i + 1}/${n}`);
-    const part = data.subarray(i * s.chunk, (i + 1) * s.chunk) as BufferSource;
+    const part = data.slice(i * s.chunk, (i + 1) * s.chunk) as BufferSource; // a copy with its own buffer, never a view into the whole job
     try { await limit(Promise.resolve(wantNoResp ? c.writeValueWithoutResponse!(part) : c.writeValue(part)), T_CHUNK, "ส่งข้อมูล", dropLink); } catch (e) { throw new StepError(`ส่งข้อมูลก้อนที่ ${i + 1} จาก ${n} (ถ้าหลุดกลางทาง ลองลดขนาดก้อนหรือเพิ่มหน่วงเวลา)`, e); }
     if (s.delay) await sleep(s.delay);
   }
