@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { IconCheck, IconPrint } from "@/components/icons";
-import { btConnect, btQueue, btStatus, btSupported, btWrite, decodeStatus, savedSend, statusWorks, StepError, thaiReason } from "@/lib/print/bluetooth";
+import { btConnect, btQueue, btStatus, btSupported, btWrite, decodeStatus, savedSend, setStatusWorks, statusWorks, StepError, thaiReason } from "@/lib/print/bluetooth";
 import { renderBoothBill } from "@/lib/print/booth/render";
 import { boothTextParts } from "@/lib/print/booth/text";
 import type { Bill } from "@/lib/print/common";
@@ -69,7 +69,6 @@ export function PrintBill({ orderId, boothName, offline }: { orderId: string; bo
   const alive = useRef(true);
   const btnRef = useRef<HTMLButtonElement>(null);
   const lock = useRef(false); // one tap = one job, even for two taps in the same instant
-  const jobs = useRef(0);
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
   useEffect(() => {
     let live = true;
@@ -85,7 +84,6 @@ export function PrintBill({ orderId, boothName, offline }: { orderId: string; bo
   const printDirect = useCallback(() => {
     if (!sheet || bt.s === "busy" || lock.current) return;
     lock.current = true;
-    const no = ++jobs.current;
     setBt({ s: "busy", msg: "กำลังพิมพ์…" });
     const set = (v: { s: "idle" | "busy" | "sent" | "failed"; msg: string }) => { if (alive.current) setBt(v); };
     const o = savedSend();
@@ -96,9 +94,9 @@ export function PrintBill({ orderId, boothName, offline }: { orderId: string; bo
       const w = await btWrite(c, job.text, o, step);
       // only where the test page saw this printer answer: one short question about the paper, never longer than half a second, nothing is printed
       let paper: "ok" | "out" | "near" | null = null;
-      if (statusWorks()) { step("เช็กกระดาษ"); const r = await btStatus(c, 4, 500); if (r.bytes) { const d = decodeStatus(4, r.bytes[0]); paper = d.problem === "paper" ? "out" : d.problem === "nearend" ? "near" : "ok"; } }
+      if (statusWorks()) { step("เช็กกระดาษ"); const r = await btStatus(c, 4, 500); if (r.bytes) { const d = decodeStatus(4, r.bytes[0]); if (!d.valid || r.bytes.length !== 1) setStatusWorks(false); /* not a real answer: stop asking */ else paper = d.problem === "paper" ? "out" : d.problem === "nearend" ? "near" : "ok"; } }
       return { w, paper }; })
-      .then(({ w, paper }) => set(paper === "out" ? { s: "failed", msg: "กระดาษหมด ใส่กระดาษแล้วกดพิมพ์อีกครั้ง" } : { s: "sent", msg: `${paper === "ok" ? "พิมพ์สำเร็จ" : paper === "near" ? "พิมพ์สำเร็จ · กระดาษใกล้หมด เตรียมม้วนใหม่" : "ส่งไปเครื่องพิมพ์แล้ว"} (ครั้งที่ ${no} ของหน้านี้ · ${w.chunks} ก้อน ${w.bytes} ไบต์)` }))
+      .then(({ paper }) => set(paper === "out" ? { s: "failed", msg: "กระดาษหมด ใส่กระดาษแล้วกดพิมพ์อีกครั้ง" } : { s: "sent", msg: `${paper === "ok" ? "พิมพ์สำเร็จ" : paper === "near" ? "พิมพ์สำเร็จ · กระดาษใกล้หมด เตรียมม้วนใหม่" : "ส่งไปเครื่องพิมพ์แล้ว"}` }))
       .finally(() => { lock.current = false; })
       .catch((e) => set({ s: "failed", msg: `พิมพ์ไม่สำเร็จ ตอน: ${e instanceof StepError ? `${e.step.replace(/\s*\([^)]*\)/g, "")} — ${thaiReason(e)}` : thaiReason(e)} · เปิดเครื่องพิมพ์ให้พร้อมแล้วกดลองอีกครั้ง` }));
   }, [sheet, bt.s]);
@@ -130,8 +128,9 @@ export function PrintBill({ orderId, boothName, offline }: { orderId: string; bo
   }, [bt.s, bt.msg, direct]);
   const label = st === "drawing" ? "กำลังเตรียมบิล…" : st === "failed" ? "เตรียมบิลไม่สำเร็จ · ลองอีกครั้ง" : direct ? (bt.s === "busy" ? "กำลังพิมพ์…" : bt.s === "sent" ? "พิมพ์อีกครั้ง" : bt.s === "failed" ? "ลองพิมพ์อีกครั้ง" : "พิมพ์บิล") : "พิมพ์บิล";
   return (
-    <div className="mt-6 max-sm:mt-auto">
-      {toast && <div role="status" aria-live="polite" className="pointer-events-none fixed inset-x-0 top-4 z-[70] flex justify-center px-4"><span className="float-in inline-flex items-center gap-2 rounded-2xl bg-ink px-5 py-3 text-base font-bold text-paper shadow-lg"><IconCheck width={20} height={20} aria-hidden="true" />{toast}</span></div>}
+    <div className="relative mt-6 max-sm:mt-auto lg:mt-10">
+      {/* sits in the free space just above the button: never over the title, never over "ขายต่อ" */}
+      {toast && <div role="status" aria-live="polite" className="pointer-events-none absolute inset-x-0 bottom-full z-10 mb-1.5 flex justify-center"><span className="float-in inline-flex items-center gap-1.5 rounded-xl bg-ink px-3.5 py-1.5 text-sm font-bold text-paper shadow-md"><IconCheck width={16} height={16} aria-hidden="true" />{toast}</span></div>}
       <button ref={btnRef} type="button" className="btn btn-lg w-full whitespace-nowrap" onClick={press} disabled={st === "drawing" || (direct && bt.s === "busy")} aria-busy={st === "drawing" || bt.s === "busy"}>
         <IconPrint width={20} height={20} aria-hidden="true" />
         {label}

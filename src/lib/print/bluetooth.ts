@@ -35,7 +35,7 @@ export function saveSend(s: object) { try { localStorage.setItem(KEY, JSON.strin
 const st: { dev: Dev | null; ch: Char | null; notify: Char | null; name: string; found: string[] } = { dev: null, ch: null, notify: null, name: "", found: [] };
 /** Still connected to the printer? (false after it dropped the link) */
 export const btConnected = () => !!st.dev?.gatt?.connected;
-export const btInfo = () => ({ name: st.name, found: st.found, known: !!st.dev });
+export const btInfo = () => ({ name: st.name, found: st.found, known: !!st.dev, notify: st.notify?.uuid ?? "" });
 const short = (u: string) => (u.endsWith("-0000-1000-8000-00805f9b34fb") ? u.slice(4, 8) : u);
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const T_CONNECT = 15000, T_CHUNK = 8000;
@@ -143,12 +143,15 @@ export async function btStatus(c: Char, n: 1 | 2 | 3 | 4, ms = 600): Promise<{ b
     nf.removeEventListener?.("characteristicvaluechanged", on);
     try { await nf.stopNotifications?.(); } catch { /* link already gone */ }
   }
-  return got.length ? { bytes: got.slice(0, 4), why: "" } : { bytes: null, why: "เครื่องไม่ตอบสถานะ" };
+  return got.length ? { bytes: got.slice(0, 16), why: "" } : { bytes: null, why: "เครื่องไม่ตอบสถานะ" };
 }
 
-export type StatusRead = { ok: boolean; lines: string[]; problem: "paper" | "nearend" | "cover" | "error" | null };
+export type StatusRead = { valid: boolean; ok: boolean; lines: string[]; problem: "paper" | "nearend" | "cover" | "error" | null };
+/** A real DLE EOT answer: bit 0 = 0, bit 1 = 1, bit 4 = 1, bit 7 = 0. Anything else is not an answer to read (some printers send their own bytes, e.g. 0x31). */
+export const isStatusByte = (b: number) => (b & 0x93) === 0x12;
 /** What one status byte means (DLE EOT 1..4). Bits that are always 0 or 1 by the standard are not read. */
 export function decodeStatus(n: 1 | 2 | 3 | 4, b: number): StatusRead {
+  if (!isStatusByte(b)) return { valid: false, ok: false, lines: ["ตอบไม่ตรงมาตรฐาน อ่านความหมายไม่ได้"], problem: null };
   const lines: string[] = []; let problem: StatusRead["problem"] = null;
   const set = (m: number) => (b & m) !== 0;
   if (n === 1) { lines.push(set(0x08) ? "เครื่องออฟไลน์" : "เครื่องพร้อม (ออนไลน์)"); if (set(0x08)) problem = "error"; }
@@ -167,5 +170,5 @@ export function decodeStatus(n: 1 | 2 | 3 | 4, b: number): StatusRead {
     else if (set(0x0c)) { lines.push("กระดาษใกล้หมด"); problem = "nearend"; }
     else lines.push("มีกระดาษ");
   }
-  return { ok: !problem, lines, problem };
+  return { valid: true, ok: !problem, lines, problem };
 }

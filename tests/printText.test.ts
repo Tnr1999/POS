@@ -34,3 +34,17 @@ describe("printer status bytes (DLE EOT)", () => {
     expect(decodeStatus(1, 0x12).ok).toBe(true);
   });
 });
+
+import { isStatusByte } from "@/lib/print/bluetooth";
+describe("a printer that answers with its own byte", () => {
+  it("0x31 (the letter 1) is not a status answer and is never read as paper out", () => {
+    expect(isStatusByte(0x31)).toBe(false);
+    const d = decodeStatus(4, 0x31);
+    expect(d).toMatchObject({ valid: false, ok: false, problem: null });
+    for (const n of [1, 2, 3] as const) expect(decodeStatus(n, 0x31).problem).toBeNull();
+  });
+  it("proper answers still pass the check", () => {
+    for (const b of [0x12, 0x16, 0x1e, 0x72]) expect(isStatusByte(b)).toBe(true);
+    expect(isStatusByte(0x93)).toBe(false);
+  });
+});
