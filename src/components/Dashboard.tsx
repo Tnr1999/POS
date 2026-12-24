@@ -26,6 +26,24 @@ export function Dashboard({ r, period, showTable = false, aside, lead, chartAsid
   const methodTotal = r.byMethod.reduce((s, m) => s + m.total, 0) || 1;
   const methods = (r.byMethod.some((x) => x.method === "CARD" && x.total > 0) ? ["CASH", "PROMPTPAY", "CARD"] : ["CASH", "PROMPTPAY"]) as ("CASH" | "PROMPTPAY" | "CARD")[]; // no card row of ฿0
   const topMax = Math.max(1, ...r.top.map((t) => t.qty));
+  const pairTop = !chartAside && !aside; // with no side column the best sellers sit beside the chart (tablet and up)
+  const topPanel = (
+    <Panel title="เมนูขายดี" className={pairTop ? "" : "2xl:order-3"}>
+              <ol className="divide-y divide-line">
+                {r.top.map((t, i) => (
+                  <li key={t.name} className="flex items-center gap-3 py-2">
+                    <span className="num w-5 shrink-0 text-sm font-semibold text-ink-faint">{i + 1}</span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block leading-tight">{t.name}</span>
+                      <span className="mt-1.5 block h-1 overflow-hidden rounded-sm bg-paper-deep"><span className="block h-full rounded-sm bg-brand" style={{ width: `${(t.qty / topMax) * 100}%` }} /></span>
+                    </span>
+                    <span className="num text-sm text-ink-soft">{t.qty} ชิ้น</span>
+                    <span className="num display w-20 text-right">฿{baht(t.revenue)}</span>
+                  </li>
+                ))}
+              </ol>
+            </Panel>
+  );
   return (
     <div className="space-y-3 md:space-y-4">
       <section className="grid grid-cols-2 gap-3 lg:grid-cols-4 md:gap-4" aria-label="ภาพรวม">
@@ -65,27 +83,20 @@ export function Dashboard({ r, period, showTable = false, aside, lead, chartAsid
               </Panel>
               {chartAside}
             </div>
+          ) : pairTop ? (
+            <div className="grid items-start gap-3 md:gap-4 lg:col-span-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)]">
+              <Panel title={r.singleDay ? "ยอดขายรายชั่วโมง" : "ยอดขายรายวัน"}>
+                <SalesChart series={r.series} hourly={r.singleDay} from={r.from} to={r.to} />
+              </Panel>
+              {topPanel}
+            </div>
           ) : (
           <Panel title={r.singleDay ? "ยอดขายรายชั่วโมง" : "ยอดขายรายวัน"} className={`${aside ? "xl:col-span-2" : "lg:col-span-2"} 2xl:order-1 2xl:col-span-1`}>
             <SalesChart series={r.series} hourly={r.singleDay} from={r.from} to={r.to} />
           </Panel>
           )}
 
-            <Panel title="เมนูขายดี" className="2xl:order-3">
-              <ol className="divide-y divide-line">
-                {r.top.map((t, i) => (
-                  <li key={t.name} className="flex items-center gap-3 py-2">
-                    <span className="num w-5 shrink-0 text-sm font-semibold text-ink-faint">{i + 1}</span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block leading-tight">{t.name}</span>
-                      <span className="mt-1.5 block h-1 overflow-hidden rounded-sm bg-paper-deep"><span className="block h-full rounded-sm bg-brand" style={{ width: `${(t.qty / topMax) * 100}%` }} /></span>
-                    </span>
-                    <span className="num text-sm text-ink-soft">{t.qty} ชิ้น</span>
-                    <span className="num display w-20 text-right">฿{baht(t.revenue)}</span>
-                  </li>
-                ))}
-              </ol>
-            </Panel>
+            {!pairTop && topPanel}
 
             <Panel title="ช่องทางชำระเงิน" className="2xl:order-2">
               <div className="mb-3 flex h-2.5 overflow-hidden rounded-full bg-paper-deep" aria-hidden="true">

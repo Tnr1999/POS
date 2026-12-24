@@ -30,7 +30,7 @@ export default async function ReceiptPage({ params, searchParams }: { params: Pr
   const hasService = (order.serviceAmount ?? 0) > 0;
 
   return (
-    <main data-area={order.booth ? "event" : "shop"} className="flex min-h-dvh flex-col justify-center gap-5 bg-paper-deep px-4 py-6 print:block print:bg-white print:p-0">
+    <main data-area={order.booth ? "event" : "shop"} className="flex min-h-dvh flex-col justify-center gap-5 bg-paper px-4 py-6 print:block print:bg-white print:p-0">
       {/* thermal paper: no margins, exactly 80 mm wide */}
       <style>{"@page{size:80mm auto;margin:0}"}</style>
       {/* 80 mm thermal paper: literal black on white, never themed */}

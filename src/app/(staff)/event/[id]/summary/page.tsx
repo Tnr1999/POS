@@ -30,7 +30,7 @@ export default async function BoothSummary({ params }: { params: Promise<{ id: s
       <AutoRefresh v={v} url={`/api/live/report/event?booth=${encodeURIComponent(id)}`} intervalMs={15000} />
       <RememberBooth id={booth.id} name={booth.name} />
       <PageHeader quiet title={`สรุปยอดวันนี้ · ${booth.name}`} hint={`สรุปยอดขายประจำวัน · ${today}`} />
-      <div className="mt-4"><Dashboard r={r} period="วันนี้" aside={
+      <div className="mt-1 topnav:-mt-3"><Dashboard r={r} period="วันนี้" aside={
 <BoothClosePanel
         boothId={id}
         cashSales={cashSales}

@@ -100,7 +100,7 @@ function TopInfo({ me }: { me: string }) {
 function TopBar({ title, me }: { title: string; me: string }) {
   const info = useInfo();
   return (
-    <div className="no-print flex h-14 items-center gap-3 px-4 sm:px-6 lg:h-[4.5rem] lg:px-7 wide:sticky wide:top-0 wide:z-20 wide:border-b wide:border-line wide:bg-slip">
+    <div className="no-print flex h-14 items-center gap-3 px-4 sm:px-6 lg:h-[4.5rem] lg:px-7 topnav:h-[3.75rem] wide:sticky wide:top-0 wide:z-20 wide:border-b wide:border-line wide:bg-slip">
       <p role="presentation" className="mr-auto min-w-0 truncate text-[1.375rem] font-bold leading-[1.4] lg:text-[1.625rem]">{title}</p>
       <span className="num hidden whitespace-nowrap text-sm text-ink-soft sm:inline topnav:!hidden">{info.date}</span>
       <span className="hidden whitespace-nowrap text-sm text-ink-soft sm:inline topnav:!hidden">{me}{info.device}</span>
@@ -140,7 +140,8 @@ export function AreaShell({ area, role, shopName, userName, switchable = false, 
 
       {/* tablet: top menu bar */}
       <header className="no-print sticky top-0 z-30 hidden h-16 items-center gap-3 border-b border-line bg-slip px-4 topnav:flex">
-        <span className="flex shrink-0 items-center gap-2 pr-1"><span className="grid h-8 w-8 place-items-center rounded-[10px] bg-brand text-onbrand" aria-hidden="true">{area === "event" ? <IconTent width={18} height={18} /> : <IconStore width={18} height={18} />}</span><span className="whitespace-nowrap text-[0.9375rem] font-bold">{AREA_SHORT[area]}</span></span>
+        <span className={`shrink-0 items-center gap-2 pr-1 ${area === "event" && /^\/event\/[^/]+$/.test(path) ? "hidden" : "flex"}`}><span className="grid h-8 w-8 place-items-center rounded-[10px] bg-brand text-onbrand" aria-hidden="true">{area === "event" ? <IconTent width={18} height={18} /> : <IconStore width={18} height={18} />}</span><span className="whitespace-nowrap text-[0.9375rem] font-bold">{AREA_SHORT[area]}</span></span>
+        {area === "event" && <span id="topnav-lead" className="flex shrink-0 empty:hidden" />}
         <nav className="hscroll flex min-w-0 flex-1 items-center gap-1 overflow-x-auto" aria-label="เมนูหลัก">
           {items.map((i) => {
             const on = i.active(path);

@@ -126,19 +126,22 @@ export function CheckoutSheet({ order: opened, latest, shop, onClose, onPaid, do
   if (done) {
     return (
       <Sheet open onClose={onClose} title="ปิดบิลเรียบร้อย" page bare>
-        <div className="flex h-full min-h-0 flex-col items-center justify-center gap-3 overflow-y-auto px-4 py-8 text-center">
+        <div className="flex h-full min-h-0 flex-col items-center justify-center gap-3 overflow-y-auto px-4 py-8 text-center lg:h-auto lg:justify-start lg:pb-8 lg:pt-[22vh]">
           <span className="check-pop grid h-[4.5rem] w-[4.5rem] place-items-center rounded-full bg-herb-wash text-herb"><IconCheck width={32} height={32} aria-hidden="true" /></span>
           <p className="text-[1.375rem] font-semibold text-ink-soft">ปิดบิลเรียบร้อย</p>
           <p className="num whitespace-nowrap text-[3.75rem] font-bold leading-none tracking-[-0.02em] sm:text-[4.5rem]">฿{baht(done.total)}</p>
           {done.already ? (
             <p role="status" className="max-w-[22rem] rounded-xl bg-mustard-wash px-3 py-2.5 text-sm font-semibold leading-[1.5] text-mustard">บิลนี้ถูกปิดไปแล้วจากอีกเครื่อง ยอดข้างบนคือยอดที่ปิดจริง วิธีจ่ายดูที่ใบเสร็จ</p>
           ) : done.paid.length > 1 ? (
-            <ul className={`mt-1 w-full max-w-[22rem] divide-y divide-line rounded-[14px] bg-slip text-left ${EDGE}`} aria-label="จ่ายด้วย">
+            <ul className={`mt-1 w-full max-w-[22rem] divide-y divide-line rounded-[14px] bg-slip px-2 text-left ${EDGE}`} aria-label="จ่ายด้วย">
               {done.paid.map((p) => (
-                <li key={p.method} className="flex min-h-12 items-center gap-2.5 px-4 text-base font-semibold">
-                  <span className={p.method === "CASH" ? "text-mustard" : "text-info"}>{p.method === "CASH" ? <PayIconCash /> : <IconQr width={20} height={20} aria-hidden="true" />}</span>
-                  <span className="flex-1">{p.method === "CASH" ? "เงินสด" : "เงินโอน"}</span>
-                  <span className="num whitespace-nowrap font-bold">฿{baht(p.amount)}</span>
+                <li key={p.method} className="flex min-h-14 items-center gap-2.5 px-2">
+                  <span className={`num inline-flex min-h-9 items-center gap-2 whitespace-nowrap rounded-xl px-3 text-base font-bold ${p.method === "CASH" ? "bg-mustard-wash text-mustard" : "bg-info-wash text-info"}`}>
+                    {p.method === "CASH" ? <PayIconCash /> : <IconQr width={20} height={20} aria-hidden="true" />}
+                    {p.method === "CASH" ? "เงินสด" : "เงินโอน"}
+                  </span>
+                  <span className="flex-1" />
+                  <span className="num whitespace-nowrap text-lg font-bold">฿{baht(p.amount)}</span>
                 </li>
               ))}
             </ul>
@@ -153,7 +156,7 @@ export function CheckoutSheet({ order: opened, latest, shop, onClose, onPaid, do
             </ul>
           )}
         </div>
-        <div className="mx-auto flex w-full max-w-[26.25rem] gap-2.5 px-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] max-lg:fixed max-lg:inset-x-0 max-lg:bottom-0 max-lg:max-w-none lg:-mt-24 lg:mb-24">
+        <div className="mx-auto flex w-full max-w-[26.25rem] gap-2.5 px-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] max-lg:fixed max-lg:inset-x-0 max-lg:bottom-0 max-lg:max-w-none">
           <a className="btn btn-lg flex-1 whitespace-nowrap" href={`/receipt/${done.orderId}?print=1`} target="_blank" rel="noopener"><IconPrint width={20} height={20} aria-hidden="true" /> พิมพ์ใบเสร็จ</a>
           <button className="btn btn-lg flex-1 whitespace-nowrap !bg-paper-deep" onClick={() => { if (Date.now() - doneAt.current > 700) onClose(); }} autoFocus>{doneLabel}</button>
         </div>

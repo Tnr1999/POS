@@ -18,7 +18,7 @@ export default async function ShopClosePage() {
   return (
     <PageContainer width="report">
       <h1 className="sr-only">ปิดร้าน</h1>
-      <div className="mt-4">
+      <div className="mt-1 topnav:-mt-3">
         <Dashboard r={r} period="วันนี้" showTable
           lead={<ShopCloseBills bills={bills} />}
           aside={<ShopClosePanel

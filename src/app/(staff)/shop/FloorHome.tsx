@@ -36,23 +36,23 @@ export function FloorHome({ initial }: { initial: Initial }) {
 
         <div className="space-y-4">
           {data.tables.length > 0 && (
-            <div className="flex items-start justify-between gap-3">
-            <ul className="num flex min-w-0 flex-wrap gap-2 text-xs font-semibold" aria-label="สรุปโต๊ะ">
-              <li className="rounded-lg bg-paper-deep px-2.5 py-1 text-ink-soft">ว่าง {free}</li>
-              <li className="rounded-lg bg-accent-wash px-2.5 py-1 text-brand">มีบิล {data.tables.length - free}</li>
-              {ready > 0 && <li className="rounded-lg bg-herb-wash px-2.5 py-1 text-ok">รอเสิร์ฟ {ready}</li>}
-              {late > 0 && <li className="rounded-lg bg-chili-wash px-2.5 py-1 text-chili-deep">รอนาน {late}</li>}
+            <div className="flex flex-nowrap items-start justify-between gap-2">
+            <ul className="num flex min-w-0 flex-wrap gap-1.5 text-xs font-semibold sm:gap-2" aria-label="สรุปโต๊ะ">
+              <li className="rounded-lg bg-paper-deep px-2 py-1 sm:px-2.5 text-ink-soft">ว่าง {free}</li>
+              <li className="rounded-lg bg-accent-wash px-2 py-1 sm:px-2.5 text-brand">มีบิล {data.tables.length - free}</li>
+              {ready > 0 && <li className="rounded-lg bg-herb-wash px-2 py-1 sm:px-2.5 text-ok">รอเสิร์ฟ {ready}</li>}
+              {late > 0 && <li className="rounded-lg bg-chili-wash px-2 py-1 sm:px-2.5 text-chili-deep">รอนาน {late}</li>}
             </ul>
-            <Link href="/shop?takeaway=1" className="btn btn-sm shrink-0 whitespace-nowrap lg:!hidden">+ กลับบ้าน</Link>
+            <Link href="/shop?takeaway=1" className="btn btn-sm shrink-0 whitespace-nowrap !px-3 lg:!hidden">+ กลับบ้าน</Link>
             </div>
           )}
           <ServeQueue orders={data.orders} refresh={refresh} />
 
-          <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_24rem]">
+          <div className="grid items-start gap-4 wide:grid-cols-[minmax(0,1fr)_24rem]">
             {data.tables.length === 0 ? (
               <p className="card border-dashed px-4 py-10 text-center text-ink-faint">ยังไม่มีโต๊ะ เจ้าของร้านเพิ่มได้ที่ จัดการ → โต๊ะและ QR</p>
             ) : (
-              <TableList tables={data.tables} orders={data.orders} onPick={(t, o) => router.push(o ? `/shop?order=${o.id}` : `/shop?table=${t.id}`)} />
+              <TableList className="topnav:!grid-cols-4" tables={data.tables} orders={data.orders} onPick={(t, o) => router.push(o ? `/shop?order=${o.id}` : `/shop?table=${t.id}`)} />
             )}
 
             <section aria-label="กลับบ้าน" className={`card p-4 md:p-5 ${takeaway.length === 0 ? "hidden lg:block" : ""}`}>

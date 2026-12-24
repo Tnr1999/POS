@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { createPortal } from "react-dom";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, useTransition } from "react";
 import { useNow } from "@/lib/useNow";
 import { QrSvg } from "@/components/QrSvg";
@@ -95,6 +96,8 @@ export function BoothPos({ initial, shop, sellerName, staffDeviceNo, takenDevice
   useEffect(() => { const on = () => { setBills(true); urlBills(true); }; const off = () => { setBills(false); urlBills(false); }; window.addEventListener("pos-open-bills", on); window.addEventListener("pos-close-bills", off); return () => { window.removeEventListener("pos-open-bills", on); window.removeEventListener("pos-close-bills", off); }; }, []); // the menu's "บิล" opens the list here without loading a page (works with no signal)
   const closeBills = () => { setBills(false); urlBills(false); };
   const [done, setDone] = useState<Done | null>(null);
+  const [slot, setSlot] = useState<HTMLElement | null>(null); // the booth name lives in the top menu bar on tablets
+  useEffect(() => { const t = setTimeout(() => setSlot(document.getElementById("topnav-lead")), 0); return () => clearTimeout(t); }, []);
   const [cleared, setCleared] = useState<Cart | null>(null); // the cart just cleared, so one tap brings it back
   const [cartLoaded, setCartLoaded] = useState(false);
   // The cart survives going to another screen (summary, bills page, a reload): kept for this tab only, per booth.
@@ -291,14 +294,18 @@ export function BoothPos({ initial, shop, sellerName, staffDeviceNo, takenDevice
       <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_min(21.25rem,40vw)] 2xl:grid-cols-[minmax(0,1fr)_clamp(340px,22vw,420px)]" style={boothStyle(data.booth.prefix)}>
         <section className="flex min-w-0 flex-col px-4 pb-[calc(var(--nav-h)+6rem)] pt-3 lg:min-h-[calc(100dvh-var(--topnav-h))] lg:px-6 lg:pb-0 short:pb-24 short:pt-2">
           <div className="mt-1 lg:flex lg:items-start lg:gap-3">
+          {slot && createPortal(
+            <Link href="/event?pick=1" className="inline-flex h-11 max-w-[22rem] items-center gap-2.5 rounded-xl bg-paper-deep px-4 text-[0.9375rem] font-bold" aria-label={`บูธ ${data.booth.name} เปลี่ยนบูธ`}>
+              <i className="bg-booth h-2.5 w-2.5 shrink-0 rounded-full" aria-hidden="true" /><span className="truncate">{data.booth.name}</span><span aria-hidden="true" className="text-ink-soft">▾</span>
+            </Link>, slot)}
           <header className="lg:max-w-[13rem] lg:shrink-0 xl:max-w-[24rem]">
             <div className="flex items-center gap-2">
               <h1 className="sr-only">{data.booth.name}</h1>
-              <Link href="/event?pick=1" className="btn min-w-0 flex-1 !min-h-12 !justify-start !rounded-2xl !px-4 lg:max-w-[22.5rem] lg:!min-h-14 lg:!bg-paper-deep lg:!shadow-none" aria-label={`บูธ ${data.booth.name} เปลี่ยนบูธ`}><span className="flex min-w-0 items-center gap-2.5"><i className="bg-booth h-2.5 w-2.5 shrink-0 rounded-full" aria-hidden="true" /><span className="truncate font-semibold">{data.booth.name}</span><span aria-hidden="true">▾</span></span></Link>
+              <Link href="/event?pick=1" className="btn min-w-0 flex-1 topnav:!hidden !min-h-12 !justify-start !rounded-2xl !px-4 lg:max-w-[22.5rem] lg:!min-h-14 lg:!bg-paper-deep lg:!shadow-none" aria-label={`บูธ ${data.booth.name} เปลี่ยนบูธ`}><span className="flex min-w-0 items-center gap-2.5"><i className="bg-booth h-2.5 w-2.5 shrink-0 rounded-full" aria-hidden="true" /><span className="truncate font-semibold">{data.booth.name}</span><span aria-hidden="true">▾</span></span></Link>
               <p className="ml-auto shrink-0 text-right leading-tight lg:hidden"><span className="block text-xs text-ink-soft">{offline.online ? "คิวถัดไป" : "คิวถัดไป (เก่า)"}</span><span className="num display block text-2xl font-bold">{data.nextQueue}</span></p>
             </div>
             <div className="num mt-1.5 flex flex-wrap items-center gap-x-3 text-[0.8125rem] leading-5 text-ink-soft" suppressHydrationWarning>
-              <span className="max-sm:hidden">{shopClock(now)}</span>
+              <span className="max-sm:hidden topnav:!hidden">{shopClock(now)}</span>
               <span className="whitespace-nowrap">ยอดวันนี้ <strong className="text-ink">฿{baht(data.today.total)}</strong> · {data.today.bills} บิล</span>
               {sellerName && (
                 <span className="inline-flex items-center gap-2">ผู้ขาย: <strong className="text-ink">{sellerName}</strong>{offline.deviceNo !== null && <span className="rounded-md bg-paper-deep px-1.5 text-xs font-semibold">เครื่อง {offline.deviceNo}</span>}
@@ -784,7 +791,7 @@ function PaySheet({ unsettled, onPending, onDiscard, initialMode, issues, boothI
       <label htmlFor="discount" className="whitespace-nowrap text-[0.9375rem] font-semibold">ส่วนลด</label>
       <div className={`flex min-h-11 min-w-0 flex-1 items-center justify-end gap-1 rounded-[10px] bg-slip px-3 text-[1.375rem] font-bold ${target === "discount" ? "shadow-[inset_0_0_0_2px_var(--color-brand)]" : ""}`}>
         <span aria-hidden="true">฿</span>
-        <input id="discount" className="num w-full min-w-0 bg-transparent text-right !outline-none" inputMode="none" onFocus={() => setFocused("discount")} placeholder="พิมพ์ยอดส่วนลด" value={discountText} onChange={(e) => setDiscountText(e.target.value)} aria-invalid={parseBaht(discountText || "0") === null} />
+        <input id="discount" className="num w-full min-w-0 bg-transparent text-right !outline-none placeholder:text-[0.9375rem] placeholder:font-medium" inputMode="none" onFocus={() => setFocused("discount")} placeholder="ยอดส่วนลด"  value={discountText} onChange={(e) => setDiscountText(e.target.value)} aria-invalid={parseBaht(discountText || "0") === null} />
       </div>
       <button type="button" className="min-h-11 whitespace-nowrap px-2 text-sm font-semibold text-accent-deep" onClick={() => { setDiscountText(""); setDiscountOpen(false); setFocused("received"); }}>เอาออก</button>
     </div>

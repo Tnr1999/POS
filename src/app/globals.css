@@ -152,6 +152,9 @@ body { min-height: 100dvh; overscroll-behavior-y: none; -webkit-tap-highlight-co
 /* in the base layer so utilities such as text-brand still win on buttons */
 @layer base {
   button, input, select, textarea { font: inherit; color: inherit; }
+  /* a paragraph never ends on one stranded word; short headings balance their lines */
+  p, dd, li, small { text-wrap: pretty; }
+  h1, h2, h3 { text-wrap: balance; }
   /* iOS Safari zooms the page when a focused field is under 16px, so fields never inherit a smaller size (a bigger utility like text-3xl still wins). */
   input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"]), select, textarea { font-size: 1rem; }
 }
@@ -177,7 +180,7 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 600; line-height: 1.
 
 /* ---------- buttons ---------- */
 .btn {
-  display: inline-flex; align-items: center; justify-content: center; gap: .5rem;
+  display: inline-flex; align-items: center; justify-content: center; gap: .5rem; white-space: nowrap;
   min-height: 3.5rem; padding: 0 1.25rem; border-radius: var(--r-ctl);
   border: 1.5px solid var(--color-edge); background: var(--color-slip); color: var(--color-ink);
   font-family: var(--font-display); font-weight: 600; font-size: 1rem; line-height: 1.45;
