@@ -336,6 +336,7 @@ export function BoothPos({ initial, shop, sellerName, staffDeviceNo, takenDevice
         <PaySheet
           key={paying}
           unsettled={unsettled}
+          onPending={savePending}
           initialMode={payMode}
           boothId={data.booth.id}
           boothName={data.booth.name}
@@ -534,11 +535,11 @@ function DoneScreen({ done, onNext, deviceNo }: { done: Done; onNext: () => void
   );
 }
 
-function PaySheet({ unsettled, onDiscard, initialMode, issues, boothId, boothName, deviceNo, setDeviceNo, takenDeviceNos, lines, bill, subtotal, shop, onClose, onSold, onFail, saveOffline }: {
+function PaySheet({ unsettled, onPending, onDiscard, initialMode, issues, boothId, boothName, deviceNo, setDeviceNo, takenDeviceNos, lines, bill, subtotal, shop, onClose, onSold, onFail, saveOffline }: {
   unsettled: { current: { fp: string; id: string; snap: { lines: { menuItemId: string; qty: number; picks: Pick[]; unit: number }[]; bill: { key: string; name: string; qty: number; sum: number }[]; subtotal: number } } | null };
   deviceNo: number | null; setDeviceNo: (n: number) => void; takenDeviceNos: number[];
   saveOffline: (sale: Omit<OfflineSale, "ticket" | "state" | "boothId">, device: number, day: string) => string | null;
-  onDiscard: (submissionId: string) => void; initialMode: "CASH" | "PROMPTPAY" | "SPLIT"; issues: string[]; boothId: string; boothName: string; lines: { menuItemId: string; qty: number; picks: Pick[]; unit: number }[]; subtotal: number; shop: ShopPay;
+  onPending: () => void; onDiscard: (submissionId: string) => void; initialMode: "CASH" | "PROMPTPAY" | "SPLIT"; issues: string[]; boothId: string; boothName: string; lines: { menuItemId: string; qty: number; picks: Pick[]; unit: number }[]; subtotal: number; shop: ShopPay;
   bill: { key: string; name: string; qty: number; sum: number }[];
   onClose: () => void; onSold: (r: Done, submissionId: string) => Promise<void>; onFail: () => Promise<void>;
 }) {
@@ -628,6 +629,7 @@ function PaySheet({ unsettled, onDiscard, initialMode, issues, boothId, boothNam
       if (r === null) {
         setMaybeSent(true);
         unsettled.current = { fp, id: submissionId, snap: { lines, bill, subtotal } };
+        onPending(); // remember it with the cart now: the sheet may be left by any route
         // Offline: keep the sale on this device. Goods are handed over now; the real queue number comes when it is sent.
         const cashChange = !split && method === "CASH" ? Math.max(0, (received ?? t.total) - t.total) : split ? parts.reduce((s, p) => s + (p.method === "CASH" ? Math.max(0, (p.received ?? p.amount) - p.amount) : 0), 0) : 0;
         const day = new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 10);
