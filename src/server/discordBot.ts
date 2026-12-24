@@ -1,7 +1,7 @@
 import "server-only";
 import { prisma } from "./db";
 import { salesReport, todayInShop } from "./reports";
-import { COMMANDS, OWNER_ROLE, ROLES, ROOMS, overwritesFor, salesText, stockText, type RoomKind } from "@/lib/discordBot";
+import { CATEGORIES, COMMANDS, OWNER_ROLE, normName, roomForChannel, ROLES, ROOMS, overwritesFor, salesText, stockText, type RoomKind } from "@/lib/discordBot";
 import { LOW_STOCK } from "@/lib/stock";
 
 /**
@@ -28,10 +28,10 @@ async function rest<T>(method: string, path: string, body?: unknown): Promise<T>
 }
 
 type Role = { id: string; name: string };
-type Channel = { id: string; name: string; type: number };
+type Channel = { id: string; name: string; type: number; parent_id?: string | null };
 type Hook = { id: string; name: string; token?: string };
 
-/** Make the rooms and roles. Only adds what is missing: nothing existing is renamed, edited or deleted, so pressing it again changes nothing. */
+/** Make the rooms and roles. Adds what is missing; a room made by an earlier version (plain name) is renamed and moved into its group, never duplicated or deleted, so pressing it again changes nothing. Webhooks belong to the room, so they keep working through a rename. */
 export async function setupGuild(): Promise<{ made: string[]; had: string[] }> {
   const guild = env("DISCORD_GUILD_ID");
   const made: string[] = [], had: string[] = [];
@@ -44,12 +44,26 @@ export async function setupGuild(): Promise<{ made: string[]; had: string[] }> {
     made.push(`Role ${name}`);
   }
   const channels = await rest<Channel[]>("GET", `/guilds/${guild}/channels`);
+  // Groups (categories) carry no permission rules of their own: every room keeps its own, so a group never lets anyone see more.
+  const groupIds: Record<string, string> = {};
+  for (const [key, name] of Object.entries(CATEGORIES)) {
+    let g = channels.find((c) => c.type === 4 && normName(c.name) === name);
+    if (g) had.push(`หมวด ${name}`);
+    else { g = await rest<Channel>("POST", `/guilds/${guild}/channels`, { name, type: 4 }); made.push(`หมวด ${name}`); }
+    groupIds[key] = g.id;
+  }
   for (const room of ROOMS) {
-    let ch = channels.find((c) => c.type === 0 && c.name === room.name);
-    if (ch) had.push(`ห้อง ${room.name}`);
-    else {
+    const mine = channels.filter((c) => c.type === 0 && roomForChannel(c.name)?.kind === room.kind);
+    let ch = mine.find((c) => normName(c.name) === normName(room.name)) ?? mine[0]; // the new name first, else the one an earlier version made
+    if (ch) {
+      const patch: Record<string, string> = {};
+      if (normName(ch.name) !== normName(room.name)) patch.name = room.name;
+      if (ch.parent_id !== groupIds[room.category]) patch.parent_id = groupIds[room.category];
+      if (Object.keys(patch).length > 0) { await rest("PATCH", `/channels/${ch.id}`, patch); made.push(`ห้อง ${room.name} (ปรับชื่อ/หมวด)`); }
+      else had.push(`ห้อง ${room.name}`);
+    } else {
       ch = await rest<Channel>("POST", `/guilds/${guild}/channels`, {
-        name: room.name, type: 0, topic: room.topic, permission_overwrites: overwritesFor(room, roleIds, guild, env("DISCORD_APPLICATION_ID")),
+        name: room.name, type: 0, topic: room.topic, parent_id: groupIds[room.category], permission_overwrites: overwritesFor(room, roleIds, guild, env("DISCORD_APPLICATION_ID")),
       });
       made.push(`ห้อง ${room.name}`);
     }
@@ -74,7 +88,7 @@ export async function resolveWebhook(kind: RoomKind): Promise<string | undefined
   let url: string | null = null;
   try {
     const room = ROOMS.find((r) => r.kind === kind)!;
-    const ch = (await rest<Channel[]>("GET", `/guilds/${env("DISCORD_GUILD_ID")}/channels`)).find((x) => x.type === 0 && x.name === room.name);
+    const ch = (await rest<Channel[]>("GET", `/guilds/${env("DISCORD_GUILD_ID")}/channels`)).find((x) => x.type === 0 && roomForChannel(x.name)?.kind === room.kind);
     const h = ch ? (await rest<Hook[]>("GET", `/channels/${ch.id}/webhooks`)).find((x) => x.name === "POS" && x.token) : undefined;
     if (ch && h) url = `${API()}/webhooks/${h.id}/${h.token}`;
   } catch { /* not found now: try again later */ }

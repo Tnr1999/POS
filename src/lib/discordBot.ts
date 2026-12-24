@@ -5,14 +5,17 @@ import { baht } from "@/lib/money";
 export type RoomKind = "ALERT" | "SUMMARY" | "BOOTH" | "SHOP" | "SLIP" | "KITCHEN" | "BAR";
 export const OWNER_ROLE = "เจ้าของ";
 export const ROLES = [OWNER_ROLE, "ผู้จัดการ", "พนักงานขาย", "ครัว", "บาร์"] as const;
-export const ROOMS: { kind: RoomKind; name: string; topic: string; roles: readonly string[] }[] = [
-  { kind: "ALERT", name: "เตือนด่วน", topic: "ยกเลิกบิล เงินสดไม่ตรง ของใกล้หมด", roles: [OWNER_ROLE, "ผู้จัดการ"] },
-  { kind: "SUMMARY", name: "สรุปยอด", topic: "สรุปปิดยอดบูธและร้าน", roles: [OWNER_ROLE] },
-  { kind: "BOOTH", name: "ขายบูธ", topic: "บิลที่ขายที่บูธ", roles: [OWNER_ROLE, "ผู้จัดการ"] },
-  { kind: "SHOP", name: "ขายร้าน", topic: "บิลที่ขายที่ร้าน", roles: [OWNER_ROLE, "ผู้จัดการ"] },
-  { kind: "SLIP", name: "สลิป", topic: "ถ่ายสลิปโอนส่งที่นี่", roles: [OWNER_ROLE, "ผู้จัดการ", "พนักงานขาย"] },
-  { kind: "KITCHEN", name: "kitchen", topic: "ออเดอร์เข้าครัว", roles: [OWNER_ROLE, "ครัว"] },
-  { kind: "BAR", name: "bar", topic: "ออเดอร์เข้าบาร์", roles: [OWNER_ROLE, "บาร์"] },
+export type Category = "OWNER" | "SALES" | "BACK";
+/** Rooms sit in three groups. Names carry an icon; `legacy` are the plain names earlier versions made, so pressing the setup button renames them instead of making twins. */
+export const CATEGORIES: Record<Category, string> = { OWNER: "สำหรับเจ้าของ", SALES: "ยอดขาย", BACK: "หลังร้าน" };
+export const ROOMS: { kind: RoomKind; name: string; legacy: readonly string[]; category: Category; topic: string; roles: readonly string[] }[] = [
+  { kind: "ALERT", name: "🚨┃เตือนด่วน", legacy: ["เตือนด่วน"], category: "OWNER", topic: "ยกเลิกบิล เงินสดไม่ตรง ของใกล้หมด", roles: [OWNER_ROLE, "ผู้จัดการ"] },
+  { kind: "SUMMARY", name: "📊┃สรุปยอด", legacy: ["สรุปยอด"], category: "OWNER", topic: "สรุปปิดยอดบูธและร้าน", roles: [OWNER_ROLE] },
+  { kind: "BOOTH", name: "🍻┃ขายบูธ", legacy: ["ขายบูธ"], category: "SALES", topic: "บิลที่ขายที่บูธ", roles: [OWNER_ROLE, "ผู้จัดการ"] },
+  { kind: "SHOP", name: "🍽️┃ขายร้าน", legacy: ["ขายร้าน"], category: "SALES", topic: "บิลที่ขายที่ร้าน", roles: [OWNER_ROLE, "ผู้จัดการ"] },
+  { kind: "SLIP", name: "🧾┃สลิป", legacy: ["สลิป"], category: "SALES", topic: "ถ่ายสลิปโอนส่งที่นี่", roles: [OWNER_ROLE, "ผู้จัดการ", "พนักงานขาย"] },
+  { kind: "KITCHEN", name: "🍳┃ครัว", legacy: ["kitchen"], category: "BACK", topic: "ออเดอร์เข้าครัว", roles: [OWNER_ROLE, "ครัว"] },
+  { kind: "BAR", name: "🍸┃บาร์", legacy: ["bar"], category: "BACK", topic: "ออเดอร์เข้าบาร์", roles: [OWNER_ROLE, "บาร์"] },
 ];
 
 const VIEW = 1 << 10, SEND = 1 << 11, HISTORY = 1 << 16, WEBHOOKS = 1 << 29;
@@ -59,4 +62,14 @@ export function stockText(rows: { name: string; stock: number; where: string | n
   let n = 0;
   for (const l of lines) { if ((out + l).length > 1850) break; out += l + "\n"; n++; }
   return n < lines.length ? `${out}…และอีก ${lines.length - n} รายการ` : out.trimEnd();
+}
+
+/** Names as Discord may hand them back: no emoji variation marks, no stray spaces. */
+export const normName = (s: string) => s.replace(/\uFE0F/g, "").trim();
+/** The part after the icon bar: "🍻┃ขายบูธ" -> "ขายบูธ". */
+const baseName = (s: string) => normName(s).split("┃").pop()!.trim();
+/** Which room (if any) a channel name belongs to: its current name, its icon-less form, or a name an earlier version made. */
+export function roomForChannel(name: string): (typeof ROOMS)[number] | undefined {
+  const base = baseName(name);
+  return ROOMS.find((r) => normName(r.name) === normName(name) || baseName(r.name) === base || r.legacy.includes(base));
 }
