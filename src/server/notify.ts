@@ -3,6 +3,7 @@ import { after } from "next/server";
 import { prisma } from "./db";
 import { addDays, dayStart, todayInShop } from "./reports";
 import { orderContent, orderEmbed, cashOffMessage, closeMessage, crossings, lowStockMessage, paidMessage, sendDiscord, voidMessage } from "@/lib/discord";
+import { resolveWebhook } from "./discordBot";
 import { LOW_STOCK } from "@/lib/stock";
 
 /**
@@ -15,7 +16,8 @@ import { LOW_STOCK } from "@/lib/stock";
  *   DISCORD_WEBHOOK_ALERT   urgent only: cancelled/refunded bills (with who), cash that does not match, drinks running low or out
  *                           (if not set, cancellations still go to the sales room as before)
  */
-const hook = (k: "BOOTH" | "SHOP" | "SUMMARY" | "ALERT" | "KITCHEN" | "BAR") => process.env[`DISCORD_WEBHOOK_${k}`] || undefined;
+/** A link in the environment wins; otherwise the bot finds the room's own link (after "ตั้งห้อง Discord" in settings). */
+const hook = (k: "BOOTH" | "SHOP" | "SUMMARY" | "ALERT" | "KITCHEN" | "BAR") => resolveWebhook(k);
 
 function later(job: () => Promise<void>) {
   try {
@@ -41,7 +43,7 @@ async function orderInfo(orderId: string) {
 
 /** A restaurant order was just placed (by staff or by the customer's QR): one message per room for the dishes of THIS submission. Not for a retry that found it already placed. */
 export function notifyOrdered(orderId: string, submissionId: string, duplicate: boolean) {
-  if (duplicate || (!hook("KITCHEN") && !hook("BAR"))) return;
+  if (duplicate) return;
   later(async () => {
     const o = await prisma.order.findUnique({ where: { id: orderId }, select: { no: true, type: true, note: true, table: { select: { name: true } } } });
     const items = await prisma.orderItem.findMany({
@@ -54,7 +56,7 @@ export function notifyOrdered(orderId: string, submissionId: string, duplicate: 
     for (const st of ["KITCHEN", "BAR"] as const) {
       const mine = items.filter((i) => (i.menuItem?.station ?? i.menuItem?.category?.station ?? "KITCHEN") === st);
       if (mine.length === 0) continue;
-      await sendDiscord(hook(st), orderContent(st, where), { embeds: [orderEmbed(st, mine, o.note)] });
+      await sendDiscord(await hook(st), orderContent(st, where), { embeds: [orderEmbed(st, mine, o.note)] });
     }
   });
 }
@@ -65,13 +67,13 @@ export function notifyPaid(orderId: string, opts: { duplicate?: boolean; offline
   later(async () => {
     const o = await orderInfo(orderId);
     if (!o) return;
-    await sendDiscord(hook(o.booth ? "BOOTH" : "SHOP"), paidMessage({ ...o, offline: opts.offline }));
+    await sendDiscord(await hook(o.booth ? "BOOTH" : "SHOP"), paidMessage({ ...o, offline: opts.offline }));
     // Drinks that this very sale pushed under the low line (or to zero): said once, at the crossing, not on every bill.
     const ids = [...new Set(o.items.map((i) => i.menuItemId).filter((x): x is string => !!x))];
     if (ids.length === 0) return;
     const stock = await prisma.menuItem.findMany({ where: { id: { in: ids }, trackStock: true }, select: { id: true, name: true, stock: true } });
     const sold = stock.map((m) => ({ name: m.name, after: m.stock, qty: o.items.filter((i) => i.menuItemId === m.id).reduce((s, i) => s + i.qty, 0) }));
-    for (const c of crossings(sold, LOW_STOCK)) await sendDiscord(hook("ALERT"), lowStockMessage({ where: o.where, ...c }));
+    for (const c of crossings(sold, LOW_STOCK)) await sendDiscord(await hook("ALERT"), lowStockMessage({ where: o.where, ...c }));
   });
 }
 
@@ -80,7 +82,7 @@ export function notifyVoided(orderId: string, reason: string, refund = false, by
   later(async () => {
     const o = await orderInfo(orderId);
     if (!o) return;
-    await sendDiscord(hook("ALERT") ?? hook(o.booth ? "BOOTH" : "SHOP"), voidMessage({ ...o, reason, refund, by }));
+    await sendDiscord((await hook("ALERT")) ?? (await hook(o.booth ? "BOOTH" : "SHOP")), voidMessage({ ...o, reason, refund, by }));
   });
 }
 
@@ -97,7 +99,7 @@ export function notifyClosed(scope: { boothId: string | null }, c: { counted: nu
     ]);
     const sum = (m: string) => pays.find((p) => p.method === m)?._sum.amount ?? 0;
     const place = scope.boothId ? (booth?.name ?? "บูธ") : "ร้าน";
-    await sendDiscord(hook("SUMMARY"), closeMessage({ where: place, day, bills, cash: sum("CASH"), transfer: sum("PROMPTPAY"), ...c }));
-    if (c.diff !== 0) await sendDiscord(hook("ALERT"), cashOffMessage({ where: place, day, ...c }));
+    await sendDiscord(await hook("SUMMARY"), closeMessage({ where: place, day, bills, cash: sum("CASH"), transfer: sum("PROMPTPAY"), ...c }));
+    if (c.diff !== 0) await sendDiscord(await hook("ALERT"), cashOffMessage({ where: place, day, ...c }));
   });
 }

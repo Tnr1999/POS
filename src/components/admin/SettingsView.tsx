@@ -1,6 +1,8 @@
 import { AddStaffButton, StaffRow } from "@/app/(staff)/_admin/settings/StaffForms";
 import { SettingsForm } from "@/app/(staff)/_admin/settings/SettingsForm";
+import { DiscordSetup } from "@/app/(staff)/_admin/settings/DiscordSetup";
 import { PageContainer } from "@/components/ui";
+import { missingBotKeys } from "@/server/discordBot";
 import { requireRole } from "@/server/session";
 import { getShop } from "@/server/shop";
 import { listStaff } from "@/server/staff";
@@ -33,6 +35,7 @@ export async function SettingsView() {
           <section aria-label="ร้าน">
             <SettingsForm shop={{ name: shop.name, service: shop.serviceBp / 100, promptPayId: shop.promptPayId ?? "", footer: shop.receiptFooter ?? "" }} />
           </section>
+          <DiscordSetup missing={missingBotKeys()} />
           <section className="card p-4 md:p-5" aria-labelledby="s-sec">
             <h2 id="s-sec" className="text-lg font-bold">รหัสผ่านและความปลอดภัย</h2>
             <div className="mt-3 rounded-xl bg-paper-deep p-3 text-sm text-ink-soft">

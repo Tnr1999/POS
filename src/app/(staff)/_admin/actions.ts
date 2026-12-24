@@ -13,6 +13,7 @@ import { deleteImageByUrl, mockOn } from "@/server/storage";
 import { prisma } from "@/server/db";
 import { explain, isDomainError } from "@/server/errors";
 import { requireRole } from "@/server/session";
+import { missingBotKeys, setupGuild } from "@/server/discordBot";
 import { isIconKey } from "@/lib/menuIcons";
 
 const ok = (message?: string): ActionState => ({ ok: true, message });
@@ -223,6 +224,21 @@ export async function saveSettingsAction(_p: ActionState, fd: FormData): Promise
     promptPayId: pp ? pp.replace(/\D/g, "") : null,
     receiptFooter: text(fd, "footer").slice(0, 120) || null,
   }), "บันทึกการตั้งค่าแล้ว");
+}
+
+/* ---------------- Discord: rooms and roles, once ---------------- */
+
+export async function setupDiscordAction(): Promise<ActionState> {
+  await requireRole("OWNER");
+  const gone = missingBotKeys();
+  if (gone.length > 0) return fail(`ยังไม่ได้ตั้งค่าบน Vercel: ${gone.join(", ")}`);
+  try {
+    const r = await setupGuild();
+    return ok(r.made.length === 0 ? "ห้องกับ Role ครบอยู่แล้ว ไม่ได้สร้างอะไรเพิ่ม" : `สร้างแล้ว: Role ${r.made.filter((x) => x.startsWith("Role")).length} · ห้อง ${r.made.filter((x) => x.startsWith("ห้อง")).length} · ตัวส่งข้อความ ${r.made.filter((x) => x.startsWith("ตัวส่ง")).length}`);
+  } catch (e) {
+    console.error("discord setup failed", e instanceof Error ? e.message : "?");
+    return fail("ตั้งห้องไม่สำเร็จ ตรวจว่าบอทอยู่ในเซิร์ฟเวอร์และมีสิทธิ์จัดการ Role ห้อง และ Webhook");
+  }
 }
 
 /* ---------------- staff PINs ---------------- */
