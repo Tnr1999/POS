@@ -23,7 +23,6 @@ export function ManageTabs({ area }: { area: "shop" | "event" }) {
   const path = usePathname();
   return (
     <nav className="no-print bg-paper px-4 pt-4 md:px-8" aria-label="จัดการ">
-      <p className="mb-3 text-2xl font-bold">จัดการ</p>
       <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-3 gap-y-2 sm:flex-nowrap 2xl:mx-0 2xl:max-w-none">
       <ul className="hscroll flex min-w-0 flex-1 overflow-x-auto max-sm:basis-full">
         <li className="flex shrink-0 gap-1 rounded-[14px] bg-paper-deep p-1">

@@ -74,9 +74,9 @@ function useServeCount(on: boolean) {
 
 /** What the top bar calls each top-level screen (the till and the floor draw their own header). */
 const TITLES: [RegExp, string][] = [
-  [/^\/shop\/?$/, "ผังโต๊ะ"], [/^\/event\/?$/, "เลือกบูธของเครื่องนี้"], [/^\/(shop|event)\/reports/, "รายงาน"], [/^\/shop\/close/, "ปิดร้าน"], [/^\/(shop|event)\/stock/, "สต็อก"], [/^\/shop\/kitchen/, "ครัว"],
-  [/^\/(shop|event)\/manage/, "จัดการ"], [/^\/(shop|event)\/menu/, "เมนู"], [/^\/shop\/tables/, "โต๊ะและ QR"], [/^\/event\/booths/, "บูธ"],
-  [/^\/(shop|event)\/settings/, "ตั้งค่า"], [/^\/event\/[^/]+\/summary/, "สรุปยอดวันนี้"], [/^\/shop\/bills/, "บิล"],
+  [/^\/shop\/?$/, "ผังโต๊ะ"], [/^\/event\/?$/, "เลือกบูธของเครื่องนี้"], [/^\/(shop|event)\/reports/, "รายงาน"], [/^\/shop\/close/, "ปิดร้าน"], [/^\/(shop|event)\/stock/, "จัดการ"], [/^\/shop\/kitchen/, "ครัว"],
+  [/^\/(shop|event)\/manage/, "จัดการ"], [/^\/(shop|event)\/menu/, "จัดการ"], [/^\/shop\/tables/, "จัดการ"], [/^\/event\/booths/, "จัดการ"],
+  [/^\/(shop|event)\/settings/, "จัดการ"], [/^\/event\/[^/]+\/summary/, "สรุปยอดวันนี้"], [/^\/shop\/bills/, "บิล"],
 ];
 
 /** Title on the left; today's date, who is signed in (and which device) and their initial on the right. */
