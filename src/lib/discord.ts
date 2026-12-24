@@ -72,21 +72,71 @@ type Fetch = (url: string, init: { method: string; headers: Record<string, strin
 export async function sendDiscord(url: string | undefined, content: string, extra: { embeds?: { title: string; description: string }[] } | null = null, fetchImpl: Fetch = fetch as unknown as Fetch, wait: (ms: number) => Promise<void> = (ms) => new Promise((r) => setTimeout(r, ms))): Promise<boolean> {
   if (!url) return false;
   const body = JSON.stringify({ content: content.slice(0, 1900), ...(extra?.embeds ? { embeds: extra.embeds } : {}), allowed_mentions: { parse: [] } });
-  for (let attempt = 0; attempt < 2; attempt++) {
+  // Up to 4 tries. 429: wait as Discord says (at most 60 s). 5xx: wait 2 s. Another 4xx: give up. Timeout or lost connection: do NOT send again - it may have arrived.
+  for (let attempt = 1; attempt <= 4; attempt++) {
     const ac = new AbortController();
     const t = setTimeout(() => ac.abort(), 4000);
+    let status = 0;
+    let retryAfter = 0;
     try {
       const r = await fetchImpl(url, { method: "POST", headers: { "content-type": "application/json" }, body, signal: ac.signal });
-      if (r.status >= 200 && r.status < 300) return true;
-      if (r.status !== 429 || attempt === 1) return false;
-      let secs = Number(r.headers.get("retry-after")) || 0;
-      try { const j = (await r.json()) as { retry_after?: number }; if (typeof j?.retry_after === "number") secs = j.retry_after; } catch { /* header only */ }
-      await wait(Math.min(5000, Math.max(250, secs * 1000)));
+      status = r.status;
+      if (status === 429) {
+        retryAfter = Number(r.headers.get("retry-after")) || 0;
+        try { const j = (await r.json()) as { retry_after?: number }; if (typeof j?.retry_after === "number") retryAfter = j.retry_after; } catch { /* header only */ }
+      }
     } catch {
       return false;
     } finally {
       clearTimeout(t);
     }
+    if (status >= 200 && status < 300) return true;
+    if (attempt === 4 || (status !== 429 && status < 500)) return false;
+    await wait(status === 429 ? Math.min(60_000, Math.max(250, retryAfter * 1000)) : 2000);
   }
   return false;
+}
+
+/** Cut lines into messages of at most `limit` characters (a single longer line is shortened). */
+export function chunkLines(lines: string[], limit = 1900): string[] {
+  const out: string[] = [];
+  let cur = "";
+  for (const raw of lines) {
+    const l = raw.slice(0, limit);
+    if (cur && cur.length + 1 + l.length > limit) { out.push(cur); cur = ""; }
+    cur = cur ? `${cur}\n${l}` : l;
+  }
+  if (cur) out.push(cur);
+  return out;
+}
+
+/**
+ * Lines for the same room that arrive close together (default 1.5 s) go out as one message, so a burst (say 40 offline bills
+ * landing at once) cannot hit Discord's rate limit and lose messages. The promise settles when the message holding the line was sent,
+ * so a server that waits for it stays alive until then.
+ */
+export function createBatcher(send: (url: string, text: string) => Promise<unknown>, windowMs = 1500, limit = 1900) {
+  const open = new Map<string, { lines: string[]; done: Promise<void> }>();
+  return (url: string, line: string): Promise<void> => {
+    let b = open.get(url);
+    if (!b) {
+      const lines: string[] = [];
+      const done = new Promise<void>((resolve) => {
+        setTimeout(async () => {
+          open.delete(url);
+          try { for (const text of chunkLines(lines, limit)) await send(url, text); } catch { /* never matters */ }
+          resolve();
+        }, windowMs);
+      });
+      b = { lines, done };
+      open.set(url, b);
+    }
+    b.lines.push(line);
+    return b.done;
+  };
+}
+
+/** Low-stock alerts from what the sale itself recorded (stock movements: change and balance after), not from the stock as it is now - so sales on several devices at once neither repeat nor skip one. */
+export function crossingsFromMovements(rows: { name: string; delta: number; balance: number }[], low: number): { name: string; left: number }[] {
+  return crossings(rows.filter((r) => r.delta < 0).map((r) => ({ name: r.name, qty: -r.delta, after: r.balance })), low);
 }

@@ -51,14 +51,23 @@ describe("sending", () => {
     const ok = await sendDiscord("https://example.invalid/hook", "hi", null, async () => (++n === 1 ? res(429, 1.5) : res(204)), async (ms) => { waits.push(ms); });
     expect(ok).toBe(true); expect(n).toBe(2); expect(waits).toEqual([1500]);
   });
-  it("gives up after the second 429, and a huge retry_after is capped", async () => {
-    const waits: number[] = [];
-    expect(await sendDiscord("https://example.invalid/hook", "hi", null, async () => res(429, 999), async (ms) => { waits.push(ms); })).toBe(false);
-    expect(waits).toEqual([5000]);
+  it("429 waits as told (at most 60 s), 4 tries in all, then gives up", async () => {
+    const waits: number[] = []; let n = 0;
+    expect(await sendDiscord("https://example.invalid/hook", "hi", null, async () => { n++; return res(429, 999); }, async (ms) => { waits.push(ms); })).toBe(false);
+    expect(n).toBe(4); expect(waits).toEqual([60000, 60000, 60000]);
   });
-  it("a network error or server error never throws", async () => {
-    expect(await sendDiscord("https://example.invalid/hook", "hi", null, async () => { throw new Error("down"); })).toBe(false);
-    expect(await sendDiscord("https://example.invalid/hook", "hi", null, async () => res(500))).toBe(false);
+  it("a timeout or lost connection is not sent again (it may have arrived)", async () => {
+    let n = 0;
+    expect(await sendDiscord("https://example.invalid/hook", "hi", null, async () => { n++; throw new Error("down"); })).toBe(false);
+    expect(n).toBe(1);
+  });
+  it("5xx waits 2 s and tries again; another 4xx stops at once", async () => {
+    const waits: number[] = []; let n = 0;
+    expect(await sendDiscord("https://example.invalid/hook", "hi", null, async () => (++n < 3 ? res(502) : res(204)), async (ms) => { waits.push(ms); })).toBe(true);
+    expect(n).toBe(3); expect(waits).toEqual([2000, 2000]);
+    let m = 0;
+    expect(await sendDiscord("https://example.invalid/hook", "hi", null, async () => { m++; return res(404); }, async () => {})).toBe(false);
+    expect(m).toBe(1);
   });
   it("long text is cut under Discord's limit", async () => {
     let body = "";
@@ -117,5 +126,49 @@ describe("kitchen and bar rooms", () => {
     expect(SAY_EN).toEqual({ KITCHEN: "Kitchen order", BAR: "Bar order" });
     expect(kindsFor([{ station: "BAR" }, { station: "KITCHEN" }, { station: "KITCHEN" }], "ALL")).toEqual(["KITCHEN", "BAR"]);
     expect(kindsFor([{ station: "BAR" }, { station: "KITCHEN" }], "BAR")).toEqual(["BAR"]);
+  });
+});
+
+import { chunkLines, createBatcher, crossingsFromMovements } from "@/lib/discord";
+describe("burst of messages", () => {
+  it("chunkLines keeps every line and each message under the limit", () => {
+    const lines = Array.from({ length: 40 }, (_, i) => `บิล B${i} · บูธเบียร์ · เงินสด ฿${i}`);
+    const parts = chunkLines(lines, 300);
+    expect(parts.length).toBeGreaterThan(1);
+    for (const p of parts) expect(p.length).toBeLessThanOrEqual(300);
+    expect(parts.join("\n").split("\n")).toEqual(lines);
+    expect(chunkLines(["ก".repeat(5000)], 1900)[0].length).toBe(1900);
+  });
+  it("40 bills at once lose none: they leave as a few messages, per room", async () => {
+    const sent: [string, string][] = [];
+    const add = createBatcher(async (u, t) => { sent.push([u, t]); }, 20);
+    const all = [
+      ...Array.from({ length: 40 }, (_, i) => add("room-booth", `บิล B${i} · บูธเบียร์ · เงินสด ฿80 · ขายตอนเน็ตหลุด`)),
+      add("room-alert", "ยกเลิกบิล B3"),
+    ];
+    await Promise.all(all);
+    const booth = sent.filter(([u]) => u === "room-booth").flatMap(([, t]) => t.split("\n"));
+    expect(booth).toHaveLength(40);
+    for (let i = 0; i < 40; i++) expect(booth).toContain(`บิล B${i} · บูธเบียร์ · เงินสด ฿80 · ขายตอนเน็ตหลุด`);
+    expect(sent.filter(([u]) => u === "room-booth").length).toBeLessThanOrEqual(3);
+    for (const [, t] of sent) expect(t.length).toBeLessThanOrEqual(1900);
+    expect(sent.filter(([u]) => u === "room-alert")).toEqual([["room-alert", "ยกเลิกบิล B3"]]);
+  });
+  it("a later burst is a new message", async () => {
+    const sent: string[] = [];
+    const add = createBatcher(async (_u, t) => { sent.push(t); }, 10);
+    await add("r", "a"); await add("r", "b");
+    expect(sent).toEqual(["a", "b"]);
+  });
+});
+describe("low stock from the sale's own movements", () => {
+  // two devices sell the same beer at the same time: the database serialises them (6 -> 4 -> 2), each recorded its own balance
+  it("each crossing is said once even when sales overlap, and nothing is skipped", () => {
+    const a = crossingsFromMovements([{ name: "ช้าง", delta: -2, balance: 4 }], 5);
+    const b = crossingsFromMovements([{ name: "ช้าง", delta: -2, balance: 2 }], 5);
+    expect(a).toEqual([{ name: "ช้าง", left: 4 }]); // 6 -> 4 crosses
+    expect(b).toEqual([]); // 4 -> 2 already low
+    expect(crossingsFromMovements([{ name: "ช้าง", delta: -1, balance: 0 }], 5)).toEqual([{ name: "ช้าง", left: 0 }]); // 1 -> 0 (was low before: only the run-out)
+    expect(crossingsFromMovements([{ name: "ช้าง", delta: 3, balance: 9 }], 5)).toEqual([]); // restock / restore is not a sale
   });
 });

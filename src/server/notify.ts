@@ -2,7 +2,7 @@ import "server-only";
 import { after } from "next/server";
 import { prisma } from "./db";
 import { addDays, dayStart, todayInShop } from "./reports";
-import { orderContent, orderEmbed, cashOffMessage, closeMessage, crossings, lowStockMessage, paidMessage, sendDiscord, voidMessage } from "@/lib/discord";
+import { createBatcher, crossingsFromMovements, orderContent, orderEmbed, cashOffMessage, closeMessage, lowStockMessage, paidMessage, sendDiscord, voidMessage } from "@/lib/discord";
 import { resolveWebhook } from "./discordBot";
 import { LOW_STOCK } from "@/lib/stock";
 
@@ -17,6 +17,12 @@ import { LOW_STOCK } from "@/lib/stock";
  *                           (if not set, cancellations still go to the sales room as before)
  */
 /** A link in the environment wins; otherwise the bot finds the room's own link (after "ตั้งห้อง Discord" in settings). */
+const batched = createBatcher((url, text) => sendDiscord(url, text));
+/** Rooms that carry many short lines (bills, summaries, alerts) merge lines that come close together into one message. */
+async function room(k: "BOOTH" | "SHOP" | "SUMMARY" | "ALERT", text: string, fallback?: "BOOTH" | "SHOP") {
+  const url = (await hook(k)) ?? (fallback ? await hook(fallback) : undefined);
+  if (url) await batched(url, text);
+}
 const hook = (k: "BOOTH" | "SHOP" | "SUMMARY" | "ALERT" | "KITCHEN" | "BAR") => resolveWebhook(k);
 
 function later(job: () => Promise<void>) {
@@ -49,7 +55,7 @@ export function notifyOrdered(orderId: string, submissionId: string, duplicate: 
     const items = await prisma.orderItem.findMany({
       where: { orderId, submissionKey: { startsWith: `${submissionId}:` }, status: { not: "CANCELLED" } },
       orderBy: { createdAt: "asc" },
-      select: { name: true, qty: true, note: true, menuItem: { select: { station: true, category: { select: { station: true } } } } },
+      select: { name: true, qty: true, note: true, createdAt: true, menuItem: { select: { station: true, category: { select: { station: true } } } } },
     });
     if (!o || items.length === 0) return;
     const where = o.table?.name ?? `takeaway ${o.no}`;
@@ -58,6 +64,14 @@ export function notifyOrdered(orderId: string, submissionId: string, duplicate: 
       if (mine.length === 0) continue;
       await sendDiscord(await hook(st), orderContent(st, where), { embeds: [orderEmbed(st, mine, o.note)] });
     }
+    // Restaurant stock is taken when the order is placed, so that is when "running low" is said (once: from this order's own movements).
+    const first = items.reduce((m, i) => (i.createdAt < m ? i.createdAt : m), items[0].createdAt);
+    const earlier = await prisma.orderItem.aggregate({ where: { orderId, NOT: { submissionKey: { startsWith: `${submissionId}:` } }, createdAt: { lte: first } }, _max: { createdAt: true } });
+    const moves = await prisma.stockMovement.findMany({
+      where: { orderId, reason: "SALE", delta: { lt: 0 }, createdAt: { lte: first, ...(earlier._max.createdAt ? { gt: earlier._max.createdAt } : {}) } },
+      orderBy: { createdAt: "asc" }, select: { delta: true, balance: true, menuItem: { select: { name: true } } },
+    });
+    for (const c of crossingsFromMovements(moves.map((m) => ({ name: m.menuItem.name, delta: m.delta, balance: m.balance })), LOW_STOCK)) await room("ALERT", lowStockMessage({ where: "ร้าน", ...c }));
   });
 }
 
@@ -67,13 +81,11 @@ export function notifyPaid(orderId: string, opts: { duplicate?: boolean; offline
   later(async () => {
     const o = await orderInfo(orderId);
     if (!o) return;
-    await sendDiscord(await hook(o.booth ? "BOOTH" : "SHOP"), paidMessage({ ...o, offline: opts.offline }));
-    // Drinks that this very sale pushed under the low line (or to zero): said once, at the crossing, not on every bill.
-    const ids = [...new Set(o.items.map((i) => i.menuItemId).filter((x): x is string => !!x))];
-    if (ids.length === 0) return;
-    const stock = await prisma.menuItem.findMany({ where: { id: { in: ids }, trackStock: true }, select: { id: true, name: true, stock: true } });
-    const sold = stock.map((m) => ({ name: m.name, after: m.stock, qty: o.items.filter((i) => i.menuItemId === m.id).reduce((s, i) => s + i.qty, 0) }));
-    for (const c of crossings(sold, LOW_STOCK)) await sendDiscord(await hook("ALERT"), lowStockMessage({ where: o.where, ...c }));
+    await room(o.booth ? "BOOTH" : "SHOP", paidMessage({ ...o, offline: opts.offline }));
+    // Booth stock is taken when the bill is made: say "running low" from the movements this bill wrote. (The restaurant says it when the order is placed.)
+    if (!o.booth) return;
+    const moves = await prisma.stockMovement.findMany({ where: { orderId, reason: "SALE", delta: { lt: 0 } }, orderBy: { createdAt: "asc" }, select: { delta: true, balance: true, menuItem: { select: { name: true } } } });
+    for (const c of crossingsFromMovements(moves.map((m) => ({ name: m.menuItem.name, delta: m.delta, balance: m.balance })), LOW_STOCK)) await room("ALERT", lowStockMessage({ where: o.where, ...c }));
   });
 }
 
@@ -82,7 +94,7 @@ export function notifyVoided(orderId: string, reason: string, refund = false, by
   later(async () => {
     const o = await orderInfo(orderId);
     if (!o) return;
-    await sendDiscord((await hook("ALERT")) ?? (await hook(o.booth ? "BOOTH" : "SHOP")), voidMessage({ ...o, reason, refund, by }));
+    await room("ALERT", voidMessage({ ...o, reason, refund, by }), o.booth ? "BOOTH" : "SHOP");
   });
 }
 
@@ -99,7 +111,7 @@ export function notifyClosed(scope: { boothId: string | null }, c: { counted: nu
     ]);
     const sum = (m: string) => pays.find((p) => p.method === m)?._sum.amount ?? 0;
     const place = scope.boothId ? (booth?.name ?? "บูธ") : "ร้าน";
-    await sendDiscord(await hook("SUMMARY"), closeMessage({ where: place, day, bills, cash: sum("CASH"), transfer: sum("PROMPTPAY"), ...c }));
-    if (c.diff !== 0) await sendDiscord(await hook("ALERT"), cashOffMessage({ where: place, day, ...c }));
+    await room("SUMMARY", closeMessage({ where: place, day, bills, cash: sum("CASH"), transfer: sum("PROMPTPAY"), ...c }));
+    if (c.diff !== 0) await room("ALERT", cashOffMessage({ where: place, day, ...c }));
   });
 }
