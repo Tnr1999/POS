@@ -113,7 +113,11 @@ function TopBar({ title, me }: { title: string; me: string }) {
 export function AreaShell({ area, role, shopName, userName, switchable = false, lowStock = 0, kitchenOnly = false, children }: { area: Area; role: Role; shopName: string; userName?: string | null; switchable?: boolean; lowStock?: number; /** the kitchen role: one screen, the queue */ kitchenOnly?: boolean; children: React.ReactNode }) {
   const path = usePathname();
   // on the booth sell page the "บิล" entry opens the list in place (no page load, so it works with no signal)
-  const billsHere = (e: React.MouseEvent, label: string) => { if (label === "บิล" && /^\/event\/[^/]+$/.test(path)) { e.preventDefault(); window.dispatchEvent(new Event("pos-open-bills")); } };
+  const billsHere = (e: React.MouseEvent, label: string) => {
+    if (!/^\/event\/[^/]+$/.test(path)) return;
+    if (label === "บิล") { e.preventDefault(); window.dispatchEvent(new Event("pos-open-bills")); }
+    else if (label === "ขาย" && bills) { e.preventDefault(); window.dispatchEvent(new Event("pos-close-bills")); }
+  };
   const bills = useSearchParams().get("bills") === "1";
   const serveCount = useServeCount(area === "shop" && !kitchenOnly);
   const owner = role === "OWNER";

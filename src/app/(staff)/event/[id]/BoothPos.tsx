@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, useTransition } from "react";
 import { useNow } from "@/lib/useNow";
 import { QrSvg } from "@/components/QrSvg";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { Sheet } from "@/components/Sheet";
 import { Stepper } from "@/components/Stepper";
 import { OnlineBanner, useOnline } from "@/components/OnlineBanner";
@@ -134,13 +134,14 @@ export function BoothPos({ initial, shop, sellerName, staffDeviceNo, takenDevice
   const searchRef = useRef<HTMLInputElement>(null);
   const [hi, setHi] = useState(-1); // highlighted search result (arrow keys); Enter adds it
   const params = useSearchParams();
-  const router = useRouter();
   const [bills, setBills] = useState(() => params.get("bills") === "1"); // the "บิล" entry of the menu opens the list
   const wantBills = params.get("bills") === "1";
   const [seenWant, setSeenWant] = useState(wantBills);
   if (seenWant !== wantBills) { setSeenWant(wantBills); setBills(wantBills); } // pressing "บิล" while already on this page changes only the address
-  useEffect(() => { const on = () => setBills(true); window.addEventListener("pos-open-bills", on); return () => window.removeEventListener("pos-open-bills", on); }, []); // the menu's "บิล" opens the list here without loading a page (works with no signal)
-  const closeBills = () => { setBills(false); if (wantBills) router.replace(`/event/${initial.booth.id}`); };
+  const urlBills = (on: boolean) => { try { window.history.replaceState(null, "", on ? `/event/${initial.booth.id}?bills=1` : `/event/${initial.booth.id}`); } catch { /* ignore */ } }; // the address follows (menu highlight, reload) without loading a page
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { const on = () => { setBills(true); urlBills(true); }; const off = () => { setBills(false); urlBills(false); }; window.addEventListener("pos-open-bills", on); window.addEventListener("pos-close-bills", off); return () => { window.removeEventListener("pos-open-bills", on); window.removeEventListener("pos-close-bills", off); }; }, []); // the menu's "บิล" opens the list here without loading a page (works with no signal)
+  const closeBills = () => { setBills(false); urlBills(false); };
   const [done, setDone] = useState<Done | null>(null);
   const [cleared, setCleared] = useState<Cart | null>(null); // the cart just cleared, so one tap brings it back
   const [choosing, setChoosing] = useState<string | null>(null); // item whose options are being picked
@@ -238,6 +239,7 @@ export function BoothPos({ initial, shop, sellerName, staffDeviceNo, takenDevice
       {offline.online && <OnlineBanner stale={stale} />}
       <OfflineBar online={offline.online} syncing={offline.syncing} queue={offline.queue} synced={offline.synced} onRetry={offline.retry} deviceNo={offline.deviceNo} onDevice={offline.setDeviceNo} locked={staffDeviceNo !== null} taken={takenDeviceNos} onAck={offline.acknowledge} />
       <BoothTint prefix={data.booth.prefix} />
+      {!bills && (<>
       <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_min(21.25rem,40vw)] 2xl:grid-cols-[minmax(0,1fr)_clamp(340px,22vw,420px)]" style={boothStyle(data.booth.prefix)}>
         <section className="flex min-w-0 flex-col px-4 pb-[calc(var(--nav-h)+6rem)] pt-3 lg:min-h-[calc(100dvh-var(--topnav-h))] lg:px-6 lg:pb-0 short:pb-24 short:pt-2">
           <div className="mt-1 lg:flex lg:items-start lg:gap-3">
@@ -328,6 +330,7 @@ export function BoothPos({ initial, shop, sellerName, staffDeviceNo, takenDevice
       <Sheet side open={phoneCart} onClose={() => setPhoneCart(false)} title="ตะกร้า">
         <div className="-mx-4 -my-4 flex min-h-[50vh] flex-col">{cartBody}</div>
       </Sheet>
+      </>)}
 
       {paying !== null && snap && (
         <PaySheet
@@ -369,6 +372,7 @@ export function BoothPos({ initial, shop, sellerName, staffDeviceNo, takenDevice
         <BoothBills
           boothId={data.booth.id}
           bills={data.recent}
+          voided={data.voided}
           count={data.today.bills}
           queue={offline.queue}
           onRetry={() => offline.queue.forEach((q) => offline.retry(q.submissionId))}
