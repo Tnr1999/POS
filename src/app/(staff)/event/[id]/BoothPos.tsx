@@ -21,6 +21,7 @@ import { calcTotals } from "@/lib/totals";
 import { useLive } from "@/lib/useLive";
 import { MAX_CASH_RECEIVED } from "@/lib/cashLimit";
 import { DEVICE_NUMBERS, pendingQty, withTimeout, type OfflineSale } from "@/lib/boothOffline";
+import { useToast } from "@/components/Toast";
 import { useOfflineSales } from "./useOfflineSales";
 import { OfflineBar } from "./OfflineBar";
 import { BoothBills } from "./BoothBills";
@@ -33,6 +34,7 @@ import { IconQr } from "@/components/icons";
 import { remainingOf, type SplitPart } from "@/components/pos/SplitPay";
 import { logoutAction } from "@/app/login/actions";
 import { lineKey, withoutBill } from "@/lib/cartBill";
+import { claimOnce, idFor, orphan } from "@/lib/pendingBill";
 import { boothSaleAction, boothSaleStatusAction, voidBoothAction } from "../actions";
 
 type Initial = BoothData & { v: string };
@@ -73,13 +75,39 @@ export function BoothPos({ initial, shop, sellerName, staffDeviceNo, takenDevice
   const [cart, setCart] = useState<Cart>({});
   // The cart survives going to another screen (summary, bills page, a reload): kept for this tab only, per booth.
   const cartKey = `pos-cart:${initial.booth.id}`;
+  // A sale whose answer never came is remembered with the cart (so leaving the page and coming back asks the system first), and a bill whose cart was cleared
+  // becomes an "orphan": the next customer's identical order must never reuse its id; we only find out whether it was booked and say so.
+  const pendKey = `pos-unsettled:${initial.booth.id}`;
+  const orphans = useRef<{ id: string; snap: NonNullable<typeof snap> }[]>([]);
+  const handled = useRef(new Set<string>()); // submission ids already taken out of the cart: never twice
+  const toast = useToast();
+  const savePending = () => { try { if (unsettled.current || orphans.current.length) sessionStorage.setItem(pendKey, JSON.stringify({ cur: unsettled.current, orphans: orphans.current })); else sessionStorage.removeItem(pendKey); } catch { /* ignore */ } };
+  async function settleOrphans() {
+    for (const o of [...orphans.current]) {
+      try {
+        const r = await boothSaleStatusAction(initial.booth.id, o.id);
+        if (!r.ok) continue; // cannot ask now: keep it and ask again later
+        orphans.current = orphans.current.filter((x) => x.id !== o.id);
+        if (r.found) toast(`บิลก่อนหน้าเข้าระบบแล้ว คิว ${r.queueLabel ?? ""} ฿${baht(r.total ?? 0)} ไม่ต้องเก็บซ้ำ`);
+      } catch { /* keep */ }
+    }
+    savePending();
+  }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { const on = () => { void settleOrphans(); }; window.addEventListener("online", on); return () => window.removeEventListener("online", on); }, []);
   const [cartLoaded, setCartLoaded] = useState(false);
   useEffect(() => {
     const t = setTimeout(() => {
       try { const raw = sessionStorage.getItem(cartKey); if (raw) setCart((c) => (Object.keys(c).length ? c : (JSON.parse(raw) as Cart))); } catch { /* ignore */ }
+      try {
+        const p = JSON.parse(sessionStorage.getItem(pendKey) ?? "null") as { cur: typeof unsettled.current; orphans: typeof orphans.current } | null;
+        if (p) { if (!unsettled.current) unsettled.current = p.cur; orphans.current = p.orphans ?? []; }
+      } catch { /* ignore */ }
       setCartLoaded(true);
+      void settleOrphans();
     }, 0);
     return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cartKey]);
   useEffect(() => {
     if (!cartLoaded) return;
@@ -98,6 +126,8 @@ export function BoothPos({ initial, shop, sellerName, staffDeviceNo, takenDevice
   const unsettled = useRef<{ fp: string; id: string; snap: NonNullable<typeof snap> } | null>(null);
   const [paying, setPaying] = useState<number | null>(null); // a counter: each open is a fresh sheet and a fresh submission id
   const [payMode, setPayMode] = useState<"CASH" | "PROMPTPAY" | "SPLIT">("CASH");
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { if (cartLoaded) savePending(); }, [paying, cart, cartLoaded]);
   // The bill is frozen when the pay sheet opens: later stock changes can't change the amount under the cashier's hands.
   const [snap, setSnap] = useState<{ lines: { menuItemId: string; qty: number; picks: Pick[]; unit: number }[]; bill: { key: string; name: string; qty: number; sum: number }[]; subtotal: number } | null>(null);
   const [phoneCart, setPhoneCart] = useState(false);
@@ -197,8 +227,9 @@ export function BoothPos({ initial, shop, sellerName, staffDeviceNo, takenDevice
   const setQty = (key: string, n: number) => setCart((c) => (c[key] ? { ...c, [key]: { ...c[key], qty: Math.max(0, n) } } : c));
   const inCart = (id: string) => lines.filter((l) => l.item.id === id).reduce((s, l) => s + l.qty, 0);
 
+  /* eslint-disable react-hooks/immutability -- unsettled is a ref (not state); writes happen in event handlers */
   const cartBody = (
-    <CartBody dropped={dropped} lines={lines} totals={totals} shop={shop} nextQueue={data.nextQueue} count={count} onQty={setQty} onClear={() => { setCleared(cart); setCart({}); }} undo={cleared ? () => { setCart(cleared); setCleared(null); } : undefined} onPay={(m) => { setPhoneCart(false); openPay(m); }} recent={data.recent} shortages={shortages} />
+    <CartBody dropped={dropped} lines={lines} totals={totals} shop={shop} nextQueue={data.nextQueue} count={count} onQty={setQty} onClear={() => { setCleared(cart); setCart({}); if (unsettled.current) { const o = orphan(unsettled.current, orphans.current); orphans.current = o.orphans; unsettled.current = o.cur; savePending(); void settleOrphans(); } }} undo={cleared ? () => { setCart(cleared); setCleared(null); } : undefined} onPay={(m) => { setPhoneCart(false); openPay(m); }} recent={data.recent} shortages={shortages} />
   );
 
   return (
@@ -313,9 +344,9 @@ export function BoothPos({ initial, shop, sellerName, staffDeviceNo, takenDevice
           issues={snapIssues}
           shop={shop}
           onClose={() => setPaying(null)}
-          onSold={async (r) => { unsettled.current = null; setCart((c) => withoutBill(c, snap.lines)); setCleared(null); setPaying(null); setDone({ ...r, bill: snap.bill }); await refresh(); }}
+          onSold={async (r, sid) => { if (!claimOnce(handled.current, sid)) return; unsettled.current = null; savePending(); setCart((c) => withoutBill(c, snap.lines)); setCleared(null); setPaying(null); setDone({ ...r, bill: snap.bill }); await refresh(); }}
           onFail={async () => { await refresh(); }}
-          onDiscard={() => { unsettled.current = null; setCart((c) => withoutBill(c, snap.lines)); setPaying(null); }}
+          onDiscard={(sid) => { if (!claimOnce(handled.current, sid)) return; unsettled.current = null; savePending(); setCart((c) => withoutBill(c, snap.lines)); setPaying(null); }}
           saveOffline={offline.enqueue}
         />
       )}
@@ -501,9 +532,9 @@ function PaySheet({ unsettled, onDiscard, initialMode, issues, boothId, boothNam
   unsettled: { current: { fp: string; id: string; snap: { lines: { menuItemId: string; qty: number; picks: Pick[]; unit: number }[]; bill: { key: string; name: string; qty: number; sum: number }[]; subtotal: number } } | null };
   deviceNo: number | null; setDeviceNo: (n: number) => void; takenDeviceNos: number[];
   saveOffline: (sale: Omit<OfflineSale, "ticket" | "state" | "boothId">, device: number, day: string) => string | null;
-  onDiscard: () => void; initialMode: "CASH" | "PROMPTPAY" | "SPLIT"; issues: string[]; boothId: string; boothName: string; lines: { menuItemId: string; qty: number; picks: Pick[]; unit: number }[]; subtotal: number; shop: ShopPay;
+  onDiscard: (submissionId: string) => void; initialMode: "CASH" | "PROMPTPAY" | "SPLIT"; issues: string[]; boothId: string; boothName: string; lines: { menuItemId: string; qty: number; picks: Pick[]; unit: number }[]; subtotal: number; shop: ShopPay;
   bill: { key: string; name: string; qty: number; sum: number }[];
-  onClose: () => void; onSold: (r: Done) => Promise<void>; onFail: () => Promise<void>;
+  onClose: () => void; onSold: (r: Done, submissionId: string) => Promise<void>; onFail: () => Promise<void>;
 }) {
   const online = useOnline();
   const [method, setMethod] = useState<Method>(initialMode === "PROMPTPAY" ? "PROMPTPAY" : "CASH");
@@ -526,7 +557,7 @@ function PaySheet({ unsettled, onDiscard, initialMode, issues, boothId, boothNam
   useEffect(() => { document.getElementById(target === "discount" ? "discount" : target === "split" ? "split-amount" : method === "CASH" ? "received" : "x")?.focus({ preventScroll: true }); }, [target, method, discountOpen, parts.length]);
   // One id per opening of this sheet: if the response is lost and the button is pressed again, the server returns the same sale.
   const fp = JSON.stringify(lines);
-  const [submissionId] = useState(() => (unsettled.current?.fp === fp ? unsettled.current.id : crypto.randomUUID()));
+  const [submissionId] = useState(() => idFor(unsettled.current, fp, () => crypto.randomUUID()));
 
   const badDiscount = discountText !== "" && parseBaht(discountText) === null;
   const typedDiscount = parseBaht(discountText || "0") ?? 0;
@@ -546,7 +577,7 @@ function PaySheet({ unsettled, onDiscard, initialMode, issues, boothId, boothNam
       if (!r.found) return "none";
       const paid: Done["paid"] = [];
       for (const p of r.pays ?? []) { const m = p.method === "CASH" ? "CASH" : "PROMPTPAY"; const hit = paid.find((x) => x.method === m); if (hit) hit.amount += p.amount; else paid.push({ method: m, amount: p.amount }); }
-      await onSold({ orderId: r.orderId ?? "", queueLabel: r.queueLabel ?? "", total: r.total ?? 0, change: r.change ?? 0, paid });
+      await onSold({ orderId: r.orderId ?? "", queueLabel: r.queueLabel ?? "", total: r.total ?? 0, change: r.change ?? 0, paid }, submissionId);
       return "found";
     } catch { return "unknown"; }
   };
@@ -556,7 +587,7 @@ function PaySheet({ unsettled, onDiscard, initialMode, issues, boothId, boothNam
     const r = await askBooked();
     if (r === "found") return;
     if (r === "unknown") window.alert("ถามระบบไม่ได้ บิลอาจเข้าแล้ว ดูที่หน้าบิลก่อนขายต่อ");
-    onDiscard();
+    onDiscard(submissionId);
   }; // an answer never arrived: the sale may exist, so only a retry with the same id is safe
   const blocked = !pending && !maybeSent && issues.length > 0; // while our own sale is being saved (or may have been) stock/price moves are our own doing
   const badReceived = !split && method === "CASH" && receivedText !== "" && parseBaht(receivedText) === null;
@@ -601,13 +632,13 @@ function PaySheet({ unsettled, onDiscard, initialMode, issues, boothId, boothNam
           ...("payments" in pay ? { payments: pay.payments } : { method: pay.method, ...(pay.method === "CASH" ? { received: pay.received } : {}) }),
         }, deviceNo, day);
         if (ticket === null) { setError("เครื่องนี้เก็บบิลไม่ได้ (พื้นที่เต็มหรือโหมดส่วนตัว) อย่าส่งของ รอสัญญาณกลับมาก่อน"); return; }
-        await onSold({ orderId: "", queueLabel: ticket, total: t.total, change: cashChange, paid: paidOf, offline: true });
+        await onSold({ orderId: "", queueLabel: ticket, total: t.total, change: cashChange, paid: paidOf, offline: true }, submissionId);
         return;
       }
       if (!r.ok) { unsettled.current = null; setError(r.error); await onFail(); return; }
       if (r.duplicate) { const ok = await askBooked(); if (ok === "found") return; }
       const note = r.total !== t.total ? `บิลนี้เข้าระบบไปก่อนแล้ว ยอดจริง ฿${baht(r.total)} (ไม่ใช่ ฿${baht(t.total)} ที่เห็นบนปุ่ม) ตรวจที่รายการบิล` : undefined;
-      await onSold({ orderId: r.orderId, queueLabel: r.queueLabel, total: r.total, change: r.change, paid: paidOf, ...(note ? { note } : {}) });
+      await onSold({ orderId: r.orderId, queueLabel: r.queueLabel, total: r.total, change: r.change, paid: paidOf, ...(note ? { note } : {}) }, submissionId);
      } finally { busy.current = false; }
     });
   }
