@@ -55,12 +55,23 @@ export function crossings(sold: { name: string; qty: number; after: number }[], 
   return out;
 }
 
+/** A new order for the kitchen or the bar. The words "Kitchen order" / "Bar order" lead the message so a voice bot can read it out. */
+export function orderContent(station: "KITCHEN" | "BAR", where: string): string {
+  return `${station === "KITCHEN" ? "Kitchen order" : "Bar order"} ${clean(where, 40)}`.trim();
+}
+
+export type OrderLine = { name: string; qty: number; note?: string | null };
+export function orderEmbed(station: "KITCHEN" | "BAR", lines: OrderLine[], note?: string | null) {
+  const text = lines.map((l) => `${l.qty} × ${clean(l.name, 60)}${l.note ? ` (${clean(l.note, 60)})` : ""}`).join("\n");
+  return { title: station === "KITCHEN" ? "Kitchen" : "Bar", description: (text + (note ? `\nหมายเหตุ: ${clean(note, 100)}` : "")).slice(0, 3500) };
+}
+
 type Fetch = (url: string, init: { method: string; headers: Record<string, string>; body: string; signal: AbortSignal }) => Promise<{ status: number; headers: { get(n: string): string | null }; json(): Promise<unknown> }>;
 
 /** One Discord webhook post. Never throws, never logs the link. A 429 waits retry_after (at most 5 s) and tries once more. */
-export async function sendDiscord(url: string | undefined, content: string, fetchImpl: Fetch = fetch as unknown as Fetch, wait: (ms: number) => Promise<void> = (ms) => new Promise((r) => setTimeout(r, ms))): Promise<boolean> {
+export async function sendDiscord(url: string | undefined, content: string, extra: { embeds?: { title: string; description: string }[] } | null = null, fetchImpl: Fetch = fetch as unknown as Fetch, wait: (ms: number) => Promise<void> = (ms) => new Promise((r) => setTimeout(r, ms))): Promise<boolean> {
   if (!url) return false;
-  const body = JSON.stringify({ content: content.slice(0, 1900), allowed_mentions: { parse: [] } });
+  const body = JSON.stringify({ content: content.slice(0, 1900), ...(extra?.embeds ? { embeds: extra.embeds } : {}), allowed_mentions: { parse: [] } });
   for (let attempt = 0; attempt < 2; attempt++) {
     const ac = new AbortController();
     const t = setTimeout(() => ac.abort(), 4000);

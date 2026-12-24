@@ -3,6 +3,7 @@ import { z } from "zod";
 import { hit } from "@/lib/rateLimit";
 import { prisma } from "@/server/db";
 import { isDomainError } from "@/server/errors";
+import { notifyOrdered } from "@/server/notify";
 import { placeOrder } from "@/server/orders";
 import { clientIp } from "@/server/session";
 
@@ -30,6 +31,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ token: 
 
   try {
     const r = await placeOrder({ tableId: table.id, source: "CUSTOMER", ...parsed.data });
+    notifyOrdered(r.orderId, parsed.data.submissionId, r.duplicate);
     return NextResponse.json({ ok: true, orderId: r.orderId });
   } catch (e) {
     if (isDomainError(e)) {

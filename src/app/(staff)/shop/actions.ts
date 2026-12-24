@@ -4,7 +4,7 @@ import { z } from "zod";
 import { explain, isDomainError } from "@/server/errors";
 import { saveShopClose } from "@/server/closing";
 import { cancelItem, cancelOrder, payOrder, placeOrder, refundShopOrder, stepItem } from "@/server/orders";
-import { notifyClosed, notifyPaid, notifyVoided } from "@/server/notify";
+import { notifyClosed, notifyOrdered, notifyPaid, notifyVoided } from "@/server/notify";
 import { denyKitchen, requireRole } from "@/server/session";
 import { auditActor, whoForAction } from "@/server/who";
 
@@ -40,6 +40,7 @@ export async function addItemsAction(input: unknown): Promise<Result<{ orderId: 
   if (!p.success) return { ok: false, error: "ข้อมูลไม่ถูกต้อง" };
   return guarded(async () => {
     const r = await placeOrder({ ...p.data, source: "STAFF" });
+    notifyOrdered(r.orderId, p.data.submissionId, r.duplicate);
     return { orderId: r.orderId };
   });
 }

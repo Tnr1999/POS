@@ -7,7 +7,7 @@ import { EmptyState, PageContainer } from "@/components/ui";
 import { useToast } from "@/components/Toast";
 import { IconClock } from "@/components/icons";
 import { ageMinutes, ageText } from "@/lib/time";
-import { phrasesFor, readSound, SOUND_KEY } from "@/lib/kitchenSound";
+import { kindsFor, SAY, SAY_EN, readSound, SOUND_KEY, type Station } from "@/lib/kitchenSound";
 import { useLive } from "@/lib/useLive";
 import { useNow } from "@/lib/useNow";
 import type { KitchenData, KitchenItem } from "@/server/live";
@@ -37,16 +37,19 @@ function chime() {
   }
 }
 
-/** Say it in Thai with the device voice; no Thai voice or speech blocked -> the chime. Several phrases are queued, never spoken over each other. */
-function say(phrases: string[]) {
+/** Say it with the device voice: Thai if the device has a Thai voice, else the two English words "Kitchen order" / "Bar order". Speech impossible -> the chime. One phrase per kind, never over each other. */
+function say(kinds: Station[]) {
   try {
     const synth = window.speechSynthesis;
-    const thai = synth?.getVoices().find((v) => v.lang.toLowerCase().replace("_", "-").startsWith("th"));
-    if (!synth || !thai) { chime(); return; }
+    if (!synth || typeof SpeechSynthesisUtterance === "undefined") { chime(); return; }
+    const voices = synth.getVoices();
+    const thai = voices.find((v) => v.lang.toLowerCase().replace("_", "-").startsWith("th"));
+    const en = voices.find((v) => v.lang.toLowerCase().replace("_", "-").startsWith("en"));
     synth.cancel();
-    phrases.forEach((p, i) => {
-      const u = new SpeechSynthesisUtterance(p);
-      u.lang = "th-TH"; u.voice = thai; u.rate = 1;
+    kinds.forEach((k, i) => {
+      const u = new SpeechSynthesisUtterance(thai ? SAY[k] : SAY_EN[k]);
+      u.lang = thai ? "th-TH" : "en-US";
+      const v = thai ?? en; if (v) u.voice = v;
       if (i === 0) u.onerror = () => chime();
       synth.speak(u);
     });
@@ -92,7 +95,7 @@ export function KitchenBoard({ initial }: { initial: Initial }) {
   useEffect(() => {
     const fresh = data.items.filter((i) => !seen.current.has(i.id));
     fresh.forEach((i) => seen.current.add(i.id));
-    if (fresh.length > 0 && sound) { const p = phrasesFor(fresh, stationRef.current); if (p.length > 0) say(p); }
+    if (fresh.length > 0 && sound) { const k = kindsFor(fresh, stationRef.current); if (k.length > 0) say(k); }
   }, [data.items, sound]);
 
   // The kitchen's job ends at "ทำเสร็จ": finished dishes leave this screen and wait on the waiter's page (บิล/โต๊ะ).
@@ -152,7 +155,7 @@ export function KitchenBoard({ initial }: { initial: Initial }) {
           </div>
           <p className="hidden text-sm text-ink-soft xl:block">เรียงเก่าสุดก่อน แตะ เสร็จ แล้วจานส่งไปที่เด็กเสิร์ฟ</p>
           <span className="mr-auto max-sm:hidden" />
-          <button className={`btn shrink-0 max-sm:!px-3 ${sound ? "btn-brand" : ""}`} onClick={() => { const on = !sound; setSound(on); setUnlocked(true); if (on) say([station === "BAR" ? "เครื่องดื่มเข้าแล้ว" : "ครัวเข้าแล้ว"]); else window.speechSynthesis?.cancel(); }} aria-pressed={sound} aria-label={`เสียงเตือน ${sound ? "เปิด" : "ปิด"}`}>
+          <button className={`btn shrink-0 max-sm:!px-3 ${sound ? "btn-brand" : ""}`} onClick={() => { const on = !sound; setSound(on); setUnlocked(true); if (on) say([station === "BAR" ? "BAR" : "KITCHEN"]); else window.speechSynthesis?.cancel(); }} aria-pressed={sound} aria-label={`เสียงเตือน ${sound ? "เปิด" : "ปิด"}`}>
             {sound ? <IconSound width={20} height={20} /> : <IconSoundOff width={20} height={20} />}
             <span className="max-sm:hidden">เสียงเตือน {sound ? "เปิด" : "ปิด"}</span><span className="sm:hidden">{sound ? "เปิด" : "ปิด"}</span>
           </button>

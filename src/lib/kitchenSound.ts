@@ -12,5 +12,11 @@ export function phrasesFor(fresh: { station: Station }[], tab: StationFilter): s
   return out;
 }
 
+/** Spoken when the device has no Thai voice: short English words every device voice can read. */
+export const SAY_EN: Record<Station, string> = { KITCHEN: "Kitchen order", BAR: "Bar order" };
+export function kindsFor(fresh: { station: Station }[], tab: StationFilter): Station[] {
+  return (["KITCHEN", "BAR"] as const).filter((k) => (tab === "ALL" || tab === k) && fresh.some((i) => i.station === k));
+}
+
 export const SOUND_KEY = "pos-kitchen-sound";
 export const readSound = (raw: string | null) => raw === "1";

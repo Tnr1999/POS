@@ -2,7 +2,7 @@ import "server-only";
 import { after } from "next/server";
 import { prisma } from "./db";
 import { addDays, dayStart, todayInShop } from "./reports";
-import { cashOffMessage, closeMessage, crossings, lowStockMessage, paidMessage, sendDiscord, voidMessage } from "@/lib/discord";
+import { orderContent, orderEmbed, cashOffMessage, closeMessage, crossings, lowStockMessage, paidMessage, sendDiscord, voidMessage } from "@/lib/discord";
 import { LOW_STOCK } from "@/lib/stock";
 
 /**
@@ -11,10 +11,11 @@ import { LOW_STOCK } from "@/lib/stock";
  *   DISCORD_WEBHOOK_BOOTH   paid / cancelled booth bills
  *   DISCORD_WEBHOOK_SHOP    paid / refunded restaurant bills
  *   DISCORD_WEBHOOK_SUMMARY closing summaries (booth and restaurant)
+ *   DISCORD_WEBHOOK_KITCHEN / DISCORD_WEBHOOK_BAR  a new restaurant order for the kitchen / the bar ("Kitchen order" / "Bar order" lead the text so a voice bot reads it)
  *   DISCORD_WEBHOOK_ALERT   urgent only: cancelled/refunded bills (with who), cash that does not match, drinks running low or out
  *                           (if not set, cancellations still go to the sales room as before)
  */
-const hook = (k: "BOOTH" | "SHOP" | "SUMMARY" | "ALERT") => process.env[`DISCORD_WEBHOOK_${k}`] || undefined;
+const hook = (k: "BOOTH" | "SHOP" | "SUMMARY" | "ALERT" | "KITCHEN" | "BAR") => process.env[`DISCORD_WEBHOOK_${k}`] || undefined;
 
 function later(job: () => Promise<void>) {
   try {
@@ -36,6 +37,26 @@ async function orderInfo(orderId: string) {
     pays: o.payments.map((p) => ({ method: p.method as string, amount: p.amount })),
     items: o.items,
   };
+}
+
+/** A restaurant order was just placed (by staff or by the customer's QR): one message per room for the dishes of THIS submission. Not for a retry that found it already placed. */
+export function notifyOrdered(orderId: string, submissionId: string, duplicate: boolean) {
+  if (duplicate || (!hook("KITCHEN") && !hook("BAR"))) return;
+  later(async () => {
+    const o = await prisma.order.findUnique({ where: { id: orderId }, select: { no: true, type: true, note: true, table: { select: { name: true } } } });
+    const items = await prisma.orderItem.findMany({
+      where: { orderId, submissionKey: { startsWith: `${submissionId}:` }, status: { not: "CANCELLED" } },
+      orderBy: { createdAt: "asc" },
+      select: { name: true, qty: true, note: true, menuItem: { select: { station: true, category: { select: { station: true } } } } },
+    });
+    if (!o || items.length === 0) return;
+    const where = o.table?.name ?? `takeaway ${o.no}`;
+    for (const st of ["KITCHEN", "BAR"] as const) {
+      const mine = items.filter((i) => (i.menuItem?.station ?? i.menuItem?.category?.station ?? "KITCHEN") === st);
+      if (mine.length === 0) continue;
+      await sendDiscord(hook(st), orderContent(st, where), { embeds: [orderEmbed(st, mine, o.note)] });
+    }
+  });
 }
 
 /** A bill was paid (a retry that found the bill already booked is not announced again). */
