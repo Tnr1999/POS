@@ -102,6 +102,8 @@ function TopBar({ title, me }: { title: string; me: string }) {
 
 export function AreaShell({ area, role, shopName, userName, switchable = false, lowStock = 0, kitchenOnly = false, children }: { area: Area; role: Role; shopName: string; userName?: string | null; switchable?: boolean; lowStock?: number; /** the kitchen role: one screen, the queue */ kitchenOnly?: boolean; children: React.ReactNode }) {
   const path = usePathname();
+  // on the booth sell page the "บิล" entry opens the list in place (no page load, so it works with no signal)
+  const billsHere = (e: React.MouseEvent, label: string) => { if (label === "บิล" && /^\/event\/[^/]+$/.test(path)) { e.preventDefault(); window.dispatchEvent(new Event("pos-open-bills")); } };
   const bills = useSearchParams().get("bills") === "1";
   const serveCount = useServeCount(area === "shop" && !kitchenOnly);
   const owner = role === "OWNER";
@@ -132,7 +134,7 @@ export function AreaShell({ area, role, shopName, userName, switchable = false, 
           {items.map((i) => {
             const on = i.active(path);
             return (
-              <Link key={i.label} href={i.href} aria-current={on ? "page" : undefined} className={`${rail} ${on ? railOn : ""}`}>
+              <Link key={i.label} href={i.href} onClick={(e) => billsHere(e, i.label)} aria-current={on ? "page" : undefined} className={`${rail} ${on ? railOn : ""}`}>
                 <span className="relative"><span aria-hidden="true" className="grid h-7 w-7 place-items-center">{i.icon}</span>{i.stock && <CountBadge n={lowStock} />}{i.serve && <CountBadge n={serveCount} what="จานรอเสิร์ฟ" />}</span>
                 <span className="text-center short:max-lg:sr-only">{i.label}</span>
               </Link>
@@ -154,7 +156,7 @@ export function AreaShell({ area, role, shopName, userName, switchable = false, 
         {items.filter((i) => i.phone !== false).map((i) => {
           const on = i.active(path);
           return (
-            <Link key={i.label} href={i.href} aria-current={on ? "page" : undefined}
+            <Link key={i.label} href={i.href} onClick={(e) => billsHere(e, i.label)} aria-current={on ? "page" : undefined}
               className={`relative flex h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 overflow-hidden rounded-2xl text-xs ${on ? "font-bold text-ink" : "font-medium text-ink-soft"}`}>
               {on && <span aria-hidden="true" className="absolute left-1/2 top-0 h-[3px] w-8 -translate-x-1/2 rounded-b-full bg-ink" />}
               <span className="relative"><span aria-hidden="true">{i.icon}</span>{i.stock && <CountBadge n={lowStock} />}{i.serve && <CountBadge n={serveCount} what="จานรอเสิร์ฟ" />}</span>

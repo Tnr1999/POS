@@ -139,6 +139,7 @@ export function BoothPos({ initial, shop, sellerName, staffDeviceNo, takenDevice
   const wantBills = params.get("bills") === "1";
   const [seenWant, setSeenWant] = useState(wantBills);
   if (seenWant !== wantBills) { setSeenWant(wantBills); setBills(wantBills); } // pressing "บิล" while already on this page changes only the address
+  useEffect(() => { const on = () => setBills(true); window.addEventListener("pos-open-bills", on); return () => window.removeEventListener("pos-open-bills", on); }, []); // the menu's "บิล" opens the list here without loading a page (works with no signal)
   const closeBills = () => { setBills(false); if (wantBills) router.replace(`/event/${initial.booth.id}`); };
   const [done, setDone] = useState<Done | null>(null);
   const [cleared, setCleared] = useState<Cart | null>(null); // the cart just cleared, so one tap brings it back

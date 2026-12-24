@@ -25,11 +25,14 @@ export function BoothBills({ boothId, bills: live, count, onClose, onVoid, queue
   const [found, setFound] = useState<Bill[] | null>(null);
   const [qText, setQText] = useState("");
   const [loading, startLoad] = useTransition();
+  const [voided, setVoided] = useState<Set<string>>(new Set()); // cancelled here: never shown (or cancelled again) from a stale search result
+  const [netErr, setNetErr] = useState<string | null>(null);
   const seen = new Set(live.map((b) => b.id));
-  const bills = found ?? [...live, ...older.filter((b) => !seen.has(b.id))];
+  const bills = (found ?? [...live, ...older.filter((b) => !seen.has(b.id))]).filter((b) => !voided.has(b.id));
   const last = bills[bills.length - 1];
-  const loadMore = () => startLoad(async () => { if (!last) return; const r = await boothBillsMoreAction(boothId, last.paidAt, null); setOlder((o) => [...o, ...(r as Bill[])]); });
-  const search = (v: string) => { setQText(v); const n = Number(v.replace(/\D/g, "")); if (!v.trim() || !n) { setFound(null); return; } startLoad(async () => { setFound((await boothBillsMoreAction(boothId, null, n)) as Bill[]); }); };
+  const NET = "ต่อเน็ตไม่ได้ในตอนนี้ ดูได้เฉพาะบิลที่โหลดไว้แล้ว";
+  const loadMore = () => startLoad(async () => { if (!last) return; setNetErr(null); try { const r = await boothBillsMoreAction(boothId, last.paidAt, null); setOlder((o) => [...o, ...(r as Bill[])]); } catch { setNetErr(NET); } });
+  const search = (v: string) => { setQText(v); const n = Number(v.replace(/\D/g, "")); if (!v.trim() || !n) { setFound(null); return; } startLoad(async () => { setNetErr(null); try { setFound((await boothBillsMoreAction(boothId, null, n)) as Bill[]); } catch { setNetErr(NET); } }); };
   const [reason, setReason] = useState("");
   const [other, setOther] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -69,6 +72,7 @@ export function BoothBills({ boothId, bills: live, count, onClose, onVoid, queue
           const r = await onVoid(sel, why);
           if (!r.ok) { setError(r.error ?? "ทำรายการไม่สำเร็จ"); return; }
           toast(r.message ?? "เรียบร้อย");
+          setVoided((v) => new Set(v).add(sel.id));
           setSel(null);
         })}>{pending ? "กำลังทำ…" : "ยกเลิกบิล"}</button>
       </div>
@@ -93,7 +97,8 @@ export function BoothBills({ boothId, bills: live, count, onClose, onVoid, queue
             )}
             <label className="sr-only" htmlFor="bill-q">ค้นเลขคิว</label>
             <input id="bill-q" className="field mb-3 w-full" inputMode="numeric" placeholder="ค้นเลขคิว เช่น 25" value={qText} onChange={(e) => search(e.target.value)} />
-          {bills.length === 0 ? (
+          {netErr && <p role="alert" className="mb-3 rounded-xl bg-mustard-wash px-3 py-2 text-sm font-semibold text-mustard">{netErr}</p>}
+          {bills.length === 0 && (found || queue.length === 0) ? (
               <p className="py-16 text-center text-ink-faint">{found ? "ไม่พบเลขคิวนี้วันนี้" : "ยังไม่มีบิลวันนี้"}</p>
             ) : (
               <ul className={`rounded-[18px] bg-slip px-1.5 py-1 ${card}`}>
