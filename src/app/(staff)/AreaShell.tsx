@@ -140,8 +140,8 @@ export function AreaShell({ area, role, shopName, userName, switchable = false, 
 
       {/* tablet: top menu bar */}
       <header className="no-print sticky top-0 z-30 hidden h-16 items-center gap-3 border-b border-line bg-slip px-4 topnav:flex">
-        <span className={`shrink-0 items-center gap-2 pr-1 ${area === "event" && /^\/event\/[^/]+$/.test(path) ? "hidden" : "flex"}`}><span className="grid h-8 w-8 place-items-center rounded-[10px] bg-brand text-onbrand" aria-hidden="true">{area === "event" ? <IconTent width={18} height={18} /> : <IconStore width={18} height={18} />}</span><span className="whitespace-nowrap text-[0.9375rem] font-bold">{AREA_SHORT[area]}</span></span>
-        {area === "event" && <span id="topnav-lead" className="flex shrink-0 empty:hidden" />}
+        {area === "event" && <span id="topnav-lead" className="peer flex shrink-0 empty:hidden" />}
+        <span className={`shrink-0 items-center gap-2 pr-1 flex peer-[:not(:empty)]:hidden`}><span className="grid h-8 w-8 place-items-center rounded-[10px] bg-brand text-onbrand" aria-hidden="true">{area === "event" ? <IconTent width={18} height={18} /> : <IconStore width={18} height={18} />}</span><span className="whitespace-nowrap text-[0.9375rem] font-bold">{AREA_SHORT[area]}</span></span>
         <nav className="hscroll flex min-w-0 flex-1 items-center gap-1 overflow-x-auto" aria-label="เมนูหลัก">
           {items.map((i) => {
             const on = i.active(path);

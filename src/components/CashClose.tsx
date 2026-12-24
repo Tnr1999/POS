@@ -61,7 +61,7 @@ export function CashClosePanel({ save: saveFn, cashSales, closes, today, what = 
       </div>
       <dl className="num mt-3 divide-y divide-line border-b border-line">
         <div className="flex items-center justify-between gap-3 py-3">
-          <dt className="min-w-0"><span className="block font-bold">ควรมีเงินในลิ้นชัก</span><span className="block text-[0.8125rem] leading-[1.5] text-ink-soft">ขายเงินสด ฿{baht(cashSales)} + เงินทอนตั้งต้น ฿{baht(float ?? 0)}</span></dt>
+          <dt className="min-w-0"><span className="block font-bold">ควรมีเงินในลิ้นชัก</span><span className="block text-[0.8125rem] leading-[1.5] text-ink-soft">ขายเงินสด ฿{baht(cashSales)} + <span className="whitespace-nowrap">เงินทอนตั้งต้น</span> ฿{baht(float ?? 0)}</span></dt>
           <dd className="display shrink-0 whitespace-nowrap text-xl font-bold">฿{baht(expected)}</dd>
         </div>
       </dl>

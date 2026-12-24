@@ -26,7 +26,7 @@ export async function SettingsView() {
             {people.length === 0 && <li className="px-4 py-6 text-center text-ink-faint">ยังไม่มีพนักงาน</li>}
             {people.map((p) => <StaffRow key={p.id} p={p} />)}
           </ul>
-          <p className="mt-4 text-sm text-ink-faint">แต่ละคนมี user (ไม่ซ้ำกัน) คู่กับ PIN 6 หลักสำหรับล็อกอิน ลืม user หรือ PIN: ดู/ตั้งใหม่ให้ที่นี่ PIN เก็บแบบเข้ารหัสทางเดียว ดูย้อนหลังไม่ได้</p>
+          <p className="mt-4 text-sm text-ink-faint">แต่ละคนมี user (ไม่ซ้ำกัน) คู่กับ PIN 6 หลักสำหรับล็อกอิน ลืม user หรือ PIN: ดู/ตั้งใหม่ให้<span className="whitespace-nowrap">ที่นี่</span> PIN เก็บแบบเข้ารหัสทางเดียว ดูย้อนหลังไม่ได้</p>
         </section>
 
         <div className="order-2 min-w-0 space-y-3 md:space-y-4">

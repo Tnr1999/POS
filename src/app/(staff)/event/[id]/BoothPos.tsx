@@ -316,7 +316,7 @@ export function BoothPos({ initial, shop, sellerName, staffDeviceNo, takenDevice
             </div>
             <div className="num mt-1.5 flex flex-wrap items-center gap-x-3 text-[0.8125rem] leading-5 text-ink-soft" suppressHydrationWarning>
               <span className="max-sm:hidden topnav:!hidden">{shopClock(now)}</span>
-              <span className="whitespace-nowrap">ยอดวันนี้ <strong className="text-ink">฿{baht(data.today.total)}</strong> · {data.today.bills} บิล</span>
+              <span className="whitespace-nowrap topnav:hidden">ยอดวันนี้ <strong className="text-ink">฿{baht(data.today.total)}</strong> · {data.today.bills} บิล</span>
               {sellerName && (
                 <span className="inline-flex items-center gap-2">ผู้ขาย: <strong className="text-ink">{sellerName}</strong>{offline.deviceNo !== null && <span className="rounded-md bg-paper-deep px-1.5 text-xs font-semibold">เครื่อง {offline.deviceNo}</span>}
                   <form action={logoutAction}><button className="btn btn-sm">เปลี่ยนคน</button></form></span>
@@ -513,7 +513,7 @@ function CartBody({ lines, totals, shop, nextQueue, count, onQty, onClear, onPay
         <p className="mt-1 text-center text-sm text-ink-faint">ไม่มีส่งครัว ตัดแล้วขึ้นได้เลย</p>
       </div>
       {recent.length > 0 && (
-        <div className="mt-auto hidden border-t border-line px-5 pb-3 pt-3 xl:block">
+        <div className="mt-auto hidden border-t border-line px-5 pb-3 pt-3 lg:block lowh:max-xl:hidden">
           <h3 className="mb-1 text-[0.8125rem] font-semibold text-ink-soft">บิลล่าสุด</h3>
           <table className="num w-full border-collapse text-sm leading-[1.5]">
             <tbody>
@@ -804,7 +804,7 @@ function PaySheet({ unsettled, onPending, onDiscard, initialMode, issues, boothI
       <label htmlFor="discount" className="whitespace-nowrap text-[0.9375rem] font-semibold">ส่วนลด</label>
       <div className={`flex min-h-11 min-w-0 flex-1 items-center justify-end gap-1 rounded-[10px] bg-slip px-3 text-[1.375rem] font-bold ${target === "discount" ? "shadow-[inset_0_0_0_2px_var(--color-brand)]" : ""}`}>
         <span aria-hidden="true">฿</span>
-        <input id="discount" className="num w-full min-w-0 bg-transparent text-right !outline-none placeholder:text-[0.9375rem] placeholder:font-medium" inputMode="none" onFocus={() => setFocused("discount")} placeholder="ยอดส่วนลด"  value={discountText} onChange={(e) => setDiscountText(e.target.value)} aria-invalid={parseBaht(discountText || "0") === null} />
+        <input id="discount" className="num w-full min-w-0 bg-transparent text-right !outline-none" inputMode="none" onFocus={() => setFocused("discount")} placeholder="0"  value={discountText} onChange={(e) => setDiscountText(e.target.value)} aria-invalid={parseBaht(discountText || "0") === null} />
       </div>
       <button type="button" className="min-h-11 whitespace-nowrap px-2 text-sm font-semibold text-accent-deep" onClick={() => { setDiscountText(""); setDiscountOpen(false); setFocused("received"); }}>เอาออก</button>
     </div>

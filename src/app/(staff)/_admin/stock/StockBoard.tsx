@@ -84,7 +84,7 @@ export function StockBoard({ items, moves, isBooth }: { items: Item[]; moves: Mo
         <div className="space-y-3 max-lg:order-1 md:space-y-4">
           <p className="rounded-2xl bg-paper-deep p-4 text-ink-soft md:max-lg:hidden">ระบบตัดให้เองเมื่อขาย และคืนให้เมื่อยกเลิกบิล ของหมดแล้วหน้าขายจะขึ้นว่า “หมด” ทันที</p>
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-1 md:gap-4">
-            {([["low", "ใกล้หมด", `เหลือ ${LOW_STOCK} หรือน้อยกว่า`, ""], ["out", "หมดแล้ว", "ขายไม่ได้จนกว่าจะรับของเข้า", "text-chili-deep"]] as const).map(([k, label, sub, tone]) => (
+            {([["low", "ใกล้หมด", `เหลือ ${LOW_STOCK} หรือน้อยกว่า`, ""], ["out", "หมดแล้ว", <>ขายไม่ได้จนกว่าจะ<span className="whitespace-nowrap">รับของเข้า</span></>, "text-chili-deep"]] as const).map(([k, label, sub, tone]) => (
               <button key={k} type="button" aria-pressed={filter === k} onClick={() => setFilter(filter === k ? "all" : k)} className={`card p-4 text-left md:p-5 ${filter === k ? "!shadow-[0_0_0_2px_var(--color-ink)]" : ""}`}>
                 <span className="block text-sm text-ink-soft">{label}</span>
                 <span className={`display mt-1 block whitespace-nowrap text-[1.75rem] font-bold leading-tight ${count(k) > 0 ? tone : ""}`}><span className="num">{count(k)}</span> รายการ</span>
