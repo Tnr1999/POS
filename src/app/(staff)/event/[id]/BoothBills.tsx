@@ -85,7 +85,7 @@ export function BoothBills({ boothId, bills: live, voided: cancelled = [], count
         <header className="flex min-h-14 items-center gap-3 px-4 pt-3 lg:min-h-[4.5rem] lg:px-7">
           <h1 className="min-w-0 truncate text-[1.375rem] font-bold leading-[1.4] lg:text-[1.625rem]">บิลวันนี้</h1>
           <span className="num ml-auto whitespace-nowrap text-sm text-ink-soft">{count} บิล</span>
-          <button type="button" onClick={onClose} className="btn btn-sm shrink-0 lg:hidden">กลับไปขาย</button>
+          <button type="button" onClick={onClose} className="btn btn-sm shrink-0 lg:!hidden">กลับไปขาย</button>
         </header>
         <div className="grid items-start gap-4 px-4 py-5 lg:grid-cols-[minmax(0,1fr)_25rem] lg:px-7">
           <div className="min-w-0">

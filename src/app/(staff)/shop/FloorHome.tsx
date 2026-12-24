@@ -43,7 +43,7 @@ export function FloorHome({ initial }: { initial: Initial }) {
               {ready > 0 && <li className="rounded-lg bg-herb-wash px-2.5 py-1 text-ok">รอเสิร์ฟ {ready}</li>}
               {late > 0 && <li className="rounded-lg bg-chili-wash px-2.5 py-1 text-chili-deep">รอนาน {late}</li>}
             </ul>
-            <Link href="/shop?takeaway=1" className="btn btn-sm shrink-0 whitespace-nowrap lg:hidden">+ กลับบ้าน</Link>
+            <Link href="/shop?takeaway=1" className="btn btn-sm shrink-0 whitespace-nowrap lg:!hidden">+ กลับบ้าน</Link>
             </div>
           )}
           <ServeQueue orders={data.orders} refresh={refresh} />
