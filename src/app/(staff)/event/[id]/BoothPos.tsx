@@ -64,6 +64,8 @@ function mergeBooth(prev: Initial, next: Initial): Initial {
 
 /** Bills this tab learned were booked, whichever page instance asked: a page opened later must not collect them again. */
 const knownBooked = new Set<string>();
+/** Bills the cashier threw away: a page that was left and is still waiting must not keep them on the device or say anything about them. */
+const thrownAway = new Set<string>();
 
 export function BoothPos({ initial, shop, sellerName, staffDeviceNo, takenDeviceNos }: { initial: Initial; shop: ShopPay; sellerName: string | null; /** the signed-in seller's own number (set by the owner), if any */ staffDeviceNo: number | null; /** numbers held by sellers: a device without a seller must not pick one of these */ takenDeviceNos: number[] }) {
   const flushRef = useRef<() => Promise<void>>(undefined);
@@ -436,12 +438,13 @@ export function BoothPos({ initial, shop, sellerName, staffDeviceNo, takenDevice
           onSold={async (r, sid) => { if (!claimOnce(handled.current, sid)) return; forgetStored(sid, snap.lines, !r.offline); unsettled.current = null; savePending(); setCart((c) => withoutBill(c, snap.lines)); setCleared(null); setPaying(null); setDone({ ...r, bill: snap.bill }); await refresh(); }}
           onFail={async () => { await refresh(); }}
           onDiscard={(sid, booked) => {
+            if (!booked) thrownAway.add(sid);
             if (!claimOnce(handled.current, sid)) { if (booked) setPaying(null); return; }
             forgetStored(sid, snap.lines, !!booked); unsettled.current = null; savePending(); setCart((c) => withoutBill(c, snap.lines)); setPaying(null);
             if (booked) toast("บิลนี้เข้าระบบแล้ว ไม่ต้องเก็บซ้ำ", "ok", { label: "รับทราบ", run: () => {}, keep: true }); // found booked while this sale was being sent again: say so instead of going quiet
           }}
           saveOffline={offline.enqueue}
-          isHandled={(id) => handled.current.has(id) || knownBooked.has(id)}
+          isHandled={(id) => handled.current.has(id) || knownBooked.has(id) || thrownAway.has(id)}
         />
       )}
 
@@ -468,7 +471,8 @@ export function BoothPos({ initial, shop, sellerName, staffDeviceNo, takenDevice
           onRetry={() => offline.queue.forEach((q) => offline.retry(q.submissionId))}
           onClose={closeBills}
           onVoid={async (b, reason) => {
-            const r = await voidBoothAction(b.id, reason);
+            let r: Awaited<ReturnType<typeof voidBoothAction>>;
+            try { r = await voidBoothAction(b.id, reason); } catch { return { ok: false, error: "ต่อเน็ตไม่ได้ ยังไม่รู้ว่ายกเลิกแล้วหรือยัง กดอีกครั้งได้ ระบบไม่ยกเลิกซ้ำ" }; }
             if (!r.ok) return { ok: false, error: r.error };
             await refresh();
             return { ok: true, message: r.changed ? `ยกเลิกบิล ${b.label} แล้ว` : "บิลนี้ถูกจัดการไปแล้ว" };
@@ -723,7 +727,7 @@ function PaySheet({ unsettled, onPending, onDiscard, initialMode, issues, boothI
         try { r = await withTimeout(boothSaleAction(send), 8000); } catch { r = null; } // no answer: treat as offline, the same id makes a retry safe
       }
       if (r === null) {
-        if (isHandled(submissionId)) { onDiscard(submissionId, true); return; } // it is already in the system (found booked while we waited): close this sheet, clear the cart, say so
+        if (isHandled(submissionId)) { if (alive.current && !thrownAway.has(submissionId)) onDiscard(submissionId, true); return; } // a page that was left stays silent; it is already in the system (found booked while we waited): close this sheet, clear the cart, say so
         setMaybeSent(true);
         unsettled.current = { fp, id: submissionId, snap: { lines, bill, subtotal } };
         onPending(); // remember it with the cart now: the sheet may be left by any route
