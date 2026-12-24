@@ -66,6 +66,11 @@ export function parseQueue(raw: string | null): OfflineSale[] {
   }
 }
 
+/** The ticket of a sale already kept on this device under that submission id (a second save of the same sale must not make a second ticket). */
+export function queuedTicket(queue: OfflineSale[], submissionId: string): string | null {
+  return queue.find((x) => x.submissionId === submissionId)?.ticket ?? null;
+}
+
 export function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
   return new Promise((resolve, reject) => {
     const t = setTimeout(() => reject(new Error("timeout")), ms);

@@ -121,8 +121,9 @@ export function BoothPos({ initial, shop, sellerName, staffDeviceNo, takenDevice
   // The page that sent a bill may already be gone when its answer comes: take the bill's lines out of the stored cart too, so a page opened later never shows them again.
   // This bill is booked (any route): remember that, and clean what this tab stored. The stored cart is touched ONLY when the stored pending sale is this very bill,
   // otherwise it belongs to the next customer. Call it BEFORE unsettled.current is cleared and saved.
-  const forgetStored = (id: string, lines: NonNullable<typeof snap>["lines"]) => {
-    knownBooked.add(id);
+  // inSystem: the server really has it. A sale only kept on this device (offline) is NOT known booked: tapping pay again later must still go through.
+  const forgetStored = (id: string, lines: NonNullable<typeof snap>["lines"], inSystem = true) => {
+    if (inSystem) knownBooked.add(id);
     try {
       const r = forgetBooked(sessionStorage.getItem(pendKey), sessionStorage.getItem(cartKey), id, lines,
         (c, l) => withoutBill(c as Cart, l as NonNullable<typeof snap>["lines"]), (c) => Object.values(c as Cart).some((x) => x.qty > 0));
@@ -432,9 +433,13 @@ export function BoothPos({ initial, shop, sellerName, staffDeviceNo, takenDevice
           issues={snapIssues}
           shop={shop}
           onClose={() => setPaying(null)}
-          onSold={async (r, sid) => { if (!claimOnce(handled.current, sid)) return; forgetStored(sid, snap.lines); unsettled.current = null; savePending(); setCart((c) => withoutBill(c, snap.lines)); setCleared(null); setPaying(null); setDone({ ...r, bill: snap.bill }); await refresh(); }}
+          onSold={async (r, sid) => { if (!claimOnce(handled.current, sid)) return; forgetStored(sid, snap.lines, !r.offline); unsettled.current = null; savePending(); setCart((c) => withoutBill(c, snap.lines)); setCleared(null); setPaying(null); setDone({ ...r, bill: snap.bill }); await refresh(); }}
           onFail={async () => { await refresh(); }}
-          onDiscard={(sid) => { if (!claimOnce(handled.current, sid)) return; forgetStored(sid, snap.lines); unsettled.current = null; savePending(); setCart((c) => withoutBill(c, snap.lines)); setPaying(null); }}
+          onDiscard={(sid, booked) => {
+            if (!claimOnce(handled.current, sid)) { if (booked) setPaying(null); return; }
+            forgetStored(sid, snap.lines, !!booked); unsettled.current = null; savePending(); setCart((c) => withoutBill(c, snap.lines)); setPaying(null);
+            if (booked) toast("บิลนี้เข้าระบบแล้ว ไม่ต้องเก็บซ้ำ", "ok", { label: "รับทราบ", run: () => {}, keep: true }); // found booked while this sale was being sent again: say so instead of going quiet
+          }}
           saveOffline={offline.enqueue}
           isHandled={(id) => handled.current.has(id) || knownBooked.has(id)}
         />
@@ -624,7 +629,7 @@ function PaySheet({ unsettled, onPending, onDiscard, initialMode, issues, boothI
   deviceNo: number | null; setDeviceNo: (n: number) => void; takenDeviceNos: number[];
   isHandled: (submissionId: string) => boolean; // this bill was already taken out of the cart: a late answer must not bring it back
   saveOffline: (sale: Omit<OfflineSale, "ticket" | "state" | "boothId">, device: number, day: string) => string | null;
-  onPending: () => void; onDiscard: (submissionId: string) => void; initialMode: "CASH" | "PROMPTPAY" | "SPLIT"; issues: string[]; boothId: string; boothName: string; lines: { menuItemId: string; qty: number; picks: Pick[]; unit: number }[]; subtotal: number; shop: ShopPay;
+  onPending: () => void; onDiscard: (submissionId: string, booked?: boolean) => void; initialMode: "CASH" | "PROMPTPAY" | "SPLIT"; issues: string[]; boothId: string; boothName: string; lines: { menuItemId: string; qty: number; picks: Pick[]; unit: number }[]; subtotal: number; shop: ShopPay;
   bill: { key: string; name: string; qty: number; sum: number }[];
   onClose: () => void; onSold: (r: Done, submissionId: string) => Promise<void>; onFail: () => Promise<void>;
 }) {
@@ -718,7 +723,7 @@ function PaySheet({ unsettled, onPending, onDiscard, initialMode, issues, boothI
         try { r = await withTimeout(boothSaleAction(send), 8000); } catch { r = null; } // no answer: treat as offline, the same id makes a retry safe
       }
       if (r === null) {
-        if (isHandled(submissionId)) return; // it was found booked while we waited: nothing to keep
+        if (isHandled(submissionId)) { onDiscard(submissionId, true); return; } // it is already in the system (found booked while we waited): close this sheet, clear the cart, say so
         setMaybeSent(true);
         unsettled.current = { fp, id: submissionId, snap: { lines, bill, subtotal } };
         onPending(); // remember it with the cart now: the sheet may be left by any route

@@ -227,3 +227,13 @@ describe("report page version", () => {
     void rice;
   });
 });
+
+import { queuedTicket } from "@/lib/boothOffline";
+describe("one ticket per sale kept on the device", () => {
+  it("returns the ticket already kept for that submission id, none for another", () => {
+    const q = [{ submissionId: "a", ticket: "2-01" }, { submissionId: "b", ticket: "2-02" }] as never;
+    expect(queuedTicket(q, "b")).toBe("2-02");
+    expect(queuedTicket(q, "c")).toBeNull();
+    expect(queuedTicket([], "a")).toBeNull();
+  });
+});

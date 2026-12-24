@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import {
-  acknowledgeSynced, nextTicket, parseDeviceNo, parseQueue, rawDeviceNo, saveDeviceNo, rawQueue, rawSynced, rememberSynced, saveQueue, subscribeQueue, withTimeout,
+  acknowledgeSynced, nextTicket, parseDeviceNo, parseQueue, queuedTicket, rawDeviceNo, saveDeviceNo, rawQueue, rawSynced, rememberSynced, saveQueue, subscribeQueue, withTimeout,
   type OfflineSale, type SyncedSale,
 } from "@/lib/boothOffline";
 import { boothSaleAction } from "../actions";
@@ -82,8 +82,10 @@ export function useOfflineSales(boothId: string, onSynced: () => void, lockedDev
 
   /** Keep a sale on the device. Returns its ticket, or null if the device would not store it. */
   const enqueue = useCallback((sale: Omit<OfflineSale, "ticket" | "state" | "boothId">, device: number, day: string): string | null => {
-    const ticket = nextTicket(boothId, device, day);
     const q = parseQueue(rawQueue(boothId));
+    const have = queuedTicket(q, sale.submissionId);
+    if (have) return have; // the same sale saved twice (e.g. from a page that was left): one ticket
+    const ticket = nextTicket(boothId, device, day);
     const ok = saveQueue(boothId, [...q, { ...sale, boothId, ticket, state: "pending" }]);
     return ok ? ticket : null;
   }, [boothId]);
