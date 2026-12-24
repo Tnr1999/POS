@@ -75,3 +75,21 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(fetch(req).catch(() => caches.match(OFFLINE_URL)));
   }
 });
+
+// Kitchen / bar notifications (web push): shown even when the screen is off or the app is closed.
+self.addEventListener("push", (event) => {
+  let d = {};
+  try { d = event.data ? event.data.json() : {}; } catch { /* plain text */ }
+  event.waitUntil(self.registration.showNotification(d.title || "ออเดอร์ใหม่", {
+    body: d.body || "", tag: d.tag, renotify: true, requireInteraction: false, icon: "/icon-v2-192.png", badge: "/icon-v2-192.png",
+    vibrate: [200, 100, 200], data: { url: d.url || "/shop/kitchen" },
+  }));
+});
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const url = (event.notification.data && event.notification.data.url) || "/shop/kitchen";
+  event.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((all) => {
+    const hit = all.find((c) => c.url.includes("/shop/kitchen"));
+    return hit ? hit.focus() : self.clients.openWindow(url);
+  }));
+});

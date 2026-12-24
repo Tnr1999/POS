@@ -4,6 +4,7 @@ import { prisma } from "./db";
 import { addDays, dayStart, todayInShop } from "./reports";
 import { createBatcher, crossingsFromMovements, orderContent, orderEmbed, cashOffMessage, closeMessage, lowStockMessage, paidMessage, sendDiscord, voidMessage } from "@/lib/discord";
 import { resolveWebhook } from "./discordBot";
+import { sendStationPush } from "./push";
 import { LOW_STOCK } from "@/lib/stock";
 
 /**
@@ -62,7 +63,10 @@ export function notifyOrdered(orderId: string, submissionId: string, duplicate: 
     for (const st of ["KITCHEN", "BAR"] as const) {
       const mine = items.filter((i) => (i.menuItem?.station ?? i.menuItem?.category?.station ?? "KITCHEN") === st);
       if (mine.length === 0) continue;
-      await sendDiscord(await hook(st), orderContent(st, where), { embeds: [orderEmbed(st, mine, o.note)] });
+      await Promise.allSettled([
+        sendDiscord(await hook(st), orderContent(st, where), { embeds: [orderEmbed(st, mine, o.note)] }),
+        sendStationPush(st, where, mine), // phones that turned on notifications on the kitchen screen (needs VAPID_* in the environment)
+      ]);
     }
     // Restaurant stock is taken when the order is placed, so that is when "running low" is said (once: from this order's own movements).
     const first = items.reduce((m, i) => (i.createdAt < m ? i.createdAt : m), items[0].createdAt);

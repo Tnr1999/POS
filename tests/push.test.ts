@@ -1,0 +1,58 @@
+import { describe, expect, it } from "vitest";
+import { parseSubscription, pushPayload, pushSupport, urlBase64ToBytes } from "@/lib/push";
+
+describe("kitchen notifications", () => {
+  it("says what the station expects, with the table and dishes", () => {
+    const p = pushPayload("KITCHEN", "โต๊ะ 3", [{ name: "ผัดกะเพรา", qty: 2, note: "ไม่เผ็ด" }, { name: "ข้าวไข่ดาว", qty: 1 }]);
+    expect(p.title).toBe("ครัวเข้าแล้ว · โต๊ะ 3");
+    expect(p.body).toBe("2 × ผัดกะเพรา (ไม่เผ็ด)\n1 × ข้าวไข่ดาว");
+    expect(pushPayload("BAR", "โต๊ะ 3", [{ name: "ชาเขียว", qty: 1 }]).title).toBe("เครื่องดื่มเข้าแล้ว · โต๊ะ 3");
+    expect(p.url).toBe("/shop/kitchen");
+  });
+  it("keeps a long order short and strips mentions", () => {
+    const lines = Array.from({ length: 9 }, (_, i) => ({ name: `เมนู${i}`, qty: 1 }));
+    expect(pushPayload("KITCHEN", "x", lines).body).toContain("+3 รายการ");
+    expect(pushPayload("KITCHEN", "@everyone", [{ name: "a", qty: 1 }]).title).not.toContain("@everyone");
+  });
+  it("accepts only a well-formed https subscription", () => {
+    const ok = { endpoint: "https://push.example/abc", keys: { p256dh: "k", auth: "a" } };
+    expect(parseSubscription(ok)).toEqual({ endpoint: "https://push.example/abc", p256dh: "k", auth: "a" });
+    expect(parseSubscription({ ...ok, endpoint: "http://x" })).toBeNull();
+    expect(parseSubscription({ endpoint: "https://x" })).toBeNull();
+    expect(parseSubscription(null)).toBeNull();
+  });
+  it("iPhone needs the Home Screen app", () => {
+    const iphone = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)";
+    expect(pushSupport({ ua: iphone, standalone: false, hasPush: false })).toBe("need-home-screen");
+    expect(pushSupport({ ua: iphone, standalone: true, hasPush: true })).toBe("ok");
+    expect(pushSupport({ ua: "Android Chrome", standalone: false, hasPush: true })).toBe("ok");
+    expect(pushSupport({ ua: "Desktop", standalone: false, hasPush: false })).toBe("unsupported");
+  });
+  it("decodes the public key", () => { expect(Array.from(urlBase64ToBytes("AQID"))).toEqual([1, 2, 3]); });
+});
+
+import { beforeEach, vi } from "vitest";
+import { db, reset } from "./helpers";
+
+const sent: { endpoint: string; payload: string }[] = [];
+vi.mock("web-push", () => ({
+  sendNotification: async (s: { endpoint: string }, payload: string) => { sent.push({ endpoint: s.endpoint, payload }); if (s.endpoint.includes("gone")) throw Object.assign(new Error("gone"), { statusCode: 410 }); },
+}));
+
+describe("sending to the stations' phones", () => {
+  beforeEach(async () => { await reset(); sent.length = 0; });
+  const sub = (endpoint: string, station: string) => ({ endpoint, p256dh: "k", auth: "a", station });
+  it("goes only to that station, drops dead phones, and does nothing without keys", async () => {
+    const prisma = await db();
+    await prisma.pushSubscription.createMany({ data: [sub("https://p/kitchen1", "KITCHEN"), sub("https://p/gone-kitchen", "KITCHEN"), sub("https://p/bar1", "BAR")] });
+    const { sendStationPush } = await import("@/server/push");
+    await sendStationPush("KITCHEN", "โต๊ะ 1", [{ name: "ผัดกะเพรา", qty: 1 }]);
+    expect(sent).toHaveLength(0); // no VAPID_* set
+    vi.stubEnv("VAPID_PUBLIC_KEY", "pub"); vi.stubEnv("VAPID_PRIVATE_KEY", "priv"); vi.stubEnv("VAPID_SUBJECT", "mailto:shop@example.com");
+    await sendStationPush("KITCHEN", "โต๊ะ 1", [{ name: "ผัดกะเพรา", qty: 1 }]);
+    expect(sent.map((s) => s.endpoint).sort()).toEqual(["https://p/gone-kitchen", "https://p/kitchen1"]);
+    expect(JSON.parse(sent[0].payload).title).toBe("ครัวเข้าแล้ว · โต๊ะ 1");
+    expect((await prisma.pushSubscription.findMany()).map((s) => s.endpoint).sort()).toEqual(["https://p/bar1", "https://p/kitchen1"]);
+    vi.unstubAllEnvs();
+  });
+});

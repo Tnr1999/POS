@@ -149,6 +149,18 @@ model Staff {
   sessionId String?
 }
 
+// A phone or tablet that asked to be told (web push) when a restaurant order comes in for the kitchen or the bar. Written only by the kitchen screen.
+model PushSubscription {
+  id        String   @id @default(cuid())
+  endpoint  String   @unique
+  p256dh    String
+  auth      String
+  station   String // "KITCHEN" | "BAR"
+  createdAt DateTime @default(now())
+
+  @@index([station])
+}
+
 // Append-only trail of sensitive actions. Names are copied in, so it still reads right after a rename.
 model AuditLog {
   id        String   @id @default(cuid())

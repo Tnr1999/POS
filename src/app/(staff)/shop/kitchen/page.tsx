@@ -7,5 +7,5 @@ export const dynamic = "force-dynamic";
 
 export default async function KitchenPage() {
   const [v, data] = await Promise.all([liveVersion(), kitchenData()]);
-  return <KitchenBoard initial={{ v, ...data }} />;
+  return <KitchenBoard initial={{ v, ...data }} pushKey={process.env.VAPID_PUBLIC_KEY ?? null} />;
 }

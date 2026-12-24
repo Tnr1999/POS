@@ -7,6 +7,7 @@ import { EmptyState, PageContainer } from "@/components/ui";
 import { useToast } from "@/components/Toast";
 import { IconClock } from "@/components/icons";
 import { ageMinutes, ageText } from "@/lib/time";
+import { PushToggle } from "./PushToggle";
 import { kindsFor, SAY, SAY_EN, readSound, readStation, SOUND_KEY, STATION_KEY, type Station } from "@/lib/kitchenSound";
 import { useLive } from "@/lib/useLive";
 import { useNow } from "@/lib/useNow";
@@ -68,7 +69,7 @@ function say(kinds: Station[]) {
   } catch { chime(); }
 }
 
-export function KitchenBoard({ initial }: { initial: Initial }) {
+export function KitchenBoard({ initial, pushKey = null }: { initial: Initial; pushKey?: string | null }) {
   const { data, stale, refresh } = useLive<Initial>("/api/live/kitchen", initial, 3000);
   const now = useNow();
   const toast = useToast();
@@ -177,6 +178,7 @@ export function KitchenBoard({ initial }: { initial: Initial }) {
             {sound ? <IconSound width={20} height={20} /> : <IconSoundOff width={20} height={20} />}
             <span className="max-sm:hidden">เสียงเตือน {sound ? "เปิด" : "ปิด"}</span><span className="sm:hidden">{sound ? "เปิด" : "ปิด"}</span>
           </button>
+          <PushToggle publicKey={pushKey} station={station} toast={toast} />
         </header>
         {sound && !unlocked && <p role="status" className="mb-3 rounded-xl bg-chili-wash px-3 py-2.5 text-sm font-semibold text-chili-deep">เสียงเตือนเปิดอยู่ แต่เครื่องนี้ยังไม่เล่นเสียงจนกว่าจะแตะหน้าจอหนึ่งครั้ง แตะตรงไหนก็ได้</p>}
 
