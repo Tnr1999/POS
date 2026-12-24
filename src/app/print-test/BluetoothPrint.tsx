@@ -2,6 +2,7 @@
 
 import { useRef, useState, useSyncExternalStore } from "react";
 import { renderBoothReceipt } from "@/lib/print/booth/render";
+import { boothTextJob, thaiTestJob } from "@/lib/print/booth/text";
 import { bitmapFromPng, chunks, escposJob } from "@/lib/print/escpos";
 import type { Length } from "@/lib/print/sample";
 
@@ -33,6 +34,10 @@ export function BluetoothPrint() {
   const [band, setBand] = useState(64);
   const [feed, setFeed] = useState(4);
   const [noResp, setNoResp] = useState(true);
+  const [mode, setMode] = useState<"image" | "text" | "test">("image");
+  const [codePage, setCodePage] = useState(30);
+  const [marksCol, setMarksCol] = useState(false);
+  const [times, setTimes] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [step, setStep] = useState("");
   const [err, setErr] = useState("");
@@ -84,7 +89,10 @@ export function BluetoothPrint() {
     try {
       setStep("0/5 วาดบิล");
       let job: Uint8Array;
-      try { job = escposJob(await bitmapFromPng(await renderBoothReceipt(len)), { band, feed }); } catch (e) { throw new StepError("วาดบิลเป็นรูป", e); }
+      try {
+        const to = { codePage, marksTakeColumn: marksCol, feed };
+        job = mode === "text" ? boothTextJob(len, to) : mode === "test" ? thaiTestJob(to) : escposJob(await bitmapFromPng(await renderBoothReceipt(len)), { band, feed });
+      } catch (e) { throw new StepError(mode === "image" ? "วาดบิลเป็นรูป" : "สร้างข้อมูลตัวหนังสือ", e); }
       const c = await connect(choose);
       const parts = chunks(job, chunk);
       const wantNoResp = noResp && !!c.properties.writeWithoutResponse && !!c.writeValueWithoutResponse;
@@ -94,6 +102,8 @@ export function BluetoothPrint() {
         if (delay) await sleep(delay);
       }
       setStep("");
+      const secs = ((performance.now() - t0) / 1000).toFixed(1);
+      setTimes((t) => ({ ...t, [`${mode === "image" ? "รูป" : mode === "text" ? "ตัวหนังสือ" : "ใบทดสอบไทย"}${mode === "test" ? "" : ` · บิล${len === "short" ? "สั้น" : "ยาว"}`}`]: `${job.length.toLocaleString()} ไบต์ · ${secs} วินาที` }));
       setResult(`ส่งครบ ${parts.length} ก้อน (${job.length.toLocaleString()} ไบต์) ใช้เวลา ${((performance.now() - t0) / 1000).toFixed(1)} วินาที · ${wantNoResp ? "writeWithoutResponse" : "write"} · ก้อนละ ${chunk} ไบต์ · หน่วง ${delay} มิลลิวินาที`);
     } catch (e) {
       const se = e instanceof StepError ? e : new StepError("ไม่ทราบ", e);
@@ -112,6 +122,15 @@ export function BluetoothPrint() {
         <p role="alert" className="mt-3 rounded-xl bg-chili-wash p-3 font-semibold text-chili-deep">เบราว์เซอร์นี้ไม่รองรับบลูทูธบนเว็บ เปิดหน้านี้ด้วยแอป Bluefy (iPhone) หรือ Chrome (Android) แล้วลองใหม่</p>
       )}
       <div className="mt-4 grid grid-cols-2 gap-3">
+        <label className="col-span-2 text-sm font-semibold">แบบที่ส่ง
+          <select className={sel} value={mode} onChange={(e) => setMode(e.target.value as typeof mode)}><option value="image">รูป (GS v 0)</option><option value="text">ตัวหนังสือ ESC/POS (เร็ว)</option><option value="test">ใบทดสอบสระ/วรรณยุกต์ (ตัวหนังสือ)</option></select>
+        </label>
+        {mode !== "image" && <>
+          <label className="text-sm font-semibold">code page (ESC t n)
+            <select className={sel} value={codePage} onChange={(e) => setCodePage(Number(e.target.value))}>{[[30, "30 = PC874 ไทย"], [20, "20"], [21, "21"], [26, "26"], [255, "255"], [-1, "ไม่ส่งคำสั่ง"]].map(([n, l]) => <option key={n} value={n}>{l}</option>)}</select>
+          </label>
+          <label className="flex items-end gap-2 pb-3 text-sm font-semibold"><input type="checkbox" className="h-5 w-5" checked={marksCol} onChange={(e) => setMarksCol(e.target.checked)} />นับสระบน/วรรณยุกต์เป็นช่อง</label>
+        </>}
         <label className="text-sm font-semibold">บิล
           <select className={sel} value={len} onChange={(e) => setLen(e.target.value as Length)}><option value="short">สั้น</option><option value="long">ยาว</option></select>
         </label>
@@ -133,6 +152,9 @@ export function BluetoothPrint() {
       <button type="button" className="btn btn-lg mt-2 w-full whitespace-nowrap" onClick={() => void run(false)} disabled={busy || supported === false || !devName}>พิมพ์ซ้ำ (เครื่องเดิม){devName ? ` · ${devName}` : ""}</button>
       {busy && step && <p role="status" className="mt-3 text-sm font-semibold text-ink-soft">{step}…</p>}
       {result && <p role="status" className="mt-3 rounded-xl bg-brand-wash p-3 font-semibold text-brand">{result}</p>}
+      {Object.keys(times).length > 0 && (
+        <table className="num mt-3 w-full text-sm"><caption className="text-left font-bold">เทียบเวลาที่ส่ง</caption><tbody>{Object.entries(times).map(([k, v]) => <tr key={k}><td className="py-1 pr-2">{k}</td><td className="text-right">{v}</td></tr>)}</tbody></table>
+      )}
       {err && <p role="alert" className="mt-3 rounded-xl bg-chili-wash p-3 font-semibold text-chili-deep">{err}</p>}
       {found.length > 0 && (
         <div className="mt-4">
