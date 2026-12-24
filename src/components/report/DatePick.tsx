@@ -1,5 +1,6 @@
 "use client";
 
+import { shortDay } from "@/lib/time";
 import { useState } from "react";
 import { Sheet } from "@/components/Sheet";
 import { IconCalendar } from "@/components/icons";
@@ -9,8 +10,8 @@ export function DatePick({ action, booth, from, to, max, active }: { action: str
   const [open, setOpen] = useState(false);
   return (
     <>
-      <button type="button" className="chip shrink-0 whitespace-nowrap" aria-pressed={active} onClick={() => setOpen(true)}>
-        <IconCalendar width={18} height={18} aria-hidden="true" /> เลือกวันที่
+      <button type="button" className={`inline-flex min-h-11 shrink-0 items-center gap-2 whitespace-nowrap rounded-[14px] border bg-slip px-4 text-[0.9375rem] font-bold ${active ? "border-brand" : "border-edge"}`} aria-pressed={active} onClick={() => setOpen(true)}>
+        <IconCalendar width={18} height={18} aria-hidden="true" /> {active ? `${shortDay(from)} – ${shortDay(to)}` : "เลือกวันที่"}
       </button>
       <Sheet open={open} onClose={() => setOpen(false)} title="เลือกช่วงวันที่">
         <form action={action} className="grid gap-3 pb-2">

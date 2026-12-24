@@ -302,6 +302,8 @@ export type PayInput = {
   by?: Actor | null;
   /** When the money was taken, if not now (an offline sale sent later). */
   paidAt?: Date;
+  /** The bill total (satang) the cashier saw. If the bill changed since (items added, prices moved), nothing is closed (PRICE_CHANGED). Optional so an older open page still pays. */
+  expectedTotal?: number;
 };
 
 /**
@@ -353,6 +355,10 @@ export async function payInTx(tx: Tx, orderId: string, input: PayInput): Promise
     serviceBp: shop.serviceBp,
   });
 
+  if (input.expectedTotal !== undefined && input.expectedTotal !== t.total) {
+    throw new DomainError("PRICE_CHANGED", `ยอดบิลเปลี่ยนไปแล้ว ยอดใหม่ ฿${(t.total / 100).toLocaleString("en-US", { maximumFractionDigits: 2 })} ตรวจยอดแล้วกดยืนยันอีกครั้ง`);
+  }
+
   const parts = resolveParts(input, t.total);
   const received = parts.reduce((s, p) => s + p.received, 0);
   const main = parts.reduce((a, b) => (b.amount > a.amount ? b : a));
@@ -398,6 +404,8 @@ export type BoothSaleInput = {
   /** Set when the sale was made offline and is only now arriving. `expectedTotal` is what the device charged (satang). */
   /** the sale was handed in from a sign-in that a newer login elsewhere had replaced */
   fromReplacedLogin?: boolean;
+  /** Online sale only: the bill total (satang) the cashier saw. If the prices moved since, the whole sale is refused (PRICE_CHANGED): no bill, no stock taken. Optional so an older open page still sells. */
+  expectedTotal?: number;
   offline?: { at: number; expectedTotal: number; /** the number on the customer's slip */ ticket?: string; /** book it at the prices charged even though the menu changed */ accept?: boolean };
 };
 export type BoothSaleResult = PayResult & { queueNo: number; queueLabel: string; duplicate: boolean; /** something the cashier should know about this sale (offline) */ notice?: string };
@@ -412,6 +420,18 @@ async function saleOf(orderId: string, duplicate: boolean): Promise<BoothSaleRes
     orderId, alreadyPaid: duplicate, duplicate, total: o.total ?? 0, change: o.change ?? 0,
     queueNo, queueLabel: `${o.booth?.prefix ?? ""}${queueNo}`,
   };
+}
+
+/** Read only: did the sale with this submission id reach the system? (a lost answer: the cashier may not know) */
+export async function boothSaleStatus(boothId: string, submissionId: string): Promise<(BoothSaleResult & { pays: { method: string; amount: number }[] }) | null> {
+  const hit = await prisma.orderItem.findFirst({
+    where: { submissionKey: { startsWith: submissionId + ":" }, order: { boothId } },
+    select: { orderId: true },
+  });
+  if (!hit) return null;
+  const sale = await saleOf(hit.orderId, true);
+  const pays = await prisma.payment.findMany({ where: { orderId: hit.orderId }, select: { method: true, amount: true } });
+  return { ...sale, pays: pays.map((p) => ({ method: String(p.method), amount: p.amount })) };
 }
 
 /**
@@ -444,6 +464,12 @@ export async function boothSale(input: BoothSaleInput): Promise<BoothSaleResult>
         { boothId: input.boothId, type: "TAKEAWAY", lines, source: "STAFF", submissionId: input.submissionId, itemStatus: "SERVED", soldBy: input.soldBy, lenient: !!input.offline, at, chargedPrices: !!input.offline?.accept, shortfalls },
         lines,
       );
+      if (input.expectedTotal !== undefined && !input.offline) {
+        // The same sum the payment is about to make, inside this transaction: if it differs from what the screen showed, nothing is booked.
+        const placed = await tx.orderItem.findMany({ where: { orderId: id, status: { not: "CANCELLED" } }, select: { price: true, qty: true } });
+        const now = calcTotals({ lines: placed, discount: input.discount, serviceBp: (await getShop(tx)).serviceBp }).total;
+        if (now !== input.expectedTotal) throw new DomainError("PRICE_CHANGED", `ราคาเพิ่งเปลี่ยน ยอดใหม่ ฿${(now / 100).toLocaleString("en-US", { maximumFractionDigits: 2 })} ปิดหน้านี้แล้วเปิดหน้ารับเงินใหม่`);
+      }
       let paid;
       try {
         paid = await payInTx(tx, id, { method: input.method, discount: input.discount, received: input.received, payments: input.payments, by: input.by ?? input.soldBy ?? null, paidAt: at });

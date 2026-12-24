@@ -22,56 +22,64 @@
  */
 @custom-variant short (@media (max-height: 499px) and (orientation: landscape));
 @custom-variant lowh (@media (max-height: 699px));
+/* tablet: a top menu bar replaces the side rail (1024-1199 wide, not a short landscape phone) */
+@custom-variant wide (@media (min-width: 1200px));
+@custom-variant topnav (@media (min-width: 1024px) and (max-width: 1199.98px) and (min-height: 500px));
+:root { --topnav-h: 0px; }
+@media (min-width: 1024px) and (max-width: 1199.98px) and (min-height: 500px) { :root { --topnav-h: 4rem; } }
 /* checkout and other dense work surfaces: any phone/tablet-portrait width, or any short window */
 @custom-variant tight {
   @media (max-width: 1023.98px) { @slot; }
   @media (max-height: 699px) { @slot; }
 }
 
+/* an icon beside text never shrinks to a dot when the text is long */
+svg { flex-shrink: 0; }
+
 @theme {
   --breakpoint-2xl: 90rem;
   --breakpoint-3xl: 100rem;
-  --color-paper: #f2ece2;
-  --color-paper-deep: #e8e0d2;
-  --color-slip: #fcfaf6;
-  --color-ink: #2f2720;
-  --color-ink-soft: #5c4f43;
-  --color-ink-faint: #6b5d4f;
-  --color-line: #e0d6c6;
+  --color-paper: #ede6da;
+  --color-paper-deep: #e4dbcc;
+  --color-slip: #fbf7f0;
+  --color-ink: #2b211a;
+  --color-ink-soft: #5c4e42;
+  --color-ink-faint: #6a5b4e;
+  --color-line: #d8cdbb;
   /* control outlines (text fields): 3:1 against white so they read as controls */
   --color-bd: #8c7c69;
   /* quiet outline for secondary buttons and cards, whose labels already say what they are */
   --color-edge: #cdbfa9;
   --color-line-strong: #cdbfa9;
-  --color-brand: #a24e2d;
-  --color-brand-deep: #8c4426;
-  --color-brand-wash: #f3e2d6;
+  --color-brand: #8a4f24;
+  --color-brand-deep: #6f3d19;
+  --color-brand-wash: #f3e3d3;
   --color-onbrand: #ffffff;
   /* selected category / highlighted tile */
   --color-sun: #e2b451;
   --color-sun-wash: #f5e6bf;
   --color-onsun: #3b2a06;
   /* small counters (quantity badges) */
-  --color-accent: #a24e2d;
-  --color-accent-deep: #7a381f;
-  --color-accent-wash: #f3e2d6;
-  --color-focus: #3d6264;
-  --color-rail: #fcfaf6;
-  --color-booth: #56653a;
+  --color-accent: #8a4f24;
+  --color-accent-deep: #6f3d19;
+  --color-accent-wash: #f3e3d3;
+  --color-focus: #34527e;
+  --color-rail: #fbf7f0;
+  --color-booth: #4e5b2a;
   --color-ok: #56653a;
-  --color-chili: #962c23;
+  --color-chili: #a3341f;
   --color-chili-deep: #7a221b;
   --color-chili-wash: #f5dcd5;
-  --color-mustard: #6e500e;
+  --color-mustard: #8a5a12;
   --color-mustard-wash: #f5e6bf;
-  --color-herb: #56653a;
-  --color-herb-wash: #e5e9d3;
+  --color-herb: #4e5b2a;
+  --color-herb-wash: #e3e6cf;
 
-  --font-display: "IBM Plex Sans Thai", ui-sans-serif, system-ui, sans-serif;
-  --font-sans: "IBM Plex Sans Thai", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Anuphan", "Noto Sans Thai", Thonburi, ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Anuphan", "Noto Sans Thai", Thonburi, ui-sans-serif, system-ui, sans-serif;
 
-  --color-info: #3d6264;
-  --color-info-wash: #dce6e5;
+  --color-info: #34527e;
+  --color-info-wash: #dde5f0;
 
   /* corners: 6 controls/tags, 8 cards/tickets, 12 sheets (rounded-xl and up all map here so nothing balloons) */
   --radius-xs: 4px;
@@ -85,43 +93,47 @@
 
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --color-paper: #1e1914;
-  --color-paper-deep: #352d24;
-  --color-slip: #2a231c;
-  --color-ink: #f3ebdf;
-  --color-ink-soft: #d0c2b0;
-  --color-ink-faint: #ab9c88;
-  --color-line: #3a3229;
+  --color-paper: #15110e;
+  --color-paper-deep: #28211b;
+  --color-slip: #1e1914;
+  --color-ink: #efe7da;
+  --color-ink-soft: #c9bba6;
+  --color-ink-faint: #a89a8a;
+  --color-line: #342b23;
   --color-bd: #85766a;
   --color-edge: #504436;
   --color-line-strong: #504436;
-  --color-brand: #e58a5c;
-  --color-brand-deep: #efa07a;
-  --color-brand-wash: #3a2118;
-  --color-onbrand: #2a1208;
+  --color-brand: #d9a066;
+  --color-brand-deep: #e5b583;
+  --color-brand-wash: #33231a;
+  --color-onbrand: #2b211a;
   --color-sun: #e8b84f;
   --color-sun-wash: #3a2e12;
   --color-onsun: #3b2a06;
-  --color-accent: #e58a5c;
-  --color-accent-deep: #efa07a;
-  --color-accent-wash: #3a2118;
-  --color-focus: #7db0e0;
-  --color-rail: #171109;
-  --color-booth: #a9c47f;
+  --color-accent: #d9a066;
+  --color-accent-deep: #e5b583;
+  --color-accent-wash: #33231a;
+  --color-focus: #9db4da;
+  --color-rail: #1e1914;
+  --color-booth: #a9b86e;
   --color-ok: #a3c47a;
-  --color-chili: #f5959a;
+  --color-chili: #f08a72;
   --color-chili-deep: #f2a39b;
   --color-chili-wash: #411e1c;
-  --color-mustard: #e8b654;
+  --color-mustard: #e2b35c;
   --color-mustard-wash: #3a2e12;
   --color-herb: #a3c47a;
   --color-herb-wash: #2b3419;
-  --color-info: #9cc3e8;
+  --color-info: #9db4da;
   --color-info-wash: #1b2b3b;
 }
 
-:root { --bw: 1px; --r-card: 16px; --r-ctl: 12px; --r-sheet: 20px; --shadow-overlay: 0 24px 48px -16px rgb(27 29 42 / .35); --text-hero: 3rem; }
+:root { --bw: 1px; --r-card: 18px; --r-ctl: 16px; --r-sheet: 28px; --shadow-overlay: 0 24px 48px -16px rgb(27 29 42 / .35); --text-hero: 3rem; }
 :root[data-theme="dark"] { --shadow-overlay: 0 24px 48px -16px rgb(0 0 0 / .7); }
+
+/* Booth side: moss primary (restaurant, customer QR, login and the area chooser keep the walnut defaults above), so the two areas cannot be mixed up. */
+[data-area="event"] { --color-brand: #4e5b2a; --color-brand-deep: #3d4821; --color-brand-wash: #e5e9d3; --color-accent: #4e5b2a; --color-accent-deep: #3d4821; --color-accent-wash: #e5e9d3; }
+:root[data-theme="dark"] [data-area="event"] { --color-brand: #a9b86e; --color-brand-deep: #bccb82; --color-brand-wash: #2a3016; --color-accent: #a9b86e; --color-accent-deep: #bccb82; --color-accent-wash: #2a3016; }
 
 html {
   background: var(--color-paper);
@@ -140,13 +152,16 @@ body { min-height: 100dvh; overscroll-behavior-y: none; -webkit-tap-highlight-co
 /* in the base layer so utilities such as text-brand still win on buttons */
 @layer base {
   button, input, select, textarea { font: inherit; color: inherit; }
+  /* a paragraph never ends on one stranded word; short headings balance their lines */
+  p, dd, li, small { text-wrap: pretty; }
+  h1, h2, h3 { text-wrap: balance; }
   /* iOS Safari zooms the page when a focused field is under 16px, so fields never inherit a smaller size (a bigger utility like text-3xl still wins). */
   input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"]), select, textarea { font-size: 1rem; }
 }
 button, a, label[for], summary { touch-action: manipulation; }
 button { cursor: pointer; }
 button:disabled { cursor: not-allowed; }
-h1, h2, h3 { font-family: var(--font-display); font-weight: 600; line-height: 1.4; letter-spacing: 0; text-wrap: balance; }
+h1, h2, h3 { font-family: var(--font-display); font-weight: 600; line-height: 1.4; letter-spacing: 0; text-wrap-style: balance; }
 .num { font-variant-numeric: tabular-nums; font-feature-settings: "tnum"; }
 .display { font-family: var(--font-display); font-weight: 600; }
 
@@ -165,8 +180,8 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 600; line-height: 1.
 
 /* ---------- buttons ---------- */
 .btn {
-  display: inline-flex; align-items: center; justify-content: center; gap: .5rem;
-  min-height: 3rem; padding: 0 1.25rem; border-radius: var(--r-ctl);
+  display: inline-flex; align-items: center; justify-content: center; gap: .5rem; white-space: nowrap;
+  min-height: 3.5rem; padding: 0 1.25rem; border-radius: var(--r-ctl);
   border: 1.5px solid var(--color-edge); background: var(--color-slip); color: var(--color-ink);
   font-family: var(--font-display); font-weight: 600; font-size: 1rem; line-height: 1.45;
   white-space: nowrap; user-select: none;
@@ -193,7 +208,7 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 600; line-height: 1.
 .btn-danger { color: var(--color-chili-deep); border-color: var(--color-chili); background: transparent; }
 .btn-danger-solid { background: var(--color-chili-deep); border-color: var(--color-chili-deep); color: #fff; }
 .btn-quiet { border-color: transparent; background: transparent; }
-.btn-lg { min-height: 3.5rem; padding: 0 1.25rem; font-size: 1.0625rem; border-radius: 14px; }
+.btn-lg { min-height: 4rem; padding: 0 1.25rem; font-size: 1.125rem; border-radius: 18px; font-weight: 700; }
 .btn-sm { min-height: 2.75rem; padding: 0 .875rem; font-size: .9375rem; }
 
 /* ---------- fields ---------- */
@@ -208,7 +223,7 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 600; line-height: 1.
 
 /* ---------- surfaces ---------- */
 /* cards lift on a soft shadow instead of a line (frames: .box); the dark theme has no shadow to see, so it keeps a hairline */
-.card, .surface { background: var(--color-slip); border-radius: var(--r-card); box-shadow: 0 1px 3px rgb(47 39 32 / .14), 0 2px 8px -2px rgb(47 39 32 / .10); }
+.card, .surface { background: var(--color-slip); border-radius: var(--r-card); box-shadow: 0 1px 2px rgb(43 33 26 / .07), 0 0 0 1px rgb(43 33 26 / .08); }
 :root[data-theme="dark"] .card, :root[data-theme="dark"] .surface { box-shadow: 0 0 0 1px var(--color-line); }
 /* a card with a soft tinted fill instead of a line: summary tiles, grouped settings */
 .panel { background: var(--color-paper-deep); border-radius: var(--r-card); }
@@ -269,10 +284,11 @@ dialog.sheet {
   background: var(--color-slip); color: var(--color-ink);
   border: none; border-radius: var(--r-sheet) var(--r-sheet) 0 0; overflow: hidden;
 }
-dialog.sheet[open] { display: flex; flex-direction: column; animation: sheet-in .22s cubic-bezier(.2,.8,.2,1); }
+dialog.sheet[open] { display: flex; flex-direction: column; animation: sheet-in .24s cubic-bezier(.2,.8,.2,1); }
 dialog.sheet.full { height: 94dvh; max-height: 94dvh; }
 dialog.sheet.page, dialog.sheet.page.wide { margin: 0; width: 100vw; max-width: none; height: 100dvh; max-height: 100dvh; border: none; border-radius: 0; box-shadow: none; }
-dialog.sheet::backdrop { background: rgb(27 29 42 / .5); }
+dialog.sheet.bare { background: var(--color-paper); }
+dialog.sheet::backdrop { background: rgb(43 33 26 / .5); }
 @media (min-width: 768px) {
   dialog.sheet { margin: auto; border-radius: var(--r-sheet); max-height: 94dvh; border: 1px solid var(--color-line); box-shadow: var(--shadow-overlay); }
   dialog.sheet.wide { max-width: 960px; }
@@ -315,17 +331,40 @@ dialog.sheet::backdrop { background: rgb(27 29 42 / .5); }
 .hscroll[data-l="1"][data-r="1"] { -webkit-mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent); }
 
 /* floor plan table cards (shop home): free / bill / ready / late */
-.table-card { display: flex; flex-direction: column; align-items: flex-start; gap: .125rem; width: 100%; min-height: 6rem; padding: .75rem .875rem; border-radius: 16px; text-align: left; transition: transform .1s; }
+.table-card { display: flex; flex-direction: column; align-items: flex-start; gap: .125rem; width: 100%; min-height: 7rem; padding: .875rem 1rem; border-radius: 18px; text-align: left; transition: transform .1s; }
 .table-card:active { transform: scale(.98); }
-.table-free { background: transparent; box-shadow: inset 0 0 0 1.5px var(--color-edge); color: var(--color-ink-faint); }
+.table-free { background: transparent; border: 1.5px dashed var(--color-edge); color: var(--color-ink-faint); }
+.table-free b { color: var(--color-ink-soft); }
 .table-bill { background: var(--color-accent-wash); color: var(--color-ink); box-shadow: 0 1px 2px rgb(47 39 32 / .06), 0 0 0 1px rgb(47 39 32 / .05); }
 .table-ready { background: var(--color-slip); color: var(--color-ink); box-shadow: inset 0 0 0 2px var(--color-herb); }
-.table-late { background: var(--color-chili); color: #fcfaf6; }
+.table-late { background: var(--color-slip); color: var(--color-ink); box-shadow: inset 0 0 0 2px var(--color-chili); }
 .table-pill { display: inline-flex; align-items: center; min-height: 1.375rem; padding: 0 .5rem; border-radius: 8px; font-size: .75rem; font-weight: 600; line-height: 1.4; white-space: nowrap; background: var(--color-herb-wash); color: var(--color-herb); }
-.table-late .table-pill { background: rgb(252 250 246 / .22); color: #fcfaf6; }
+.table-late .table-pill { background: var(--color-chili-wash); color: var(--color-chili-deep); }
 
 /* the dark table chip on the sell screen: tap to go back to the floor plan */
 .k-dest { display: inline-flex; align-items: center; gap: .375rem; height: 2.75rem; padding: 0 .875rem 0 .75rem; border-radius: 999px; background: var(--color-ink); color: var(--color-slip); font-size: .9063rem; font-weight: 600; line-height: 1.45; white-space: nowrap; }
 
 /* The sheet itself takes focus when it opens; it is not a control, so it gets no outline. */
 dialog.sheet:focus, dialog.sheet:focus-visible { outline: none; }
+
+/* ---------- motion (design B): transform and opacity only, never blocks a tap, all off when the device asks for less motion ---------- */
+@keyframes pop { 0% { transform: scale(.4); } 60% { transform: scale(1.18); } 100% { transform: scale(1); } }
+.pop { animation: pop .18s cubic-bezier(.2,.8,.2,1); }
+@keyframes rise-in { from { transform: translateY(6px); opacity: 0; } to { transform: none; opacity: 1; } }
+.rise { animation: rise-in .16s ease-out; }
+@keyframes float-in { from { transform: translateY(12px); opacity: 0; } to { transform: none; opacity: 1; } }
+.float-in { animation: float-in .22s cubic-bezier(.2,.8,.2,1) both; animation-delay: calc(var(--i, 0) * 80ms); }
+@keyframes check-pop { 0% { transform: scale(.5); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
+.check-pop { animation: check-pop .28s cubic-bezier(.3,1.4,.5,1) both; }
+@keyframes draw { from { stroke-dashoffset: 30; } to { stroke-dashoffset: 0; } }
+.check-pop svg path { stroke-dasharray: 30; animation: draw .26s ease-out .12s both; }
+dialog.sheet::backdrop { animation: fade-in .16s ease-out; }
+@keyframes note-float { 0% { transform: translate(-50%, 0); opacity: 0; } 15% { opacity: 1; } 100% { transform: translate(-50%, -26px); opacity: 0; } }
+.note-float { animation: note-float .42s ease-out forwards; }
+@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .pop, .rise, .float-in, .note-float, .check-pop, .check-pop svg path, dialog.sheet[open], dialog.sheet::backdrop { animation: none !important; }
+  * { transition-duration: .01ms !important; scroll-behavior: auto !important; }
+}
+/* keyboard focus is always visible */
+:focus-visible { outline: 3px solid var(--color-focus); outline-offset: 2px; }

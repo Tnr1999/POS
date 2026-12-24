@@ -3,7 +3,8 @@
 import { z } from "zod";
 import { explain, isDomainError } from "@/server/errors";
 import { saveBoothClose } from "@/server/closing";
-import { boothSale, voidBoothOrder } from "@/server/orders";
+import { boothBillsMore } from "@/server/booth";
+import { boothSale, boothSaleStatus, voidBoothOrder } from "@/server/orders";
 import { canWorkIn } from "@/lib/auth";
 import { currentSession, replacedSession, requireRole } from "@/server/session";
 import { auditActor, whoForAction } from "@/server/who";
@@ -21,6 +22,8 @@ const sale = z.object({
   })).min(1).max(3).optional(),
   received: z.number().int().min(0).max(1_000_000_000).optional(),
   discount: z.number().int().min(0).max(1_000_000_000).optional(),
+  /** online: the total the cashier saw; a mismatch refuses the sale (PRICE_CHANGED) */
+  expectedTotal: z.number().int().min(0).max(1_000_000_000).optional(),
   lines: z.array(z.object({
     menuItemId: z.string().min(1).max(40),
     qty: z.number().int().min(1).max(99),
@@ -51,6 +54,27 @@ export async function boothSaleAction(input: unknown): Promise<Result<{ orderId:
     if (!isDomainError(e)) console.error("booth sale failed", e);
     return { ok: false, error: explain(e), ...(isDomainError(e) ? { code: e.code } : {}) } as { ok: false; error: string; code: string };
   }
+}
+
+/** Read only: has the sale with this id been booked? Lets a cashier whose answer was lost find out before dropping or repeating a bill. */
+export async function boothSaleStatusAction(boothId: unknown, submissionId: unknown): Promise<Result<{ found: boolean; orderId?: string; queueLabel?: string; total?: number; change?: number; pays?: { method: string; amount: number }[] }>> {
+  await requireRole("STAFF", "EVENT");
+  if (typeof boothId !== "string" || typeof submissionId !== "string" || submissionId.length < 8 || submissionId.length > 64) return { ok: false, error: "ข้อมูลไม่ถูกต้อง" };
+  try {
+    const r = await boothSaleStatus(boothId, submissionId);
+    return r ? { ok: true, found: true, orderId: r.orderId, queueLabel: r.queueLabel, total: r.total, change: r.change, pays: r.pays } : { ok: true, found: false };
+  } catch (e) {
+    return { ok: false, error: explain(e) };
+  }
+}
+
+/** Read only: older bills for the bills list (30 at a time), or one queue number. */
+export async function boothBillsMoreAction(boothId: unknown, before: unknown, queue: unknown) {
+  await requireRole("STAFF", "EVENT");
+  if (typeof boothId !== "string") return [];
+  const b = typeof before === "string" && !Number.isNaN(Date.parse(before)) ? new Date(before) : null;
+  const q = typeof queue === "number" && Number.isInteger(queue) && queue > 0 ? queue : null;
+  return boothBillsMore(boothId, b, q);
 }
 
 export async function voidBoothAction(orderId: string, reason?: string): Promise<Result<{ changed: boolean }>> {

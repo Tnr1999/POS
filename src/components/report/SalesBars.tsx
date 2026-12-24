@@ -42,7 +42,7 @@ export function SalesBars({ points, hourly }: { points: Point[]; hourly: boolean
             aria-label={`${name(p)} ${p.count} บิล ${baht(p.total)} บาท`} aria-pressed={shown === p}
           >
             <span
-              className={`block w-full max-w-9 rounded-t-[3px] ${p === shown ? "bg-ink" : p === peak ? "bg-ink-soft" : "bg-ink-faint/40 group-hover:bg-ink-faint/70"}`}
+              className={`block w-full max-w-9 rounded-t-[3px] ${p === shown ? "bg-brand" : p === peak ? "bg-brand/80" : "bg-brand/55 group-hover:bg-brand/75"}`}
               style={{ height: p.total > 0 ? `${Math.max(3, (p.total / max) * 100)}%` : "2px", opacity: p.total > 0 ? 1 : 0.3 }}
             />
           </button>

@@ -69,6 +69,8 @@ const payInput = z.object({
   orderId: z.string().min(1).max(40),
   method: z.enum(["CASH", "PROMPTPAY"]).optional(),
   discount: z.number().int().min(0).max(100_000_000).optional(),
+  /** the total the screen showed: if the bill changed meanwhile nothing is closed */
+  expectedTotal: z.number().int().min(0).max(1_000_000_000).optional(),
   received: z.number().int().min(0).max(1_000_000_000).optional(),
   /** paid with more than one method: the amounts add up to the bill */
   payments: z.array(z.object({
@@ -78,7 +80,7 @@ const payInput = z.object({
   })).min(1).max(3).optional(),
 }).refine((v) => v.method || v.payments, "method");
 
-export async function payOrderAction(input: unknown): Promise<Result<{ orderId: string; total: number; change: number }>> {
+export async function payOrderAction(input: unknown): Promise<Result<{ orderId: string; total: number; change: number; alreadyPaid: boolean }>> {
   await requireRole("STAFF", "SHOP");
   await denyKitchen();
   const p = payInput.safeParse(input);
@@ -86,7 +88,7 @@ export async function payOrderAction(input: unknown): Promise<Result<{ orderId: 
   return guarded(async () => {
     const { orderId, ...rest } = p.data;
     const r = await payOrder(orderId, { ...rest, by: await auditActor() });
-    return { orderId: r.orderId, total: r.total, change: r.change };
+    return { orderId: r.orderId, total: r.total, change: r.change, alreadyPaid: r.alreadyPaid };
   });
 }
 

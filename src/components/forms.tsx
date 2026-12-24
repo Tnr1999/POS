@@ -32,7 +32,8 @@ export function ActionForm({
   /** called once after each successful save (e.g. to close the sheet the form is in) */
   onSuccess?: () => void;
 }) {
-  const [state, formAction] = useActionState(action, idle);
+  const sent = useRef<FormData | null>(null);
+  const [state, formAction] = useActionState(async (prev: ActionState, fd: FormData) => { sent.current = fd; return action(prev, fd); }, idle);
   const toast = useToast();
   const ref = useRef<HTMLFormElement>(null);
 
@@ -41,6 +42,22 @@ export function ActionForm({
       toast(state.message ?? successText ?? "บันทึกแล้ว");
       if (resetOnSuccess) ref.current?.reset();
       onSuccess?.();
+    }
+    // React 19 clears an uncontrolled form once its action finishes. Put back what was typed (a failed save must not lose the fields, and a saved
+    // edit must not flash the old values) unless this form is meant to start over after a save.
+    const fd = sent.current;
+    const form = ref.current;
+    if (fd && form && !(state.ok && resetOnSuccess)) {
+      const put = () => {
+        for (const el of Array.from(form.elements) as (HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement)[]) {
+          if (!el.name || el.type === "hidden" || el.type === "file" || el.type === "submit" || el.type === "button") continue;
+          const v = fd.getAll(el.name);
+          if (el instanceof HTMLInputElement && (el.type === "checkbox" || el.type === "radio")) el.checked = v.includes(el.value);
+          else if (v.length) el.value = String(v[0]);
+        }
+      };
+      put();
+      setTimeout(put, 0);
     }
     // state objects are new on every submit, so this runs once per result
   }, [state]); // eslint-disable-line react-hooks/exhaustive-deps

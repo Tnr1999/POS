@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { IconImage, STATION_TEXT } from "@/components/icons";
+import { IconEdit, IconImage, STATION_TEXT } from "@/components/icons";
 import { ActionForm, ConfirmButton, SubmitButton } from "@/components/forms";
 import { satangToInput } from "@/lib/money";
 import { optionsToText, readOptions } from "@/lib/options";
@@ -117,13 +117,14 @@ function ImageField({ k, itemId, url, setUrl, canUpload, busy, setBusy }: { k: s
   const showImg = !!url && broken !== url;
   const fileInput = <input type="file" accept="image/*" className="sr-only" onChange={pick} disabled={busy} />;
   const focusRing = "has-[:focus-visible]:outline has-[:focus-visible]:outline-[3px] has-[:focus-visible]:outline-[var(--color-focus)]";
-  const urlOpen = !canUpload || showUrl;
+  const urlOpen = showUrl || (!canUpload && !showImg); // a picture shows as a picture; the raw link only when asked for (or when there is nothing to show)
   return (
     <div className="sm:col-span-2">
-      <p className="label">รูปอาหาร (ไม่บังคับ)</p>
+      <p className="label">รูปเมนู</p>
       {canUpload && (
-        <div className="max-w-[18rem]">
-          <div className="relative aspect-[4/3] w-full overflow-hidden rounded-lg border border-line-strong bg-paper-deep">
+        <div>
+          <div className="flex items-start gap-3">
+          <div className="relative aspect-[4/3] w-[8.25rem] shrink-0 overflow-hidden rounded-xl border border-line-strong bg-paper-deep sm:w-[8.25rem]">
             {busy ? (
               <div className="absolute inset-0 grid place-content-center gap-3 px-8 text-center" role="status">
                 <p className="font-semibold">กำลังอัปโหลด…</p>
@@ -150,11 +151,12 @@ function ImageField({ k, itemId, url, setUrl, canUpload, busy, setBusy }: { k: s
             )}
           </div>
           {url && !busy && !err && (
-            <div className="mt-2 flex flex-wrap gap-2">
-              <label className={`btn btn-sm cursor-pointer ${focusRing}`}>{fileInput}เปลี่ยนรูป</label>
-              <button type="button" className="btn btn-quiet btn-sm text-chili-deep" onClick={() => { setRemoved(url); setUrl(""); }}>ลบรูป</button>
+            <div className="grid min-w-0 flex-1 gap-2">
+              <label className={`btn cursor-pointer ${focusRing}`}>{fileInput}<IconEdit width={18} height={18} aria-hidden="true" /> เปลี่ยนรูป</label>
+              <button type="button" className="btn !border-chili !text-chili-deep" onClick={() => { setRemoved(url); setUrl(""); }}>ลบรูป</button>
             </div>
           )}
+          </div>
           {removed && !url && !busy && (
             <p className="mt-2 flex flex-wrap items-center gap-2 text-sm text-ink-soft" role="status">
               ลบรูปแล้ว (มีผลเมื่อกดบันทึก)
@@ -164,6 +166,18 @@ function ImageField({ k, itemId, url, setUrl, canUpload, busy, setBusy }: { k: s
           {!urlOpen && (
             <button type="button" className="mt-2 inline-flex min-h-11 items-center text-sm font-semibold text-brand-deep underline underline-offset-2" onClick={() => setShowUrl(true)}>ใช้ลิงก์รูปแทน</button>
           )}
+        </div>
+      )}
+      {!canUpload && showImg && (
+        <div className="flex items-start gap-3">
+          <div className="relative aspect-[4/3] w-[8.25rem] shrink-0 overflow-hidden rounded-xl border border-line-strong bg-paper-deep">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={url} alt="รูปเมนูที่เลือก" width={420} height={315} loading="lazy" className="absolute inset-0 h-full w-full object-cover" onError={() => setBroken(url)} />
+          </div>
+          <div className="grid min-w-0 flex-1 gap-2">
+            <button type="button" className="btn" onClick={() => setShowUrl(true)}><IconEdit width={18} height={18} aria-hidden="true" /> เปลี่ยนรูป</button>
+            <button type="button" className="btn !border-chili !text-chili-deep" onClick={() => { setRemoved(url); setUrl(""); }}>ลบรูป</button>
+          </div>
         </div>
       )}
       {urlOpen && (
@@ -191,6 +205,14 @@ export function ItemForm({ area = "shop", categories, booths = [], item, default
     <ActionForm action={saveItemAction} className="grid gap-4 sm:grid-cols-2" resetOnSuccess={!item} onSuccess={() => { if (!item) { setImageUrl(""); setIcon(""); setTypedName(""); } onDone?.(); }}>
       {item && <input type="hidden" name="id" value={item.id} />}
       <input type="hidden" name="area" value={area} />
+      <ImageField k={k} itemId={item?.id} url={imageUrl} setUrl={setImageUrl} canUpload={canUpload} busy={busy} setBusy={setBusy} />
+      <div className="sm:col-span-2">
+        <IconPicker
+          value={icon} onChange={setIcon} label="ไอคอนแทนรูป" emptyLabel={cat ? `ตามหมวด “${cat.name}”` : "ให้ระบบเลือกให้"}
+          fallback={iconForItem({ name: typedName, icon: null, categoryId: catId || null, station: station || null }, categories)}
+          hint="แสดงเมื่อเมนูนี้ไม่มีรูปถ่าย (ถ้ามีรูป จะใช้รูป)"
+        />
+      </div>
       <div className="sm:col-span-2">
         <label className="label" htmlFor={`n-${k}`}>ชื่อเมนู</label>
         <input id={`n-${k}`} name="name" className="field" defaultValue={item?.name} maxLength={60} required onChange={(e) => setTypedName(e.target.value)} />
@@ -200,19 +222,11 @@ export function ItemForm({ area = "shop", categories, booths = [], item, default
         <div className="relative"><span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-ink-faint" aria-hidden="true">฿</span><input id={`p-${k}`} name="price" className="field num !pl-9" inputMode="decimal" defaultValue={item ? satangToInput(item.price) : ""} placeholder="65" required /></div>
       </div>
       <div>
-        <p className="label" id={`c-${k}`}>หมวด</p>
-        <input type="hidden" name="categoryId" value={catId} />
-        <div className="flex flex-wrap gap-2" role="group" aria-labelledby={`c-${k}`}>
-          <button type="button" className="chip" aria-pressed={catId === ""} onClick={() => setCatId("")}>ไม่มีหมวด</button>
-          {categories.map((c) => <button key={c.id} type="button" className="chip" aria-pressed={catId === c.id} onClick={() => setCatId(c.id)}>{c.name}</button>)}
-        </div>
-      </div>
-      <div className="sm:col-span-2">
-        <IconPicker
-          value={icon} onChange={setIcon} label="ไอคอนแทนรูป" emptyLabel={cat ? `ตามหมวด “${cat.name}”` : "ให้ระบบเลือกให้"}
-          fallback={iconForItem({ name: typedName, icon: null, categoryId: catId || null, station: station || null }, categories)}
-          hint="แสดงเมื่อเมนูนี้ไม่มีรูปถ่าย (ถ้ามีรูป จะใช้รูป)"
-        />
+        <label className="label" htmlFor={`c-${k}`}>หมวด</label>
+        <select id={`c-${k}`} name="categoryId" className="field" value={catId} onChange={(e) => setCatId(e.target.value)}>
+          <option value="">ไม่มีหมวด</option>
+          {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+        </select>
       </div>
       {area === "shop" && (
         <div className="sm:col-span-2">
@@ -236,7 +250,6 @@ export function ItemForm({ area = "shop", categories, booths = [], item, default
         <label className="label" htmlFor={`d-${k}`}>คำอธิบายสั้น ๆ (ไม่บังคับ)</label>
         <input id={`d-${k}`} name="description" className="field" defaultValue={item?.description ?? ""} maxLength={200} placeholder="เช่น เผ็ดกลาง ราดไข่ดาว" />
       </div>
-      <ImageField k={k} itemId={item?.id} url={imageUrl} setUrl={setImageUrl} canUpload={canUpload} busy={busy} setBusy={setBusy} />
       {area === "event" && (
         <div className="sm:col-span-2">
           <label className="label" htmlFor={`o-${k}`}>ตัวเลือกตอนขาย (ไม่บังคับ)</label>

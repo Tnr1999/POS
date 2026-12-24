@@ -32,6 +32,7 @@ async function run(_path: string | string[], fn: () => Promise<void>, message?: 
   }
 }
 
+import { accessOf } from "@/lib/accessOf";
 const text = (fd: FormData, k: string) => String(fd.get(k) ?? "").trim();
 const flag = (fd: FormData, k: string) => fd.get(k) === "on";
 
@@ -192,7 +193,8 @@ export async function rotateTableAction(id: string): Promise<ActionState> {
 
 export async function stockAction(_p: ActionState, fd: FormData): Promise<ActionState> {
   await requireRole("OWNER");
-  const mode = text(fd, "mode") === "ADJUST" ? "ADJUST" : "RESTOCK";
+  const m = text(fd, "mode");
+  const mode = m === "ADJUST" ? "ADJUST" : m === "TAKE" ? "TAKE" : "RESTOCK";
   const value = Number(text(fd, "value"));
   if (text(fd, "value") === "" || !Number.isInteger(value) || value < 0) return fail("ใส่จำนวนเป็นเลขจำนวนเต็ม");
   return run("/shop/stock", () => catalog.changeStock(text(fd, "menuItemId"), mode, value, text(fd, "note")), mode === "RESTOCK" ? "เติมสต็อกแล้ว" : "ปรับสต็อกแล้ว");
@@ -240,7 +242,7 @@ async function runStaff(fn: () => Promise<void>, message: string): Promise<Actio
 
 export async function createStaffAction(_p: ActionState, fd: FormData): Promise<ActionState> {
   await requireRole("OWNER");
-  return runStaff(async () => { await staff.createStaff(text(fd, "name"), text(fd, "pin"), text(fd, "role"), text(fd, "area"), text(fd, "username")); }, "เพิ่มพนักงานแล้ว");
+  return runStaff(async () => { const ac = accessOf((k) => text(fd, k)); await staff.createStaff(text(fd, "name"), text(fd, "pin"), ac.role, ac.area, text(fd, "username")); }, "เพิ่มพนักงานแล้ว");
 }
 
 export async function resetPinAction(_p: ActionState, fd: FormData): Promise<ActionState> {
@@ -250,7 +252,8 @@ export async function resetPinAction(_p: ActionState, fd: FormData): Promise<Act
 
 export async function setAccessAction(_p: ActionState, fd: FormData): Promise<ActionState> {
   await requireRole("OWNER");
-  return runStaff(() => staff.setStaffAccess(text(fd, "id"), text(fd, "role"), text(fd, "area")), "เปลี่ยนสิทธิ์แล้ว");
+  const ac = accessOf((k) => text(fd, k));
+  return runStaff(() => staff.setStaffAccess(text(fd, "id"), ac.role, ac.area), "เปลี่ยนสิทธิ์แล้ว");
 }
 
 export async function setStaffDeviceNoAction(_p: ActionState, fd: FormData): Promise<ActionState> {

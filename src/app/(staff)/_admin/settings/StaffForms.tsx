@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { ActionForm, ConfirmButton, SubmitButton } from "@/components/forms";
 import { Sheet } from "@/components/Sheet";
+import { IconEdit, IconPlus } from "@/components/icons";
 import { createStaffAction, deleteStaffAction, resetPinAction, setAccessAction, setUsernameAction, setStaffActiveAction, setStaffDeviceNoAction } from "../actions";
 
 type Person = { id: string; name: string; username: string; active: boolean; role: string; area: string; deviceNo: number | null };
@@ -20,17 +21,22 @@ const ACCESS = [
 function AccessSelect({ id, role, area }: { id: string; role: string; area: string }) {
   return (
     <select
-      id={id} aria-label="สิทธิ์" className="field"
+      id={id} name="access" aria-label="สิทธิ์" className="field"
       defaultValue={`${role}:${role === "OWNER" ? "ALL" : area}`}
-      onChange={(e) => {
-        const [r, a] = e.target.value.split(":");
-        const f = e.target.form!;
-        (f.elements.namedItem("role") as HTMLInputElement).value = r;
-        (f.elements.namedItem("area") as HTMLInputElement).value = a;
-      }}
     >
       {ACCESS.map((a) => <option key={a.label} value={`${a.role}:${a.area}`}>{a.label}</option>)}
     </select>
+  );
+}
+
+/** Header button of the staff card: the new-person form opens in a sheet. */
+export function AddStaffButton() {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button type="button" className="btn btn-brand" onClick={() => setOpen(true)}><IconPlus width={20} height={20} aria-hidden="true" /> เพิ่มพนักงาน</button>
+      <Sheet open={open} onClose={() => setOpen(false)} title="เพิ่มพนักงาน"><AddStaffForm /></Sheet>
+    </>
   );
 }
 
@@ -51,8 +57,6 @@ export function AddStaffForm() {
       </div>
       <div className="sm:col-span-2">
         <label className="mb-1 block text-sm font-medium" htmlFor="st-access">เข้าได้ที่ไหน</label>
-        <input type="hidden" name="role" defaultValue="STAFF" />
-        <input type="hidden" name="area" defaultValue="EVENT" />
         <AccessSelect id="st-access" role="STAFF" area="EVENT" />
       </div>
       <div className="sm:col-span-2"><SubmitButton className="btn btn-brand w-full sm:w-auto">เพิ่มพนักงาน</SubmitButton></div>
@@ -66,25 +70,20 @@ const SHORT = (role: string, area: string) => (role === "OWNER" ? "เจ้า�
 export function StaffRow({ p }: { p: Person }) {
   const [open, setOpen] = useState(false);
   return (
-    <li className="flex items-center gap-3 px-4 py-3">
+    <li className="flex items-center gap-3 py-3">
+      <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-paper-deep font-bold" aria-hidden="true">{p.name.trim().charAt(0)}</span>
       <span className="min-w-0 flex-1">
-        <span className={`block truncate font-medium ${p.active ? "" : "text-ink-faint line-through"}`}>{p.name}</span>
-        <span className="mt-0.5 flex gap-1.5 text-xs font-semibold">
-          <span className="rounded-md bg-paper-deep px-2 py-0.5 text-ink-soft">{SHORT(p.role, p.area)}</span>
-          <span className="rounded-md bg-paper-deep px-2 py-0.5 text-ink-soft">user: {p.username}</span>
-          {p.deviceNo !== null && <span className="num rounded-md bg-paper-deep px-2 py-0.5 text-ink-soft">เครื่อง {p.deviceNo}</span>}
-          {!p.active && <span className="rounded-md bg-chili-wash px-2 py-0.5 text-chili-deep">ปิดอยู่</span>}
-        </span>
+        <span className={`block truncate font-semibold ${p.active ? "" : "text-ink-faint"}`}>{p.name}</span>
+        <span className="block truncate text-sm text-ink-soft">{p.username} · {SHORT(p.role, p.area)}{p.deviceNo !== null ? ` · เครื่อง ${p.deviceNo}` : ""}</span>
       </span>
-      <button className="btn btn-sm" onClick={() => setOpen(true)}>จัดการ</button>
+      <span className={`shrink-0 rounded-md px-2 py-0.5 text-xs font-semibold ${p.active ? "bg-herb-wash text-ok" : "bg-paper-deep text-ink-soft"}`}>{p.active ? "ใช้งาน" : "ปิดอยู่"}</span>
+      <button type="button" className="grid h-11 w-11 shrink-0 place-items-center rounded-xl text-ink hover:bg-paper-deep" onClick={() => setOpen(true)} aria-label={`จัดการ ${p.name}`}><IconEdit width={20} height={20} aria-hidden="true" /></button>
       <Sheet open={open} onClose={() => setOpen(false)} title={p.name}>
         <div className="space-y-6">
           <section>
             <h3 className="label">เข้าได้ที่ไหน</h3>
             <ActionForm action={setAccessAction} className="flex gap-2">
               <input type="hidden" name="id" value={p.id} />
-              <input type="hidden" name="role" defaultValue={p.role} />
-              <input type="hidden" name="area" defaultValue={p.area} />
               <div className="min-w-0 flex-1"><AccessSelect id={`ac-${p.id}`} role={p.role} area={p.area} /></div>
               <SubmitButton className="btn btn-brand" pendingText="…">บันทึก</SubmitButton>
             </ActionForm>

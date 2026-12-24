@@ -5,11 +5,12 @@ import { IconChevronLeft } from "./icons";
  * Top of every owner/admin page: an optional "back" crumb, the title, a one-line hint and
  * actions on the right. Keeps all management pages looking and behaving the same.
  */
-export function PageHeader({ title, hint, back, actions, lead }: {
+export function PageHeader({ title, hint, back, actions, lead, quiet }: {
+  /** the top bar already names the page: keep the heading for screen readers only */ quiet?: boolean;
   /** a mark to the left of the title (e.g. the booth box) */ lead?: React.ReactNode; title: string; hint?: React.ReactNode; back?: { href: string; label: string }; actions?: React.ReactNode;
 }) {
   return (
-    <header className="mb-4">
+    <header className={quiet ? "sr-only" : "mb-4"}>
       {back && (
         <Link href={back.href} className="mb-2 inline-flex min-h-11 items-center gap-1 text-sm font-medium text-ink-soft hover:text-ink">
           <IconChevronLeft width={18} height={18} aria-hidden="true" /> {back.label}

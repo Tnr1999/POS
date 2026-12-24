@@ -1,6 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { ManageActions } from "@/components/admin/ManageActions";
+import { useRef, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { ItemIcon } from "@/components/FoodIcon";
+import { MenuImg } from "@/components/MenuImg";
+import { useToast } from "@/components/Toast";
 import { ActionForm } from "@/components/forms";
 import { Sheet } from "@/components/Sheet";
 import { Badge, EmptyState } from "@/components/ui";
@@ -9,7 +14,7 @@ import { LOW_STOCK } from "@/lib/stock";
 import { dateTime } from "@/lib/time";
 import { stockAction } from "../actions";
 
-type Item = { id: string; name: string; stock: number; active: boolean; booth: string | null };
+type Item = { id: string; name: string; stock: number; active: boolean; booth: string | null; imageUrl?: string | null; icon?: string | null };
 type Move = { id: string; itemId: string; reason: "SALE" | "RESTORE" | "RESTOCK" | "ADJUST"; delta: number; balance: number; note: string | null; at: string };
 type Filter = "all" | "low" | "out";
 
@@ -39,57 +44,69 @@ export function StockBoard({ items, moves, isBooth }: { items: Item[]; moves: Mo
 
   return (
     <>
-      <div className="grid min-w-0 grid-cols-1 gap-6 min-[1200px]:grid-cols-[minmax(0,1fr)_25rem] min-[1200px]:items-start 2xl:grid-cols-[minmax(0,1fr)_clamp(380px,24vw,420px)]">
-        <div className="min-w-0">
-          {isBooth && booths.length > 1 && (
-            <div className="hscroll mb-3 flex gap-2 overflow-x-auto" role="group" aria-label="บูธ">
-              {["all", ...booths].map((b) => (
-                <button key={b} type="button" className="chip shrink-0" aria-pressed={booth === b} onClick={() => setBooth(b)}>{b === "all" ? "ทุกบูธ" : b}</button>
-              ))}
-            </div>
-          )}
-          <div className="mb-3 grid grid-cols-3 gap-2" role="group" aria-label="กรอง">
-            {([["all", "ทั้งหมด", ""], ["low", `ใกล้หมด (≤ ${LOW_STOCK})`, "text-mustard"], ["out", "หมดแล้ว", "text-chili"]] as const).map(([k, label, tone]) => (
-              <button key={k} type="button" aria-pressed={filter === k} onClick={() => setFilter(k)} className={`surface !rounded-2xl px-3.5 py-3 text-left ${filter === k ? "ring-2 ring-ink" : ""}`}>
-                <span className="block text-[0.8125rem] font-semibold text-ink-soft">{label}</span>
-                <span className={`num display block text-[1.625rem] font-semibold leading-tight ${tone}`}>{count(k)}</span>
+      <div className="mb-3 flex items-center gap-3">
+        {isBooth && booths.length > 1 ? (
+          <div className="hscroll flex min-w-0 flex-1 gap-2 overflow-x-auto" role="group" aria-label="บูธ">
+            {["all", ...booths].map((b) => (
+              <button key={b} type="button" className="chip shrink-0" aria-pressed={booth === b} onClick={() => setBooth(b)}>{b === "all" ? "ทุกบูธ" : b}</button>
+            ))}
+          </div>
+        ) : <span className="flex-1" />}
+        <ManageActions><button type="button" className="btn btn-brand shrink-0" onClick={() => setSheet(true)}>รับของเข้า</button></ManageActions>
+      </div>
+      <div className="grid min-w-0 grid-cols-1 gap-3 md:gap-4 lg:grid-cols-[minmax(0,1fr)_21.25rem] lg:items-start wide:grid-cols-[minmax(0,1fr)_25rem]">
+        <ul className="card divide-y divide-line overflow-hidden px-4 py-1 max-lg:order-2 md:px-5">
+          {shown.length === 0 && <li className="p-6 text-center text-ink-soft">ไม่มีรายการ</li>}
+          {shown.map((i) => {
+            const st = state(i.stock);
+            return (
+              <li key={i.id} className="flex min-h-[4.5rem] items-center gap-3 py-2">
+                <button type="button" onClick={() => { setSel(i.id); setSheet(true); }} aria-label={`ปรับสต็อก ${i.name}`} className="flex min-w-0 flex-1 items-center gap-3 text-left">
+                  <span className="grid h-14 w-14 shrink-0 place-items-center overflow-hidden rounded-xl bg-herb-wash text-brand">
+                    <MenuImg src={i.imageUrl} width={56} height={56} className="h-full w-full object-cover" fallback={<ItemIcon item={i} categories={[]} width={28} height={28} aria-hidden="true" />} />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className={`block truncate font-semibold ${i.active ? "" : "text-ink-soft"}`}>{i.name}</span>
+                    <span className="mt-0.5 flex items-center gap-2 text-sm text-ink-soft">
+                      <span>เหลือ <b className={`num ${st === "out" ? "text-chili-deep" : "text-ink"}`}>{i.stock}</b></span>
+                      {st !== "ok" && <Badge tone={STATE_BADGE[st][0]} className="shrink-0">{STATE_BADGE[st][1]}</Badge>}
+                      {i.booth && !(isBooth && booths.length > 1) && <span className="truncate">{i.booth}</span>}
+                    </span>
+                  </span>
+                </button>
+                <Step item={i} />
+              </li>
+            );
+          })}
+          <li className="py-3 text-sm text-ink-soft">เมนูที่ยังไม่ตัดสต็อก เปิดได้จากหน้าจัดการเมนู</li>
+        </ul>
+
+        <div className="space-y-3 max-lg:order-1 md:space-y-4">
+          <p className="rounded-2xl bg-paper-deep p-4 text-ink-soft md:max-lg:hidden">ระบบตัดให้เองเมื่อขาย และคืนให้เมื่อยกเลิกบิล ของหมดแล้วหน้าขายจะขึ้นว่า “หมด” ทันที</p>
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-1 md:gap-4">
+            {([["low", "ใกล้หมด", `เหลือ ${LOW_STOCK} หรือน้อยกว่า`, ""], ["out", "หมดแล้ว", <>ขายไม่ได้จนกว่าจะ<span className="whitespace-nowrap">รับของเข้า</span></>, "text-chili-deep"]] as const).map(([k, label, sub, tone]) => (
+              <button key={k} type="button" aria-pressed={filter === k} onClick={() => setFilter(filter === k ? "all" : k)} className={`card p-4 text-left md:p-5 ${filter === k ? "!shadow-[0_0_0_2px_var(--color-ink)]" : ""}`}>
+                <span className="block text-sm text-ink-soft">{label}</span>
+                <span className={`display mt-1 block whitespace-nowrap text-[1.75rem] font-bold leading-tight ${count(k) > 0 ? tone : ""}`}><span className="num">{count(k)}</span> รายการ</span>
+                <span className="mt-0.5 block text-sm text-ink-soft">{sub}</span>
               </button>
             ))}
           </div>
-
-          <ul className="card divide-y divide-line overflow-hidden">
-            {shown.length === 0 && <li className="p-6 text-center text-ink-soft">ไม่มีรายการ</li>}
-            {shown.map((i) => {
-              const st = state(i.stock);
-              const on = i.id === cur.id;
-              return (
-                <li key={i.id}>
-                  <button
-                    type="button"
-                    onClick={() => { setSel(i.id); setSheet(!window.matchMedia("(min-width: 1200px)").matches); }}
-                    aria-current={on ? "true" : undefined}
-                    className={`flex min-h-16 w-full items-center gap-3 border-l-4 py-2.5 pl-3 pr-4 text-left hover:bg-paper-deep ${on ? "border-brand bg-paper-deep" : "border-transparent"}`}
-                  >
-                    <span className="min-w-0 flex-1">
-                      <span className={`block truncate text-base font-medium ${i.active ? "" : "text-ink-soft"}`}>{i.name}</span>
-                      {i.booth && <span className="block text-sm text-ink-soft">{i.booth}</span>}
-                      <span className="mt-1.5 block h-1.5 max-w-[14rem] overflow-hidden rounded-full bg-paper-deep" aria-hidden="true"><i className={`block h-full rounded-full ${st === "out" ? "bg-chili" : st === "low" ? "bg-sun" : "bg-herb"}`} style={{ width: `${Math.min(100, Math.round((Math.max(0, i.stock) / 24) * 100))}%` }} /></span>
-                    </span>
-                    {st !== "ok" && <Badge tone={STATE_BADGE[st][0]} className="shrink-0">{STATE_BADGE[st][1]}</Badge>}
-                    <span className="flex shrink-0 items-baseline gap-1"><span className="sr-only">เหลือ</span><span className={`num display text-2xl ${st === "out" ? "text-chili-deep" : ""}`}>{i.stock}</span></span>
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-          <p className="hint mt-3">เมนูที่ยังไม่ตัดสต็อก เปิดได้จากหน้าจัดการเมนู</p>
         </div>
-
-        <aside className="card hidden p-5 min-[1200px]:sticky min-[1200px]:top-4 min-[1200px]:block" aria-label="ปรับสต็อก"><AdjustPanel key={`${cur.id}:${cur.stock}`} item={cur} moves={curMoves} idp="d" /></aside>
       </div>
 
-      <div className="min-[1200px]:hidden">
-        <Sheet open={sheet} onClose={() => setSheet(false)} title="ปรับสต็อก">{sheet && <AdjustPanel key={`${cur.id}:${cur.stock}`} item={cur} moves={curMoves} idp="m" />}</Sheet>
+      <div>
+        <Sheet open={sheet} onClose={() => setSheet(false)} title={`ปรับสต็อก · ${cur.name}`}>{sheet && (
+          <div className="space-y-4">
+            <label className="block">
+              <span className="label">เลือกรายการ</span>
+              <select className="field" value={cur.id} onChange={(e) => setSel(e.target.value)} aria-label="เลือกรายการที่จะปรับสต็อก">
+                {inBooth.map((i) => <option key={i.id} value={i.id}>{i.name} · เหลือ {i.stock}</option>)}
+              </select>
+            </label>
+            <AdjustPanel key={`${cur.id}:${cur.stock}`} item={cur} moves={curMoves} idp="m" />
+          </div>
+        )}</Sheet>
       </div>
     </>
   );
@@ -152,5 +169,37 @@ function AdjustPanel({ item, moves, idp }: { item: Item; moves: Move[]; idp: str
         </ul>
       </section>
     </div>
+  );
+}
+
+/** −/+ on a row: one piece per tap. Quick taps are added up and sent once (so 4 taps = 4 pieces); "+" books a restock, "−" takes pieces off the number the database holds right now. */
+function Step({ item }: { item: Item }) {
+  const [pending, start] = useTransition();
+  const router = useRouter();
+  const toast = useToast();
+  const [wait, setWait] = useState(0); // taps not sent yet: + counts up, − counts down
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const send = (n: number) => start(async () => {
+    const fd = new FormData();
+    fd.set("menuItemId", item.id); fd.set("mode", n > 0 ? "RESTOCK" : "TAKE"); fd.set("value", String(Math.abs(n))); fd.set("note", n > 0 ? `เติม ${n} ชิ้น` : `ลด ${-n} ชิ้น`);
+    const r = await stockAction({ ok: false }, fd);
+    if (!r.ok && r.error) toast(r.error);
+    router.refresh();
+  });
+  const tap = (d: 1 | -1) => {
+    clearTimeout(timer.current);
+    const n = wait + d;
+    setWait(n);
+    if (n === 0) return;
+    timer.current = setTimeout(() => { setWait(0); send(n); }, 450);
+  };
+  const shownStock = Math.max(0, item.stock + wait);
+  const b = "grid h-11 w-11 place-items-center rounded-xl bg-paper-deep text-xl font-medium text-ink transition-transform active:scale-95 disabled:opacity-40 motion-reduce:transition-none";
+  return (
+    <span className="flex shrink-0 items-center gap-2">
+      {wait !== 0 && <b className={`num text-sm ${wait > 0 ? "text-herb" : "text-chili-deep"}`} aria-live="polite">{wait > 0 ? `+${wait}` : wait}</b>}
+      <button type="button" className={b} disabled={shownStock <= 0} aria-label={`ลด ${item.name} 1 ชิ้น`} onClick={() => tap(-1)}>−</button>
+      <button type="button" className={b} aria-label={`เพิ่ม ${item.name} 1 ชิ้น`} aria-busy={pending} onClick={() => tap(1)}>+</button>
+    </span>
   );
 }

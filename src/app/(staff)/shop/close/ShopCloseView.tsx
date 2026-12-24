@@ -12,17 +12,23 @@ type Bill = { id: string; no: number; table: string | null; total: number; paidA
 const METHOD: Record<string, string> = { CASH: "เงินสด", PROMPTPAY: "พร้อมเพย์", CARD: "บัตร" };
 const payText = (p: Bill["payments"]) => p.map((x) => (p.length > 1 ? `${METHOD[x.method] ?? x.method} ฿${baht(x.amount)}` : METHOD[x.method] ?? x.method)).join(" + ");
 
-/** The restaurant's closing page: the drawer count, then today's paid bills with a way to take one back. */
-export function ShopCloseView({ cashSales, closes, today, bills }: { cashSales: number; closes: CloseRow[]; today: string; bills: Bill[] }) {
+/** The drawer count (right column of the closing page). */
+export function ShopClosePanel({ cashSales, closes, today }: { cashSales: number; closes: CloseRow[]; today: string }) {
+  return (
+    <CashClosePanel
+      save={(v) => saveShopCloseAction(v)}
+      cashSales={cashSales} closes={closes} today={today} what="ร้าน"
+      hint="บันทึกไว้ในรายงานร้าน เจ้าของเห็น ไม่ต้องตามหาตอนนี้"
+    />
+  );
+}
+
+/** Today's paid bills with a way to take one back (top of the left column). */
+export function ShopCloseBills({ bills }: { bills: Bill[] }) {
   const [refund, setRefund] = useState<Bill | null>(null);
   const router = useRouter();
   return (
-    <div className="space-y-3 md:space-y-4">
-      <CashClosePanel
-        save={(v) => saveShopCloseAction(v)}
-        cashSales={cashSales} closes={closes} today={today} what="ร้าน"
-        hint="บันทึกไว้ในรายงานร้าน เจ้าของเห็น ไม่ต้องตามหาตอนนี้"
-      />
+    <>
       <section className="card min-w-0 p-4 md:p-5" aria-labelledby="bills-h">
         <div className="flex items-baseline justify-between gap-3">
           <h2 id="bills-h" className="text-lg font-semibold">บิลวันนี้</h2>
@@ -34,14 +40,16 @@ export function ShopCloseView({ cashSales, closes, today, bills }: { cashSales: 
         ) : (
           <ul className="num divide-y divide-line">
             {bills.map((b) => (
-              <li key={b.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-2.5">
-                <span className="min-w-0 flex-1">
-                  <b className="font-semibold">{b.table ?? `กลับบ้าน #${b.no}`}</b>
-                  <span className="block text-sm text-ink-faint">{clock(b.paidAt)} · {payText(b.payments)}</span>
-                </span>
-                <span className="display w-24 text-right">฿{baht(b.total)}</span>
-                <a className="btn btn-sm" href={`/receipt/${b.id}?print=1`} target="_blank" rel="noopener">ใบเสร็จ</a>
-                <button type="button" className="btn btn-sm btn-quiet !text-chili-deep" onClick={() => setRefund(b)}>คืนเงิน</button>
+              <li key={b.id} className="py-2.5">
+                <div className="flex items-baseline justify-between gap-3">
+                  <b className="min-w-0 truncate font-semibold">{b.table ?? `กลับบ้าน #${b.no}`}</b>
+                  <span className="display shrink-0 whitespace-nowrap text-right">฿{baht(b.total)}</span>
+                </div>
+                <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-2">
+                  <span className="mr-auto min-w-0 text-sm text-ink-faint">{clock(b.paidAt)} · {payText(b.payments)}</span>
+                  <a className="btn btn-sm" href={`/receipt/${b.id}?print=1`} target="_blank" rel="noopener">ใบเสร็จ</a>
+                  <button type="button" className="btn btn-sm btn-quiet !text-chili-deep" onClick={() => setRefund(b)}>คืนเงิน</button>
+                </div>
               </li>
             ))}
           </ul>
@@ -60,6 +68,6 @@ export function ShopCloseView({ cashSales, closes, today, bills }: { cashSales: 
           return r.changed ? { ok: true, message: "คืนเงินแล้ว บันทึกในประวัติแล้ว" } : { ok: false, error: "บิลนี้ถูกจัดการไปแล้ว" };
         }}
       />
-    </div>
+    </>
   );
 }

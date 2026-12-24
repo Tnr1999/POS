@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { shortDay } from "@/lib/time";
 import { baht } from "@/lib/money";
 import { listBooths } from "@/server/catalog";
 import { boothColor, boothStyle } from "@/lib/boothColor";
@@ -8,6 +9,7 @@ import { Dashboard, Panel } from "@/components/Dashboard";
 import { AutoRefresh } from "@/components/AutoRefresh";
 import { reportVersion } from "@/server/reportVersion";
 import { DatePick } from "./DatePick";
+import { BoothSelect } from "./BoothSelect";
 import { DiffText } from "@/components/CashClose";
 import { closesBetween, shopClosesBetween } from "@/server/closing";
 import { auditBetween, salesByPerson } from "@/server/audit";
@@ -68,7 +70,7 @@ export async function ReportView({ area, searchParams }: { area: ReportArea; sea
     if (b) q.set("booth", b);
     return `${base}?${q}`;
   };
-  const period = from === to ? from : `${from} ถึง ${to}`;
+  const period = from === to ? shortDay(from) : `${shortDay(from)} – ${shortDay(to)}`;
   const chips = [["today", "วันนี้"], ["yesterday", "เมื่อวาน"], ["7", "7 วัน"], ["30", "30 วัน"], ["month", "เดือนนี้"]] as const;
   const scope = area === "shop" ? "ร้านอาหาร" : boothId ? boothName.get(boothId) : "ทุกบูธ";
 
@@ -77,29 +79,34 @@ export async function ReportView({ area, searchParams }: { area: ReportArea; sea
       {/* only a period that includes today can change */}
       {v && <AutoRefresh v={v} url={area === "shop" ? "/api/live/report/shop" : `/api/live/report/event${boothId ? `?booth=${boothId}` : ""}`} />}
       <PageHeader
+        quiet
         title={area === "shop" ? "รายงานร้าน" : "รายงานบูธ"}
         hint={<span className="num">{scope} · {period}</span>}
       />
 
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        {booths.length > 0 && (
-          <nav className="hscroll -mx-4 flex max-w-full gap-1 overflow-x-auto px-4 py-1 sm:mx-0 sm:rounded-full sm:bg-paper-deep sm:p-1" aria-label="บูธ">
-            <Link href={href({ booth: null })} aria-pressed={!boothId} className="chip shrink-0 sm:!border-transparent sm:aria-[pressed=false]:!bg-transparent">ทุกบูธ</Link>
-            {booths.map((b) => (
-              <Link key={b.id} href={href({ booth: b.id })} aria-pressed={boothId === b.id} className="chip shrink-0 gap-1.5 sm:!border-transparent sm:aria-[pressed=false]:!bg-transparent"><span className="h-2.5 w-2.5 rounded-sm" style={{ background: boothColor(b.prefix) }} aria-hidden="true" />{b.name}</Link>
-            ))}
-          </nav>
-        )}
-        <nav className="hscroll -mx-4 flex min-w-0 gap-2 overflow-x-auto px-4 py-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0" aria-label="ช่วงเวลา">
+      <div className="flex flex-wrap items-center gap-2.5">
+        <nav className="hscroll flex max-w-full gap-1 overflow-x-auto rounded-[14px] bg-paper-deep p-1" aria-label="ช่วงเวลา">
           {chips.map(([k, label]) => (
-            <Link key={k} href={href({ range: k })} aria-pressed={key === k} className="chip shrink-0">{label}</Link>
+            <Link key={k} href={href({ range: k })} aria-pressed={key === k} className={`inline-flex min-h-10 shrink-0 items-center whitespace-nowrap rounded-[10px] px-3.5 text-[0.9375rem] ${key === k ? "bg-slip font-bold shadow-[0_1px_2px_rgb(43_33_26/.07),0_0_0_1px_rgb(43_33_26/.08)]" : "font-medium text-ink-soft"}`}>{label}</Link>
           ))}
-          <DatePick action={base} booth={boothId} from={from} to={to} max={today} active={key === "custom"} />
         </nav>
+        <DatePick action={base} booth={boothId} from={from} to={to} max={today} active={key === "custom"} />
+        {booths.length > 0 && <BoothSelect value={boothId ?? ""} options={[{ value: "", label: "ทุกบูธ" }, ...booths.map((b) => ({ value: b.id, label: b.name }))]} hrefs={Object.fromEntries([["", href({ booth: null })], ...booths.map((b) => [b.id, href({ booth: b.id })])])} />}
       </div>
 
       <div className="mt-5 space-y-3 md:space-y-4">
-        <Dashboard r={r} period={period} showTable={area === "shop"} />
+        <Dashboard r={r} period={period} showTable={area === "shop"} chartAside={area === "event" && people.some((p) => p.name) ? (
+          <Panel title="ยอดขายตามพนักงาน">
+            <table className="num w-full text-left">
+              <thead className="text-sm text-ink-faint"><tr><th className="border-b border-edge pb-2 font-medium">พนักงาน</th><th className="border-b border-edge pb-2 text-right font-medium">บิล</th><th className="border-b border-edge pb-2 text-right font-medium">ยอด</th></tr></thead>
+              <tbody className="divide-y divide-line">
+                {people.map((p) => (
+                  <tr key={p.name ?? "none"}><td className="py-2.5">{p.name ?? <span className="text-ink-faint">ไม่ระบุ (ก่อนเปิดใช้ PIN)</span>}</td><td className="py-2.5 text-right">{p.bills}</td><td className="display py-2.5 text-right">฿{baht(p.total)}</td></tr>
+                ))}
+              </tbody>
+            </table>
+          </Panel>
+        ) : undefined} />
 
         {(r.discount > 0 || r.service > 0) && (
           <Panel title="ส่วนลดและค่าบริการ">
@@ -121,19 +128,6 @@ export async function ReportView({ area, searchParams }: { area: ReportArea; sea
                   <span className="min-w-0 flex-1">{b.boothId ? boothName.get(b.boothId) ?? "บูธที่ลบแล้ว" : "นอกบูธ"} <span className="text-ink-faint">· {b.bills} บิล</span></span>
                   <span className="text-sm text-ink-faint">สด ฿{baht(b.cash)}</span>
                   <span className="display w-24 text-right">฿{baht(b.total)}</span>
-                </li>
-              ))}
-            </ul>
-          </Panel>
-        )}
-
-        {area === "event" && people.some((p) => p.name) && (
-          <Panel title="ยอดขายตามพนักงาน">
-            <ul className="num divide-y divide-line">
-              {people.map((p) => (
-                <li key={p.name ?? "none"} className="flex items-center gap-3 py-2.5">
-                  <span className="min-w-0 flex-1">{p.name ?? <span className="text-ink-faint">ไม่ระบุ (ก่อนเปิดใช้ PIN)</span>} <span className="text-ink-faint">· {p.bills} บิล</span></span>
-                  <span className="display w-24 text-right">฿{baht(p.total)}</span>
                 </li>
               ))}
             </ul>
@@ -163,15 +157,25 @@ export async function ReportView({ area, searchParams }: { area: ReportArea; sea
             {closes.length === 0 ? (
               <p className="text-ink-faint">ยังไม่มีใครบันทึกปิดบูธในช่วงนี้ พนักงานบันทึกได้ที่หน้า “สรุปยอดวันนี้” ของบูธ</p>
             ) : (
-              <ul className="num divide-y divide-line">
-                {closes.map((c) => (
-                  <li key={c.id} className={`flex flex-wrap items-baseline gap-x-4 gap-y-0.5 py-2 ${latestClose.get(`${c.boothId}|${c.day}`) === c.id ? "" : "opacity-60"}`}>
-                    <span className="min-w-0 flex-1">{boothName.get(c.boothId) ?? "บูธที่ลบแล้ว"}{latestClose.get(`${c.boothId}|${c.day}`) === c.id && <Badge tone="ok" className="ml-2">ล่าสุด</Badge>} <span className="text-ink-faint">· {c.day} · {dateTime(c.createdAt)}{c.staffName ? ` · ${c.staffName}` : ""}</span>{c.note && <span className="block text-sm text-ink-soft">{c.note}</span>}</span>
-                    <span className="text-sm text-ink-faint">ควรมี ฿{baht(c.expected)} · นับได้ ฿{baht(c.counted)}</span>
-                    <DiffText diff={c.diff} className="w-28 text-right" />
-                  </li>
-                ))}
-              </ul>
+              <div className="overflow-x-auto">
+              <table className="num w-full min-w-[34rem] text-left">
+                <thead className="text-sm text-ink-faint"><tr><th className="border-b border-edge pb-2 font-medium">เวลา</th><th className="border-b border-edge pb-2 font-medium">บูธ · คนนับ</th><th className="border-b border-edge pb-2 text-right font-medium">ควรมี</th><th className="border-b border-edge pb-2 text-right font-medium">นับได้</th><th className="border-b border-edge pb-2 text-right font-medium">ผล</th></tr></thead>
+                <tbody className="divide-y divide-line">
+                  {closes.map((c) => {
+                    const latest = latestClose.get(`${c.boothId}|${c.day}`) === c.id;
+                    return (
+                      <tr key={c.id} className={latest ? "" : "opacity-60"}>
+                        <td className="whitespace-nowrap py-3">{dateTime(c.createdAt)}{latest && <Badge tone="ok" className="ml-2">ล่าสุด</Badge>}</td>
+                        <td className="py-3">{boothName.get(c.boothId) ?? "บูธที่ลบแล้ว"}<span className="text-ink-faint"> · {c.staffName ?? "ไม่ระบุ"}</span></td>
+                        <td className="whitespace-nowrap py-3 text-right">฿{baht(c.expected)}</td>
+                        <td className="whitespace-nowrap py-3 text-right">฿{baht(c.counted)}</td>
+                        <td className="whitespace-nowrap py-3 text-right"><DiffText diff={c.diff} /></td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+              </div>
             )}
           </Panel>
         )}
@@ -181,15 +185,25 @@ export async function ReportView({ area, searchParams }: { area: ReportArea; sea
             {shopCloses.length === 0 ? (
               <p className="text-ink-faint">ยังไม่มีใครบันทึกปิดร้านในช่วงนี้ บันทึกได้ที่หน้า “ปิดร้าน”</p>
             ) : (
-              <ul className="num divide-y divide-line">
-                {shopCloses.map((c) => (
-                  <li key={c.id} className={`flex flex-wrap items-baseline gap-x-4 gap-y-0.5 py-2 ${latestShop.get(c.day) === c.id ? "" : "opacity-60"}`}>
-                    <span className="min-w-0 flex-1">{c.day}{latestShop.get(c.day) === c.id && <Badge tone="ok" className="ml-2">ล่าสุด</Badge>} <span className="text-ink-faint">· {dateTime(c.createdAt)}{c.staffName ? ` · ${c.staffName}` : ""}</span>{c.note && <span className="block text-sm text-ink-soft">{c.note}</span>}</span>
-                    <span className="text-sm text-ink-faint">ควรมี ฿{baht(c.expected)} · นับได้ ฿{baht(c.counted)}</span>
-                    <DiffText diff={c.diff} className="w-28 text-right" />
-                  </li>
-                ))}
-              </ul>
+              <div className="overflow-x-auto">
+              <table className="num w-full min-w-[30rem] text-left">
+                <thead className="text-sm text-ink-faint"><tr><th className="border-b border-edge pb-2 font-medium">เวลา</th><th className="border-b border-edge pb-2 font-medium">คนนับ</th><th className="border-b border-edge pb-2 text-right font-medium">ควรมี</th><th className="border-b border-edge pb-2 text-right font-medium">นับได้</th><th className="border-b border-edge pb-2 text-right font-medium">ผล</th></tr></thead>
+                <tbody className="divide-y divide-line">
+                  {shopCloses.map((c) => {
+                    const latest = latestShop.get(c.day) === c.id;
+                    return (
+                      <tr key={c.id} className={latest ? "" : "opacity-60"}>
+                        <td className="whitespace-nowrap py-3">{dateTime(c.createdAt)}{latest && <Badge tone="ok" className="ml-2">ล่าสุด</Badge>}</td>
+                        <td className="py-3">{c.staffName ?? <span className="text-ink-faint">ไม่ระบุ</span>}</td>
+                        <td className="whitespace-nowrap py-3 text-right">฿{baht(c.expected)}</td>
+                        <td className="whitespace-nowrap py-3 text-right">฿{baht(c.counted)}</td>
+                        <td className="whitespace-nowrap py-3 text-right"><DiffText diff={c.diff} /></td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+              </div>
             )}
           </Panel>
         )}

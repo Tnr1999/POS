@@ -34,7 +34,7 @@ export function MenuCard({ item, qty, hint, maxed, onAdd, categories = [], photo
         disabled={out || maxed}
         aria-label={`เพิ่ม ${item.name} ราคา ${baht(item.price)} บาท${qty > 0 ? ` ในออเดอร์ ${qty}` : ""}${out ? " หมดแล้ว" : ""}`}
       >
-        <span className="relative block aspect-[4/3] w-full shrink-0 overflow-hidden bg-paper-deep 2xl:max-h-[7.5rem]">
+        <span className={`relative block aspect-[4/3] shrink-0 overflow-hidden bg-paper-deep 2xl:max-h-[7.5rem] ${cafe ? "m-2 mb-0 w-[calc(100%-1rem)] rounded-[10px]" : "w-full"}`}>
           <MenuImg src={item.imageUrl} width={400} height={300} className={`absolute inset-0 h-full w-full object-cover ${out ? "opacity-50 grayscale" : ""}`}
             fallback={cafe ? <span className={`absolute inset-0 grid place-items-center ${tint}`}><ItemIcon item={item} categories={categories} width={44} height={44} className="opacity-80" /></span> : <span className="absolute inset-0 grid place-items-center text-ink-faint"><ItemIcon item={item} categories={categories} width={26} height={26} /></span>} />
           {qty > 0 && <span className={`num absolute right-1.5 top-1.5 grid h-6 min-w-6 place-items-center border-[1.5px] border-slip bg-brand px-1.5 text-sm font-bold text-onbrand ${cafe ? "rounded-full" : "rounded-md"}`} aria-hidden="true">{qty}</span>}
@@ -42,10 +42,10 @@ export function MenuCard({ item, qty, hint, maxed, onAdd, categories = [], photo
             <span className={`num absolute bottom-1.5 ${cafe ? "right-1.5 rounded-full px-2" : "left-1.5 rounded px-1.5"} whitespace-nowrap py-1 text-xs font-semibold leading-none ${out ? "bg-ink text-paper" : low ? (cafe ? "bg-chili-wash text-chili-deep" : "bg-slip text-chili-deep") : "bg-slip text-ink-soft"}`}>{out ? "หมดแล้ว" : `เหลือ ${item.stock}`}</span>
           )}
         </span>
-        <span className="flex min-h-0 flex-1 flex-col gap-1 px-2 pb-2 pt-1.5">
-          <span title={item.name} className="line-clamp-2 -mt-[3px] w-full break-words pt-[3px] text-sm font-medium leading-[1.45]">{item.name}</span>
+        <span className={`flex min-h-0 flex-1 flex-col gap-1 pb-2 pt-1.5 ${cafe ? "px-3" : "px-2"}`}>
+          <span title={item.name} className={`line-clamp-2 -mt-[3px] w-full break-words pt-[3px] font-medium leading-[1.6] text-sm`}>{item.name}</span>
           {hint && <span className="block text-xs text-ink-soft">{hint}</span>}
-          <span className={`num mt-auto whitespace-nowrap pt-1 ${cafe ? "text-sm font-medium text-ink-soft" : "text-base font-semibold"} leading-none ${out ? "line-through" : ""}`}>฿{baht(item.price)}</span>
+          <span className={`num mt-auto whitespace-nowrap pt-1 ${cafe ? "text-lg font-bold text-ink" : "text-base font-semibold"} leading-none ${out ? "line-through" : ""}`}>฿{baht(item.price)}</span>
         </span>
       </button>
     );
@@ -60,7 +60,7 @@ export function MenuCard({ item, qty, hint, maxed, onAdd, categories = [], photo
       <MenuImg src={item.imageUrl} width={28} height={28} className={`h-7 w-7 shrink-0 rounded-md object-cover ${out ? "opacity-50 grayscale" : ""}`}
         fallback={<ItemIcon item={item} categories={categories} width={24} height={24} className={`shrink-0 ${out ? "text-ink-soft" : "text-brand"}`} />} />
       {qty > 0 && <span className="num absolute right-1.5 top-1.5 grid h-6 min-w-6 place-items-center rounded-md bg-brand px-1.5 text-sm font-bold text-onbrand" aria-hidden="true">{qty}</span>}
-      <span title={item.name} className="line-clamp-2 -mt-[3px] w-full break-words pt-[3px] text-sm font-medium leading-[1.45]">{item.name}</span>
+      <span title={item.name} className="line-clamp-2 -mt-[3px] w-full break-words pt-[3px] text-sm font-medium leading-[1.6]">{item.name}</span>
       {hint && <span className="block text-xs text-ink-soft">{hint}</span>}
       <span className="mt-auto flex w-full flex-wrap items-baseline justify-between gap-x-1 gap-y-1">
         <span className="num whitespace-nowrap text-base font-semibold leading-none">฿{baht(item.price)}</span>
@@ -85,7 +85,7 @@ export function CategoryTiles({ categories, value, onChange, counts, emptyCheck 
         return (
           <button
             key={c.id} role="tab" aria-selected={on} onClick={() => onChange(c.id)}
-            className={`inline-flex h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-4 text-sm font-medium transition-colors ${on ? ("bg-ink text-paper") : "bg-slip text-ink-soft ring-1 ring-line hover:text-ink"}`}
+            className={`inline-flex min-h-11 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-4 text-[0.9375rem] leading-[1.4] transition-colors motion-reduce:transition-none ${on ? "bg-ink font-semibold text-paper" : "bg-slip font-medium text-ink-soft shadow-[0_1px_2px_rgb(43_33_26/.07),0_0_0_1px_rgb(43_33_26/.08)] hover:text-ink"}`}
           >
             {c.id === "all" ? <IconAll width={18} height={18} /> : iconed.has(c.id) ? <CategoryIcon name={c.name} station={c.station} icon={c.icon} width={18} height={18} /> : null}
             {c.name}

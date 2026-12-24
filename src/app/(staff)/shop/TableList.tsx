@@ -20,7 +20,7 @@ export function TableList({
 }) {
   const now = useNow();
   return (
-    <ul className={`grid grid-cols-2 gap-3 ${className}`}>
+    <ul className={`grid grid-cols-2 gap-3 sm:grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))] ${className}`}>
       {tables.map((t) => {
         const o = orders.find((x) => x.tableId === t.id) ?? null;
         const readyItems = o ? o.items.filter((i) => i.status === "READY") : [];
@@ -39,12 +39,14 @@ export function TableList({
             >
               <span className="flex w-full items-start justify-between gap-2">
                 <b className="text-[1.0625rem] leading-[1.45]">{t.name}</b>
-                {readyItems.length > 0 && <span className="num table-pill">รอเสิร์ฟ {readyItems.length}</span>}
               </span>
               {o ? (
                 <>
                   <span className="num display text-xl leading-[1.45]">฿{baht(total)}</span>
-                  <span className="num text-[0.8125rem] leading-[1.5] opacity-80">นั่งมา {seated}</span>
+                  <span className="flex w-full flex-wrap items-center justify-between gap-x-2">
+                    <span className="num text-[0.8125rem] leading-[1.5] opacity-80">นั่งมา {seated}</span>
+                    {readyItems.length > 0 && <span className="num table-pill">รอเสิร์ฟ {readyItems.length}</span>}
+                  </span>
                 </>
               ) : (
                 <span className="text-sm leading-[1.5]">ว่าง</span>

@@ -2,8 +2,6 @@
 
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import { Keypad } from "@/components/Keypad";
-import { Sheet } from "@/components/Sheet";
 import { useToast } from "@/components/Toast";
 import { baht, parseBaht } from "@/lib/money";
 import { dateTime } from "@/lib/time";
@@ -25,110 +23,85 @@ export type CloseSave = (v: { float: number; counted: number; note?: string }) =
  * The button sits at the top of the page; the count itself is a receipt-style sheet with the on-screen keypad.
  */
 export function CashClosePanel({ save: saveFn, cashSales, closes, today, what = "บูธ", hint = "บันทึกไว้ในรายงานบูธ เจ้าของเห็น ไม่ต้องตามหาตอนนี้" }: { save: CloseSave; cashSales: number; closes: CloseRow[]; today: string; /** "บูธ" | "ร้าน" */ what?: string; hint?: string }) {
-  const [open, setOpen] = useState(false);
   const [floatText, setFloat] = useState("");
   const [countedText, setCounted] = useState("");
   const [note, setNote] = useState("");
-  const [noteOpen, setNoteOpen] = useState(false);
-  const [focused, setFocused] = useState<"counted" | "float">("counted");
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const router = useRouter();
   const toast = useToast();
 
-  const float = floatText === "" ? 0 : parseBaht(floatText);
-  const counted = countedText === "" ? null : parseBaht(countedText);
+  // Thai digits and a trailing "บาท" are fine; anything else says which field is wrong instead of quietly counting as 0
+  const norm = (v: string) => v.replace(/[๐-๙]/g, (c) => String(c.charCodeAt(0) - 0x0e50)).replace(/บาท/g, "");
+  const float = floatText.trim() === "" ? 0 : parseBaht(norm(floatText));
+  const counted = countedText.trim() === "" ? null : parseBaht(norm(countedText));
+  const floatBad = floatText.trim() !== "" && float === null;
+  const countedBad = countedText.trim() !== "" && counted === null;
   const expected = (float ?? 0) + cashSales;
-  const diff = counted === null ? null : counted - expected;
+  const diff = counted === null || float === null ? null : counted - expected;
   const todays = closes.filter((c) => c.day === today);
-  const ring = (f: "counted" | "float") => (focused === f ? " !border-brand ring-2 ring-brand/40" : "");
 
   function save() {
-    if (float === null || counted === null) { setError("ใส่จำนวนเงินเป็นตัวเลข"); return; }
+    if (float === null || counted === null) { setError(floatBad ? "เงินทอนตั้งต้นไม่ใช่ตัวเลข" : "ใส่เงินที่นับได้เป็นตัวเลข"); return; }
     setError(null);
     start(async () => {
       const r = await saveFn({ float, counted, note: note.trim() || undefined });
       if (!r.ok) { setError(r.error); return; }
       toast(r.diff === 0 ? `บันทึกปิด${what}แล้ว เงินตรงพอดี` : `บันทึกปิด${what}แล้ว ${r.diff > 0 ? "เงินเกิน" : "เงินขาด"} ฿${baht(Math.abs(r.diff))}`);
-      setCounted(""); setNote(""); setNoteOpen(false); setOpen(false);
+      setCounted(""); setNote("");
       router.refresh();
     });
   }
 
   return (
-    <>
-      <section className="card p-4 md:p-5" aria-labelledby="close-h">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="min-w-0">
-            <h2 id="close-h" className="text-lg font-semibold leading-normal">ปิดยอด{what}</h2>
-            <p className="mt-0.5 text-sm leading-normal text-ink-soft">นับเงินสดในลิ้นชักแล้วบันทึก เจ้าของดูย้อนหลังได้</p>
-          </div>
-          <button type="button" className="btn btn-brand btn-lg w-full sm:w-auto" onClick={() => setOpen(true)}>ปิดยอด{what}</button>
+    <section className="card p-4 md:p-5" aria-labelledby="close-h">
+      <div className="flex items-center justify-between gap-3">
+        <h2 id="close-h" className="text-lg font-bold leading-normal">ปิดยอด{what}</h2>
+        <span className={`shrink-0 whitespace-nowrap rounded-md px-2 py-0.5 text-xs font-semibold ${todays.length ? "bg-herb-wash text-ok" : "bg-paper-deep text-ink-soft"}`}>{todays.length ? "บันทึกแล้ว" : closes.length ? "วันนี้ยังไม่บันทึก" : "ยังไม่เคยบันทึก"}</span>
+      </div>
+      <dl className="num mt-3 divide-y divide-line border-b border-line">
+        <div className="flex items-center justify-between gap-3 py-3">
+          <dt className="min-w-0"><span className="block font-bold">ควรมีเงินในลิ้นชัก</span><span className="block text-[0.8125rem] leading-[1.5] text-ink-soft">ขายเงินสด ฿{baht(cashSales)} + <span className="whitespace-nowrap">เงินทอนตั้งต้น</span> ฿{baht(float ?? 0)}</span></dt>
+          <dd className="display shrink-0 whitespace-nowrap text-xl font-bold">฿{baht(expected)}</dd>
         </div>
-        <h3 className="label mt-4">ที่บันทึกไว้</h3>
-        {closes.length === 0 ? (
-          <p className="text-sm text-ink-faint">ยังไม่เคยบันทึก</p>
-        ) : (
-          <ul className="divide-y divide-line text-sm">
-            {closes.slice(0, 8).map((c) => (
-              <li key={c.id} className="py-2">
-                <div className="num flex items-baseline justify-between gap-2">
-                  <span>{c.day === today ? "วันนี้" : c.day} <span className="text-ink-faint">{dateTime(c.createdAt)}{c.staffName ? ` · ${c.staffName}` : ""}</span></span>
-                  <DiffText diff={c.diff} />
-                </div>
-                <p className="num text-ink-faint">ควรมี ฿{baht(c.expected)} · นับได้ ฿{baht(c.counted)}</p>
-                {c.note && <p className="text-ink-soft">{c.note}</p>}
-              </li>
-            ))}
-          </ul>
-        )}
-        {todays.length > 1 && <p className="mt-2 text-xs text-ink-faint">วันนี้นับไว้ {todays.length} ครั้ง ครั้งล่าสุดเป็นตัวที่ใช้</p>}
-      </section>
-
-      <Sheet
-        open={open} onClose={() => !pending && setOpen(false)} title={`ปิดยอด${what}`} wide
-        footer={
-          <div className="space-y-2 md:mx-auto md:max-w-[35rem]">
-            {error && <p role="alert" className="font-semibold text-chili-deep">{error}</p>}
-            <p className="text-xs text-ink-soft">บันทึกแล้วแก้ไขไม่ได้ — ถ้านับผิดให้บันทึกใหม่ ระบบใช้ครั้งล่าสุด</p>
-            <div className="flex gap-3">
-              <button type="button" className="btn btn-lg" onClick={() => setOpen(false)} disabled={pending}>ยกเลิก</button>
-              <button type="button" className="btn btn-brand btn-lg min-w-0 flex-1" onClick={save} disabled={pending || counted === null}>{pending ? "กำลังบันทึก…" : counted === null ? "ยืนยันปิดยอด" : `ปิด${what} ฿${baht(counted)}`}</button>
-            </div>
-          </div>
-        }
-      >
-        <div className="mx-auto max-w-[35rem] md:grid md:max-w-none md:grid-cols-[1fr_20rem] md:items-start md:gap-6">
-          <div>
-          <dl className="num divide-y divide-line border-y border-line">
-            <div className="flex items-center justify-between gap-3 py-2 short:py-0.5"><dt className="text-ink-soft">ยอดเงินสดที่ขายได้วันนี้</dt><dd className="display font-semibold">฿{baht(cashSales)}</dd></div>
-            <div className="flex items-center justify-between gap-3 py-2 short:py-0.5">
-              <dt><label htmlFor="close-float" className="text-ink-soft">เงินทอนตั้งต้นในลิ้นชัก</label></dt>
-              <dd><input id="close-float" className={`field num !min-h-11 short:!min-h-10 !w-32 text-right${ring("float")}`} inputMode="none" placeholder="0" value={floatText} onFocus={() => setFocused("float")} onChange={(e) => setFloat(e.target.value)} aria-invalid={float === null} /></dd>
-            </div>
-            <div className="flex items-center justify-between gap-3 py-2 short:py-0.5"><dt className="font-semibold">ควรมีเงินในลิ้นชัก</dt><dd className="display text-xl font-bold">฿{baht(expected)}</dd></div>
-            <div className="flex items-center justify-between gap-3 py-2 short:py-0.5">
-              <dt><label htmlFor="close-counted" className="font-semibold">นับเงินสดจริง</label></dt>
-              <dd><input id="close-counted" className={`field num !min-h-12 short:!min-h-10 !w-36 text-right text-xl font-bold${ring("counted")}`} inputMode="none" placeholder="0" value={countedText} onFocus={() => setFocused("counted")} onChange={(e) => setCounted(e.target.value)} aria-invalid={counted === null && countedText !== ""} /></dd>
-            </div>
-          </dl>
-          <div className={`mt-3 min-h-12 rounded-2xl p-3 text-lg short:mt-1 short:min-h-0 short:p-2 ${diff === null ? "bg-paper-deep" : diff === 0 ? "bg-herb-wash" : "bg-sun-wash"}`} aria-live="polite">
-            {diff === null ? <span className="text-sm text-ink-faint">ใส่ยอดที่นับได้เพื่อดูผลต่าง</span> : (
-              <><DiffText diff={diff} />{diff !== 0 && <span className="block text-sm font-normal text-ink-soft">{hint}</span>}</>
-            )}
-          </div>
-          {noteOpen ? (
-            <div className="mb-2">
-              <label className="label" htmlFor="close-note">หมายเหตุ (ไม่บังคับ)</label>
-              <input id="close-note" className="field" maxLength={200} value={note} onChange={(e) => setNote(e.target.value)} placeholder="เช่น ทอนผิด 1 บิล" />
-            </div>
-          ) : (
-            <button type="button" className="btn btn-quiet btn-sm mb-2 -ml-3 short:mb-0" onClick={() => setNoteOpen(true)}>+ หมายเหตุ</button>
-          )}
-          </div>
-          <Keypad value={focused === "float" ? floatText : countedText} onChange={focused === "float" ? setFloat : setCounted} allowDot />
-        </div>
-      </Sheet>
-    </>
+      </dl>
+      <div className="md:grid md:grid-cols-2 md:items-end md:gap-x-4 lg:block"><div className="mt-3 flex flex-wrap items-center justify-between gap-x-3 md:order-2 md:flex-col md:items-stretch md:justify-end lg:flex-row lg:items-center lg:justify-between">
+        <label htmlFor="close-float" className="text-sm font-semibold text-ink-soft">เงินทอนตั้งต้นในลิ้นชัก</label>
+        <input id="close-float" className="field num !min-h-11 !w-32 text-right md:!w-full lg:!w-32" inputMode="decimal" placeholder="0" value={floatText} onChange={(e) => setFloat(e.target.value)} aria-invalid={floatBad || undefined} aria-describedby={floatBad ? "close-float-err" : undefined} />
+        {floatBad && <p id="close-float-err" role="alert" className="basis-full text-right text-sm font-semibold text-chili-deep">เงินทอนตั้งต้นไม่ใช่ตัวเลข พิมพ์เฉพาะตัวเลข เช่น 500</p>}
+      </div>
+      <div className="md:order-1">      <label htmlFor="close-counted" className="mt-3 block text-sm font-semibold">นับเงินสดจริง</label>
+      <input id="close-counted" className="field num mt-1 !min-h-[3.25rem] w-full focus:!border-info text-xl font-bold" inputMode="decimal" placeholder="฿0" value={countedText} onChange={(e) => setCounted(e.target.value)} aria-invalid={countedBad || undefined} aria-describedby={countedBad ? "close-counted-err" : undefined} />
+      {countedBad && <p id="close-counted-err" role="alert" className="mt-2 text-sm font-semibold text-chili-deep">เงินที่นับได้ไม่ใช่ตัวเลข พิมพ์เฉพาะตัวเลข เช่น 1250 หรือ 1250.50</p>}
+      </div></div>
+      {diff !== null && (
+        <p role="status" aria-live="polite" className={`mt-3 flex items-start gap-3 rounded-2xl px-4 py-3 text-[0.9375rem] leading-[1.6] ${diff === 0 ? "bg-herb-wash text-ok" : diff > 0 ? "bg-sun-wash text-ink" : "bg-chili-wash text-chili-deep"}`}>
+          <span><b>{diff === 0 ? "ตรงพอดี" : diff > 0 ? `เงินเกิน ฿${baht(diff)}` : `เงินขาด ฿${baht(-diff)}`}</b>{diff !== 0 && <> {hint}</>}</span>
+        </p>
+      )}
+      <label htmlFor="close-note" className="mt-3 block text-sm font-semibold">หมายเหตุ (ไม่บังคับ)</label>
+      <input id="close-note" className="field mt-1" maxLength={200} value={note} onChange={(e) => setNote(e.target.value)} placeholder="เช่น ทอนผิด 1 บิล" />
+      {error && <p role="alert" className="mt-2 font-bold text-chili-deep">{error}</p>}
+      <button type="button" className="btn btn-brand btn-lg mt-3 w-full" onClick={save} disabled={pending || counted === null}>{pending ? "กำลังบันทึก…" : "บันทึกปิดยอด"}</button>
+      <p className="mt-2 text-xs text-ink-faint">บันทึกแล้วแก้ไขไม่ได้ — ถ้านับผิดให้บันทึกใหม่ ระบบใช้ครั้งล่าสุด</p>
+      <h3 className="label mt-4">ที่บันทึกไว้</h3>
+      {closes.length === 0 ? (
+        <p className="text-sm text-ink-faint">ยังไม่เคยบันทึก</p>
+      ) : (
+        <ul className="divide-y divide-line text-sm">
+          {closes.slice(0, 8).map((c) => (
+            <li key={c.id} className="py-2">
+              <div className="num flex items-baseline justify-between gap-2">
+                <span>{c.day === today ? "วันนี้" : c.day} <span className="text-ink-faint">{dateTime(c.createdAt)}{c.staffName ? ` · ${c.staffName}` : ""}</span></span>
+                <DiffText diff={c.diff} />
+              </div>
+              <p className="num text-ink-faint">ควรมี ฿{baht(c.expected)} · นับได้ ฿{baht(c.counted)}</p>
+              {c.note && <p className="text-ink-soft">{c.note}</p>}
+            </li>
+          ))}
+        </ul>
+      )}
+      {todays.length > 1 && <p className="mt-2 text-xs text-ink-faint">วันนี้นับไว้ {todays.length} ครั้ง ครั้งล่าสุดเป็นตัวที่ใช้</p>}
+    </section>
   );
 }

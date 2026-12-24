@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
-import { AddBooth, BoothRow } from "@/app/(staff)/_admin/booths/BoothForms";
-import { PageHeader } from "@/components/PageHeader";
+import { ManageActions } from "@/components/admin/ManageActions";
+import { AddBooth, BoothsManager } from "@/app/(staff)/_admin/booths/BoothForms";
 import { listBooths } from "@/server/catalog";
 import { requireRole } from "@/server/session";
 import { PageContainer } from "@/components/ui";
@@ -12,16 +12,12 @@ export default async function BoothsAdmin() {
   await requireRole("OWNER");
   const booths = await listBooths();
   return (
-    <PageContainer width="doc">
-      <PageHeader
-        title="บูธ"
-        hint="แต่ละบูธมีเมนู เลขคิว และยอดขายแยกกัน เพิ่มบูธแล้วไปเพิ่มเมนูที่หน้า “เมนู” จากนั้นเปิดหน้า “ขาย” บนเครื่องของบูธนั้น"
-        actions={<AddBooth />}
-      />
-      <ul className="grid gap-3 lg:grid-cols-2">
-        {booths.length === 0 && <li className="card px-4 py-8 text-center text-ink-faint lg:col-span-2">ยังไม่มีบูธ</li>}
-        {booths.map((b) => <BoothRow key={b.id} booth={{ id: b.id, name: b.name, prefix: b.prefix, active: b.active }} menuCount={b._count.items} />)}
-      </ul>
+    <PageContainer width="tool">
+      <div className="mb-3 flex items-center gap-3">
+        <p className="mr-auto min-w-0 text-ink-soft">แต่ละบูธมีเมนู เลขคิว และยอดขายแยกกัน เพิ่มบูธแล้วไปเพิ่มเมนูที่แท็บ “เมนูบูธ”</p>
+        <ManageActions><AddBooth /></ManageActions>
+      </div>
+      <BoothsManager booths={booths.map((b) => ({ id: b.id, name: b.name, prefix: b.prefix, active: b.active, menuCount: b._count.items }))} />
     </PageContainer>
   );
 }

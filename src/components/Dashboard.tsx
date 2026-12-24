@@ -6,7 +6,7 @@ import { SalesChart } from "@/components/report/SalesChart";
 const METHOD = { CASH: "เงินสด", PROMPTPAY: "พร้อมเพย์", CARD: "บัตร", SPLIT: "แบ่งจ่าย" } as const;
 
 /** Section card used by the whole dashboard. */
-export function Panel({ title, aside, children, className = "" }: { title: string; aside?: React.ReactNode; children: React.ReactNode; className?: string }) {
+export function Panel({ title, aside, children, className = "" }: { title: string; aside?: React.ReactNode; /** a block above the charts in the main column (shop close: today's bills) */ lead?: React.ReactNode; children: React.ReactNode; className?: string }) {
   return (
     <section className={`card min-w-0 p-4 md:p-5 ${className}`}>
       <div className="flex items-baseline justify-between gap-3">
@@ -22,36 +22,13 @@ export function Panel({ title, aside, children, className = "" }: { title: strin
  * The summary screen shared by the owner's report and each booth's "สรุปยอดวันนี้":
  * four numbers, the hour-by-hour bars, best sellers, latest bills and how people paid.
  */
-export function Dashboard({ r, period, showTable = false }: { r: Report; period: string; /** shop report: the recent-bills list also names the table (or takeaway) */ showTable?: boolean }) {
+export function Dashboard({ r, period, showTable = false, aside, lead, chartAside }: { r: Report; period: string; /** a panel beside the charts on wide screens (booth: the closing count) */ aside?: React.ReactNode; /** a block above the charts in the main column (shop close: the day's bills) */ lead?: React.ReactNode; /** shop report: the recent-bills list also names the table (or takeaway) */ showTable?: boolean; /** a panel beside the daily-sales chart (owner report: sales by person) */ chartAside?: React.ReactNode }) {
   const methodTotal = r.byMethod.reduce((s, m) => s + m.total, 0) || 1;
+  const methods = (r.byMethod.some((x) => x.method === "CARD" && x.total > 0) ? ["CASH", "PROMPTPAY", "CARD"] : ["CASH", "PROMPTPAY"]) as ("CASH" | "PROMPTPAY" | "CARD")[]; // no card row of ฿0
   const topMax = Math.max(1, ...r.top.map((t) => t.qty));
-  return (
-    <div className="space-y-3 md:space-y-4">
-      <section className="card p-4 md:p-5 lg:grid lg:grid-cols-4 lg:items-center lg:p-0" aria-label="ภาพรวม">
-        <div className="lg:p-5">
-          <p className="text-sm font-medium text-ink-faint">ยอดขายรวม · <span className="num">{period}</span></p>
-          <p className="num display mt-1 text-[2rem] font-bold leading-tight md:text-5xl lg:text-[2.25rem]">฿{baht(r.total)}</p>
-        </div>
-        <dl className="num mt-4 grid grid-cols-2 border-t border-line pt-3 lg:contents">
-          {([["บิลที่จ่ายแล้ว", String(r.bills), ""], ["ชิ้นที่ขาย", String(r.itemsSold), ""], ["ส่วนลดที่ให้", `฿${baht(r.discount)}`, r.service > 0 ? `ค่าบริการ ฿${baht(r.service)}` : ""]] as const).map(([k, v, sub], i) => (
-            <div key={k} className={`${i === 0 ? "pr-3" : i === 1 ? "border-l border-line px-3" : "col-span-2 mt-3 border-t border-line pt-3 lg:col-span-1 lg:mt-0"} lg:self-stretch lg:border-l lg:border-t-0 lg:border-line lg:p-5 lg:m-0`}>
-              <dt className="whitespace-nowrap text-sm text-ink-faint">{k}</dt>
-              <dd className="display mt-0.5 whitespace-nowrap text-xl font-semibold md:text-2xl">{v}</dd>
-              {sub && <dd className="text-xs font-normal text-ink-faint">{sub}</dd>}
-            </div>
-          ))}
-        </dl>
-      </section>
-
-      {r.bills === 0 ? (
-        <p className="card border-dashed px-4 py-10 text-center text-ink-faint">ไม่มีบิลที่ชำระในช่วงนี้</p>
-      ) : (
-        <div className="grid gap-3 md:gap-4 lg:grid-cols-2 2xl:grid-cols-[2fr_1fr]">
-          <Panel title={r.singleDay ? "ยอดขายรายชั่วโมง" : "ยอดขายรายวัน"} className="lg:col-span-2 2xl:order-1 2xl:col-span-1">
-            <SalesChart series={r.series} hourly={r.singleDay} from={r.from} to={r.to} />
-          </Panel>
-
-            <Panel title="เมนูขายดี" className="2xl:order-3">
+  const pairTop = !chartAside && !aside; // with no side column the best sellers sit beside the chart (tablet and up)
+  const topPanel = (
+    <Panel title="เมนูขายดี" className={pairTop ? "" : "2xl:order-3"}>
               <ol className="divide-y divide-line">
                 {r.top.map((t, i) => (
                   <li key={t.name} className="flex items-center gap-3 py-2">
@@ -66,13 +43,67 @@ export function Dashboard({ r, period, showTable = false }: { r: Report; period:
                 ))}
               </ol>
             </Panel>
+  );
+  return (
+    <div className="space-y-3 md:space-y-4">
+      <section className="grid grid-cols-2 gap-3 lg:grid-cols-4 md:gap-4" aria-label="ภาพรวม">
+        <div className="card min-w-0 p-4 md:p-5">
+          <p className="text-sm text-ink-soft">ยอดขายรวม · <span className="num whitespace-nowrap">{period}</span></p>
+          <p className="num display mt-1 whitespace-nowrap text-[1.625rem] font-bold leading-tight sm:text-[2rem]">฿{baht(r.total)}</p>
+          <p className="num mt-0.5 text-sm text-ink-soft">{r.bills} บิล · {r.itemsSold} ชิ้น</p>
+        </div>
+        <div className="card min-w-0 p-4 md:p-5">
+          <p className="text-sm text-ink-soft">เงินสด</p>
+          <p className="num display mt-1 whitespace-nowrap text-2xl font-bold leading-tight md:text-[2rem]">฿{baht(r.byMethod.find((x) => x.method === "CASH")?.total ?? 0)}</p>
+          <span className="mt-1 inline-block rounded-md bg-mustard-wash px-2 py-0.5 text-xs font-semibold text-mustard">เงินสด</span>
+        </div>
+        <div className="card min-w-0 p-4 md:p-5">
+          <p className="text-sm text-ink-soft">พร้อมเพย์</p>
+          <p className="num display mt-1 whitespace-nowrap text-2xl font-bold leading-tight md:text-[2rem]">฿{baht(r.byMethod.find((x) => x.method === "PROMPTPAY")?.total ?? 0)}</p>
+          <span className="mt-1 inline-block rounded-md bg-info-wash px-2 py-0.5 text-xs font-semibold text-info">โอน</span>
+        </div>
+        <div className="card min-w-0 p-4 md:p-5">
+          <p className="text-sm text-ink-soft">ยกเลิก / ส่วนลด</p>
+          <p className="num display mt-1 whitespace-nowrap text-2xl font-bold leading-tight md:text-[2rem]">฿{baht(r.discount)}</p>
+          <p className="num mt-0.5 text-sm text-ink-soft">ยกเลิก {r.cancelled} บิล{r.service > 0 && <> · ค่าบริการ ฿{baht(r.service)}</>}</p>
+        </div>
+      </section>
+
+      <div className={aside ? "grid items-start gap-3 md:gap-4 lg:grid-cols-[minmax(0,1fr)_21.25rem] xl:grid-cols-[minmax(0,1fr)_25rem]" : undefined}>
+        <div className="min-w-0 space-y-3 md:space-y-4">
+          {lead}
+      {r.bills === 0 ? (
+        <p className="card border-dashed px-4 py-10 text-center text-ink-faint">ไม่มีบิลที่ชำระในช่วงนี้</p>
+      ) : (
+        <div className={`grid gap-3 md:gap-4 ${aside ? "xl:grid-cols-2 2xl:grid-cols-[2fr_1fr]" : "lg:grid-cols-2 2xl:grid-cols-[2fr_1fr]"}`}>
+          {chartAside ? (
+            <div className="grid items-start gap-3 md:gap-4 lg:col-span-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,26rem)]">
+              <Panel title={r.singleDay ? "ยอดขายรายชั่วโมง" : "ยอดขายรายวัน"}>
+                <SalesChart series={r.series} hourly={r.singleDay} from={r.from} to={r.to} />
+              </Panel>
+              {chartAside}
+            </div>
+          ) : pairTop ? (
+            <div className="grid items-start gap-3 md:gap-4 lg:col-span-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)]">
+              <Panel title={r.singleDay ? "ยอดขายรายชั่วโมง" : "ยอดขายรายวัน"}>
+                <SalesChart series={r.series} hourly={r.singleDay} from={r.from} to={r.to} />
+              </Panel>
+              {topPanel}
+            </div>
+          ) : (
+          <Panel title={r.singleDay ? "ยอดขายรายชั่วโมง" : "ยอดขายรายวัน"} className={`${aside ? "xl:col-span-2" : "lg:col-span-2"} 2xl:order-1 2xl:col-span-1`}>
+            <SalesChart series={r.series} hourly={r.singleDay} from={r.from} to={r.to} />
+          </Panel>
+          )}
+
+            {!pairTop && topPanel}
 
             <Panel title="ช่องทางชำระเงิน" className="2xl:order-2">
               <div className="mb-3 flex h-2.5 overflow-hidden rounded-full bg-paper-deep" aria-hidden="true">
-                {(["CASH", "PROMPTPAY", "CARD"] as const).map((k, i) => <span key={k} className={i === 0 ? "bg-ink" : i === 1 ? "bg-brand" : "bg-line-strong"} style={{ width: `${((r.byMethod.find((x) => x.method === k)?.total ?? 0) / methodTotal) * 100}%` }} />)}
+                {methods.map((k, i) => <span key={k} className={i === 0 ? "bg-ink" : i === 1 ? "bg-brand" : "bg-line-strong"} style={{ width: `${((r.byMethod.find((x) => x.method === k)?.total ?? 0) / methodTotal) * 100}%` }} />)}
               </div>
               <ul className="num space-y-3">
-                {(["CASH", "PROMPTPAY", "CARD"] as const).map((k) => {
+                {methods.map((k) => {
                   // always show all three so the layout is the same every day; 0 when nobody paid that way
                   const found = r.byMethod.find((x) => x.method === k);
                   const m = { method: k, count: found?.count ?? 0, total: found?.total ?? 0 };
@@ -93,7 +124,7 @@ export function Dashboard({ r, period, showTable = false }: { r: Report; period:
               {r.splitBills > 0 && <p className="mt-3 text-sm text-ink-faint">บิลที่แบ่งจ่ายหลายวิธี {r.splitBills} บิล · ยอดเงินแยกอยู่ในแต่ละช่องทางด้านบนแล้ว ไม่ได้นับเป็นบิลของช่องทางใดช่องทางหนึ่ง</p>}
             </Panel>
 
-          <Panel title="บิลล่าสุด" className="lg:col-span-2 2xl:order-4 2xl:col-span-1">
+          <Panel title="บิลล่าสุด" className={`${aside ? "xl:col-span-2" : "lg:col-span-2"} 2xl:order-4 2xl:col-span-1`}>
             <table className="num w-full text-left">
               <thead className="text-sm text-ink-faint">
                 <tr><th className="pb-2 font-bold">บิล</th>{showTable && <th className="pb-2 font-bold">โต๊ะ</th>}<th className="pb-2 font-bold">เวลา</th><th className="pb-2 font-bold">ชำระ</th><th className="pb-2 text-right font-bold">ยอด</th></tr>
@@ -113,6 +144,9 @@ export function Dashboard({ r, period, showTable = false }: { r: Report; period:
           </Panel>
         </div>
       )}
+        </div>
+        {aside && <div className="order-first min-w-0 lg:order-none">{aside}</div>}
+      </div>
     </div>
   );
 }
