@@ -22,6 +22,10 @@
  */
 @custom-variant short (@media (max-height: 499px) and (orientation: landscape));
 @custom-variant lowh (@media (max-height: 699px));
+/* tablet: a top menu bar replaces the side rail (1024-1199 wide, not a short landscape phone) */
+@custom-variant topnav (@media (min-width: 1024px) and (max-width: 1199.98px) and (min-height: 500px));
+:root { --topnav-h: 0px; }
+@media (min-width: 1024px) and (max-width: 1199.98px) and (min-height: 500px) { :root { --topnav-h: 4rem; } }
 /* checkout and other dense work surfaces: any phone/tablet-portrait width, or any short window */
 @custom-variant tight {
   @media (max-width: 1023.98px) { @slot; }

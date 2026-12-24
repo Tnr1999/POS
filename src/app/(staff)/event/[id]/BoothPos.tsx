@@ -239,7 +239,7 @@ export function BoothPos({ initial, shop, sellerName, staffDeviceNo, takenDevice
       <OfflineBar online={offline.online} syncing={offline.syncing} queue={offline.queue} synced={offline.synced} onRetry={offline.retry} deviceNo={offline.deviceNo} onDevice={offline.setDeviceNo} locked={staffDeviceNo !== null} taken={takenDeviceNos} onAck={offline.acknowledge} />
       <BoothTint prefix={data.booth.prefix} />
       <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_min(21.25rem,40vw)] 2xl:grid-cols-[minmax(0,1fr)_clamp(340px,22vw,420px)]" style={boothStyle(data.booth.prefix)}>
-        <section className="flex min-w-0 flex-col px-4 pb-[calc(var(--nav-h)+6rem)] pt-3 lg:min-h-dvh lg:px-6 lg:pb-0 short:pb-24 short:pt-2">
+        <section className="flex min-w-0 flex-col px-4 pb-[calc(var(--nav-h)+6rem)] pt-3 lg:min-h-[calc(100dvh-var(--topnav-h))] lg:px-6 lg:pb-0 short:pb-24 short:pt-2">
           <div className="mt-1 lg:flex lg:items-start lg:gap-3">
           <header className="lg:max-w-[13rem] lg:shrink-0 xl:max-w-[24rem]">
             <div className="flex items-center gap-2">
@@ -309,7 +309,7 @@ export function BoothPos({ initial, shop, sellerName, staffDeviceNo, takenDevice
         </section>
 
         {/* tablet / desktop: the cart sits beside the menu */}
-        <aside className="no-print sticky top-0 hidden h-dvh p-3 lg:flex" aria-label="ตะกร้า"><div className="surface flex min-h-0 w-full min-w-0 flex-1 flex-col overflow-hidden">{cartBody}</div></aside>
+        <aside className="no-print sticky top-[var(--topnav-h)] hidden h-[calc(100dvh-var(--topnav-h))] p-3 lg:flex" aria-label="ตะกร้า"><div className="surface flex min-h-0 w-full min-w-0 flex-1 flex-col overflow-hidden">{cartBody}</div></aside>
       </div>
 
       {/* phone: a bar above the bottom nav, opens the cart */}

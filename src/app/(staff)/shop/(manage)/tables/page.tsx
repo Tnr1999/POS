@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import QRCode from "qrcode";
+import { ManageActions } from "@/components/admin/ManageActions";
 import { AddTable, TablesBoard } from "@/app/(staff)/_admin/tables/TableForms";
 import { PrintButton } from "@/components/PrintButton";
 import { IconTable } from "@/components/icons";
@@ -30,10 +31,10 @@ export default async function TablesAdmin({ searchParams }: { searchParams: Prom
         <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-2">
           <p className="mr-auto min-w-0 text-ink-soft">ลูกค้าสแกน QR ที่โต๊ะเพื่อดูเมนูและสั่งอาหาร ออเดอร์จะเข้าบิลของโต๊ะนั้นอัตโนมัติ</p>
           {print ? <Link href="/shop/tables" className="btn">กลับไปรายการโต๊ะ</Link> : (
-            <>
+            <ManageActions>
               {tables.length > 0 && <Link href="/shop/tables?view=print" className="btn">พิมพ์ QR ทั้งหมด (A4)</Link>}
               <AddTable />
-            </>
+            </ManageActions>
           )}
         </div>
       </div>

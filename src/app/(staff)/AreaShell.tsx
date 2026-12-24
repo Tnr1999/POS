@@ -80,7 +80,7 @@ const TITLES: [RegExp, string][] = [
 ];
 
 /** Title on the left; today's date, who is signed in (and which device) and their initial on the right. */
-function TopBar({ title, me }: { title: string; me: string }) {
+function useInfo() {
   const snap = useSyncExternalStore(() => () => {}, () => {
     const date = new Date().toLocaleDateString("th-TH", { day: "numeric", month: "short", timeZone: "Asia/Bangkok" });
     let n: string | null = null;
@@ -88,13 +88,23 @@ function TopBar({ title, me }: { title: string; me: string }) {
     return `${date}|${n ? ` · เครื่อง ${n}` : ""}`;
   }, () => "|");
   const [date, device] = snap.split("|");
-  const info = { date, device };
+  return { date, device };
+}
+
+/** Tablet menu bar: who is signed in and which device ("แบงค์ · เครื่อง 2"). */
+function TopInfo({ me }: { me: string }) {
+  const { device } = useInfo();
+  return <span className="hidden whitespace-nowrap text-sm text-ink-soft sm:inline">{me}{device}</span>;
+}
+
+function TopBar({ title, me }: { title: string; me: string }) {
+  const info = useInfo();
   return (
-    <div className="no-print flex h-14 items-center gap-3 border-b border-line bg-slip px-4 sm:px-6 lg:sticky lg:top-0 lg:z-20 lg:h-[4.5rem] lg:px-7">
+    <div className="no-print flex h-14 items-center gap-3 border-b border-line bg-slip px-4 sm:px-6 lg:sticky lg:top-[var(--topnav-h)] lg:z-20 lg:h-[4.5rem] lg:px-7">
       <p role="presentation" className="mr-auto min-w-0 truncate text-[1.375rem] font-bold leading-[1.4] lg:text-[1.625rem]">{title}</p>
-      <span className="num hidden whitespace-nowrap text-sm text-ink-soft sm:inline">{info.date}</span>
-      <span className="hidden whitespace-nowrap text-sm text-ink-soft sm:inline">{me}{info.device}</span>
-      <span aria-hidden="true" className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-paper-deep text-sm font-bold text-ink-soft max-sm:hidden">{letterOf(me)}</span>
+      <span className="num hidden whitespace-nowrap text-sm text-ink-soft sm:inline topnav:!hidden">{info.date}</span>
+      <span className="hidden whitespace-nowrap text-sm text-ink-soft sm:inline topnav:!hidden">{me}{info.device}</span>
+      <span aria-hidden="true" className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-paper-deep text-sm font-bold text-ink-soft max-sm:hidden topnav:!hidden">{letterOf(me)}</span>
       <span className="num whitespace-nowrap text-sm text-ink-soft sm:hidden">{info.date}</span>
     </div>
   );
@@ -121,11 +131,31 @@ export function AreaShell({ area, role, shopName, userName, switchable = false, 
   const me = userName || (owner ? "เจ้าของ" : "พนักงาน");
 
   return (
-    <div data-area={area} className="min-h-dvh short:grid short:max-lg:grid-cols-[4rem_1fr] lg:grid lg:grid-cols-[6rem_1fr] print:block">
+    <div data-area={area} className="min-h-dvh short:grid short:max-lg:grid-cols-[4rem_1fr] lg:grid lg:grid-cols-[6rem_1fr] topnav:block print:block">
       <a href="#main" className="skip-link no-print">ข้ามไปเนื้อหา</a>
 
+      {/* tablet: top menu bar */}
+      <header className="no-print sticky top-0 z-30 hidden h-16 items-center gap-3 border-b border-line bg-slip px-4 topnav:flex">
+        <span className="flex shrink-0 items-center gap-2 pr-1"><span className="grid h-8 w-8 place-items-center rounded-[10px] bg-brand text-onbrand" aria-hidden="true">{area === "event" ? <IconTent width={18} height={18} /> : <IconStore width={18} height={18} />}</span><span className="whitespace-nowrap text-[0.9375rem] font-bold">{AREA_SHORT[area]}</span></span>
+        <nav className="hscroll flex min-w-0 flex-1 items-center gap-1 overflow-x-auto" aria-label="เมนูหลัก">
+          {items.map((i) => {
+            const on = i.active(path);
+            return (
+              <Link key={i.label} href={i.href} onClick={(e) => billsHere(e, i.label)} aria-current={on ? "page" : undefined}
+                className={`relative inline-flex h-11 shrink-0 items-center gap-2 whitespace-nowrap rounded-xl px-4 text-[0.9375rem] transition-colors hover:text-ink ${on ? "bg-paper-deep font-bold text-ink" : "font-medium text-ink-soft"}`}>
+                {i.label}
+                {i.stock && lowStock > 0 && <span className="num grid h-5 min-w-5 place-items-center rounded-full bg-[#a63a23] px-1.5 text-xs font-bold text-white" aria-label={`ใกล้หมด ${lowStock}`}>{lowStock}</span>}
+                {i.serve && serveCount > 0 && <span className="num grid h-5 min-w-5 place-items-center rounded-full bg-[#a63a23] px-1.5 text-xs font-bold text-white" aria-label={`จานรอเสิร์ฟ ${serveCount}`}>{serveCount}</span>}
+              </Link>
+            );
+          })}
+        </nav>
+        <TopInfo me={me} />
+        <AccountMenu name={me} roleLabel={owner ? "เจ้าของ" : "พนักงาน"} otherArea={otherArea} placement="top" />
+      </header>
+
       {/* tablet / desktop rail */}
-      <aside className="no-print sticky top-0 z-30 hidden h-dvh flex-col items-center overflow-y-auto border-r border-line bg-rail px-2 py-4 text-ink lg:flex lowh:py-2 short:flex short:px-1 short:py-2" aria-label={`${shopName} · ${AREA_NAME[area]}`}>
+      <aside className="no-print sticky top-0 z-30 hidden h-dvh flex-col items-center overflow-y-auto border-r border-line bg-rail px-2 py-4 text-ink lg:flex topnav:!hidden lowh:py-2 short:flex short:px-1 short:py-2" aria-label={`${shopName} · ${AREA_NAME[area]}`}>
         <div className="mb-4 flex w-full flex-col items-center gap-1 text-center lowh:mb-2 short:mb-2 short:max-lg:hidden">
           <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-brand text-onbrand" aria-hidden="true">{badge}</span>
           <span className="whitespace-nowrap text-[0.75rem] font-bold leading-[1.45] short:max-lg:sr-only">{AREA_SHORT[area]}</span>
