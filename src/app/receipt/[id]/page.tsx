@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { bahtFixed } from "@/lib/money";
-import { dateTime } from "@/lib/time";
+import { baht } from "@/lib/money";
+import { clock, shortDay } from "@/lib/time";
 import { prisma } from "@/server/db";
 import { requireRole } from "@/server/session";
 import { getShop } from "@/server/shop";
@@ -25,6 +25,8 @@ export default async function ReceiptPage({ params, searchParams }: { params: Pr
   ]);
   if (!order || order.status !== "PAID") notFound();
 
+  const paid = order.paidAt ?? order.createdAt;
+  const when = `${shortDay(new Date(paid.getTime() + 7 * 3600_000).toISOString().slice(0, 10))} ${clock(paid)}`;
   const hasService = (order.serviceAmount ?? 0) > 0;
 
   return (
@@ -33,46 +35,41 @@ export default async function ReceiptPage({ params, searchParams }: { params: Pr
       <style>{"@page{size:80mm auto;margin:0}"}</style>
       {/* 80 mm thermal paper: literal black on white, never themed */}
       <article className="num mx-auto w-[21.25rem] max-w-full rounded-md bg-[#fffdf8] px-[22px] py-6 text-sm leading-[1.6] text-[#2b211a] shadow-[0_8px_30px_-10px_rgb(0_0_0/.35)] print:w-[72mm] print:max-w-none print:rounded-none print:bg-white print:px-3 print:py-4 print:text-[12.5px] print:leading-[1.5] print:text-black print:shadow-none">
-        <h1 className="text-center text-[17px] font-bold" style={{ fontFamily: "var(--font-display)" }}>{shop.name}</h1>
-        <hr className="my-2 border-t-[1.5px] border-dashed border-[#c9bba6] print:border-black" />
-        <div className="flex justify-between"><span>เลขที่ #{order.no}</span><span>{order.table?.name ?? order.booth?.name ?? (order.type === "TAKEAWAY" ? "กลับบ้าน" : "")}</span></div>
+        <div className="text-center">
+          <h1 className="text-[17px] font-bold">{shop.name}</h1>
+          {(order.table?.name || order.booth?.name || order.type === "TAKEAWAY") && <div className="text-[13px]">{order.booth ? `บูธ ${order.booth.name}` : order.table?.name ?? "กลับบ้าน"}</div>}
+          <div className="text-[13px]">ใบเสร็จ เลขที่ {String(order.no).padStart(4, "0")} · {when}</div>
+        </div>
         {order.booth && order.queueNo != null && (
-          <p className="my-1 text-center text-[11px]">
-            คิวของคุณ <span className="block text-[34px] font-bold leading-none" style={{ fontFamily: "var(--font-display)" }}>{order.booth.prefix}{order.queueNo}</span>
-          </p>
+          <div className="mt-3 text-center">
+            <div className="text-[13px]">คิวของคุณ</div>
+            <div className="text-[44px] font-bold leading-[1.1]">{order.booth.prefix}{order.queueNo}</div>
+          </div>
         )}
-        <div>{dateTime(order.paidAt ?? order.createdAt)}</div>
-        <hr className="my-2 border-t-[1.5px] border-dashed border-[#c9bba6] print:border-black" />
-
-        <table className="w-full">
-          <tbody>
-            {order.items.map((it) => (
-              <tr key={it.id} className="align-top">
-                <td className="whitespace-nowrap pr-2">{it.qty}×</td>
-                <td className="w-full pr-1">{it.name}{it.note ? <span className="block text-[11px]">- {it.note}</span> : null}</td>
-                <td className="text-right whitespace-nowrap">{bahtFixed(it.price * it.qty)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        <hr className="my-2 border-t-[1.5px] border-dashed border-[#c9bba6] print:border-black" />
-
+        <Rule />
+        {order.items.map((it) => (
+          <div key={it.id} className="flex justify-between gap-3">
+            <span className="min-w-0">{it.qty} × {it.name}{it.note ? <span className="block text-[12px] opacity-75">- {it.note}</span> : null}</span>
+            <span className="whitespace-nowrap">฿{baht(it.price * it.qty)}</span>
+          </div>
+        ))}
+        <Rule />
         <Line label="รวม" value={order.subtotal ?? 0} />
         {(order.discount ?? 0) > 0 && <Line label="ส่วนลด" value={-(order.discount ?? 0)} />}
         {hasService && <Line label={`ค่าบริการ ${(order.serviceBp ?? 0) / 100}%`} value={order.serviceAmount ?? 0} />}
-        <div className="mt-1 flex justify-between border-y border-black py-1 text-[16px] font-bold">
-          <span>ยอดสุทธิ</span><span>{bahtFixed(order.total ?? 0)}</span>
-        </div>
-
-        <div className="mt-2">
-          {order.payments.length > 1 ? (
-            order.payments.map((p) => <Line key={p.id} label={`ชำระโดย ${METHOD[p.method]}`} value={p.received} />)
-          ) : (
-            <Line label={`ชำระโดย ${order.payMethod ? METHOD[order.payMethod] : ""}`} value={order.received ?? order.total ?? 0} />
-          )}
-          {(order.change ?? 0) > 0 && (order.payMethod === "CASH" || order.payments.length > 1) && <Line label="เงินทอน" value={order.change ?? 0} />}
-        </div>
-        {shop.receiptFooter && (<><hr className="my-2 border-t-[1.5px] border-dashed border-[#c9bba6] print:border-black" /><p className="text-center">{shop.receiptFooter}</p></>)}
+        <div className="flex justify-between text-[16px] font-bold print:text-[15px]"><span>ยอดสุทธิ</span><span className="whitespace-nowrap">฿{baht(order.total ?? 0)}</span></div>
+        <Rule />
+        {order.payments.length > 1 ? (
+          order.payments.map((p) => <Line key={p.id} label={`ชำระโดย ${METHOD[p.method]}`} value={p.received} />)
+        ) : (
+          <>
+            <div className="flex justify-between"><span>ชำระโดย</span><span>{order.payMethod ? METHOD[order.payMethod] : ""}</span></div>
+            <Line label="รับมา" value={order.received ?? order.total ?? 0} />
+          </>
+        )}
+        {(order.change ?? 0) > 0 && (order.payMethod === "CASH" || order.payments.length > 1) && <Line label="เงินทอน" value={order.change ?? 0} />}
+        <Rule />
+        <p className="text-center text-[13px]">{shop.receiptFooter || "ขอบคุณที่อุดหนุน"}</p>
       </article>
       <div className="no-print mx-auto flex max-w-[22rem] justify-center gap-3">
         <PrintButton auto={print === "1"} />
@@ -82,11 +79,15 @@ export default async function ReceiptPage({ params, searchParams }: { params: Pr
   );
 }
 
+function Rule() {
+  return <hr className="my-2.5 border-0 border-t-[1.5px] border-dashed border-[#c9bba6] print:border-black" />;
+}
+
 function Line({ label, value }: { label: string; value: number }) {
   return (
     <div className="flex justify-between">
       <span>{label}</span>
-      <span>{value < 0 ? "-" : ""}{bahtFixed(Math.abs(value))}</span>
+      <span className="whitespace-nowrap">{value < 0 ? "−" : ""}฿{baht(Math.abs(value))}</span>
     </div>
   );
 }
