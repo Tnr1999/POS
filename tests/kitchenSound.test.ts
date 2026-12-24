@@ -18,3 +18,14 @@ describe("kitchen voice", () => {
     expect(readSound(null)).toBe(false);
   });
 });
+
+import { readStation } from "@/lib/kitchenSound";
+describe("remembered tab", () => {
+  it("only a real tab is restored, anything else is ALL", () => {
+    expect(readStation("BAR")).toBe("BAR");
+    expect(readStation("KITCHEN")).toBe("KITCHEN");
+    expect(readStation("ALL")).toBe("ALL");
+    expect(readStation(null)).toBe("ALL");
+    expect(readStation("x")).toBe("ALL");
+  });
+});

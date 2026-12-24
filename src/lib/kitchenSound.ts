@@ -18,5 +18,8 @@ export function kindsFor(fresh: { station: Station }[], tab: StationFilter): Sta
   return (["KITCHEN", "BAR"] as const).filter((k) => (tab === "ALL" || tab === k) && fresh.some((i) => i.station === k));
 }
 
+export const STATION_KEY = "pos-kitchen-station";
+export const readStation = (raw: string | null): StationFilter => (raw === "KITCHEN" || raw === "BAR" ? raw : "ALL");
+
 export const SOUND_KEY = "pos-kitchen-sound";
 export const readSound = (raw: string | null) => raw === "1";

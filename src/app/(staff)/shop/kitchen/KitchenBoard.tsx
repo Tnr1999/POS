@@ -7,7 +7,7 @@ import { EmptyState, PageContainer } from "@/components/ui";
 import { useToast } from "@/components/Toast";
 import { IconClock } from "@/components/icons";
 import { ageMinutes, ageText } from "@/lib/time";
-import { kindsFor, SAY, SAY_EN, readSound, SOUND_KEY, type Station } from "@/lib/kitchenSound";
+import { kindsFor, SAY, SAY_EN, readSound, readStation, SOUND_KEY, STATION_KEY, type Station } from "@/lib/kitchenSound";
 import { useLive } from "@/lib/useLive";
 import { useNow } from "@/lib/useNow";
 import type { KitchenData, KitchenItem } from "@/server/live";
@@ -17,9 +17,22 @@ type Initial = KitchenData & { v: string };
 const LATE_AFTER_MIN = 15;
 
 /** Two short tones; WebAudio so there is no file to load on a bad connection. */
+let sharedCtx: AudioContext | null = null;
+/** One audio context for the whole page (iPhone allows it to start only after a tap, and it must be resumed before playing). */
+function audio(): AudioContext | null {
+  try { sharedCtx ??= new AudioContext(); return sharedCtx; } catch { return null; }
+}
+/** Call from inside a tap or key press: wakes the sound (chime) and the voice (speech) for the rest of this page. */
+function wake() {
+  try { void audio()?.resume(); } catch { /* ignore */ }
+  try { const s = window.speechSynthesis; if (s) { s.getVoices(); const u = new SpeechSynthesisUtterance(""); u.volume = 0; s.speak(u); } } catch { /* ignore */ }
+}
+
 function chime() {
   try {
-    const ctx = new AudioContext();
+    const ctx = audio();
+    if (!ctx) return;
+    void ctx.resume();
     [660, 880].forEach((freq, i) => {
       const o = ctx.createOscillator();
       const g = ctx.createGain();
@@ -31,7 +44,6 @@ function chime() {
       o.start(ctx.currentTime + i * 0.16);
       o.stop(ctx.currentTime + i * 0.16 + 0.16);
     });
-    setTimeout(() => ctx.close(), 800);
   } catch {
     /* no audio available - the visual cue is enough */
   }
@@ -50,7 +62,7 @@ function say(kinds: Station[]) {
       const u = new SpeechSynthesisUtterance(thai ? SAY[k] : SAY_EN[k]);
       u.lang = thai ? "th-TH" : "en-US";
       const v = thai ?? en; if (v) u.voice = v;
-      if (i === 0) u.onerror = () => chime();
+      if (i === 0) u.onerror = (e) => { if (e.error !== "interrupted" && e.error !== "canceled") chime(); }; // our own cancel() between phrases is not a failure
       synth.speak(u);
     });
   } catch { chime(); }
@@ -68,13 +80,13 @@ export function KitchenBoard({ initial }: { initial: Initial }) {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- reading the saved choice after hydration (localStorage does not exist on the server)
     setSoundState(on);
     if (!on) return;
-    const active = (navigator as Navigator & { userActivation?: { hasBeenActive: boolean } }).userActivation?.hasBeenActive;
-    if (active) return;
+    // Every fresh page load starts silent on iPhone, whatever happened before: wake both sound and voice on the first finished tap or key.
     setUnlocked(false);
-    const go = () => { setUnlocked(true); try { window.speechSynthesis?.speak(new SpeechSynthesisUtterance("")); } catch { /* ignore */ } };
-    window.addEventListener("pointerdown", go, { once: true });
+    try { window.speechSynthesis?.getVoices(); } catch { /* ignore */ }
+    const go = () => { wake(); setUnlocked(true); };
+    window.addEventListener("pointerup", go, { once: true });
     window.addEventListener("keydown", go, { once: true });
-    return () => { window.removeEventListener("pointerdown", go); window.removeEventListener("keydown", go); };
+    return () => { window.removeEventListener("pointerup", go); window.removeEventListener("keydown", go); };
   }, []);
   const stationRef = useRef<"ALL" | "KITCHEN" | "BAR">("ALL");
   const [busy, setBusy] = useState<Set<string>>(new Set());
@@ -99,7 +111,13 @@ export function KitchenBoard({ initial }: { initial: Initial }) {
   }, [data.items, sound]);
 
   // The kitchen's job ends at "ทำเสร็จ": finished dishes leave this screen and wait on the waiter's page (บิล/โต๊ะ).
-  const [station, setStation] = useState<"ALL" | "KITCHEN" | "BAR">("ALL");
+  const [station, setStationState] = useState<"ALL" | "KITCHEN" | "BAR">("ALL");
+  const setStation = (k: "ALL" | "KITCHEN" | "BAR") => { setStationState(k); try { localStorage.setItem(STATION_KEY, k); } catch { /* private mode */ } };
+  useEffect(() => {
+    let k: "ALL" | "KITCHEN" | "BAR" = "ALL"; try { k = readStation(localStorage.getItem(STATION_KEY)); } catch { /* ignore */ }
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- restoring the saved tab after hydration (localStorage does not exist on the server)
+    setStationState(k);
+  }, []);
   useEffect(() => { stationRef.current = station; }, [station]);
   const mine = useMemo(() => data.items.filter((i) => i.status !== "READY" && (station === "ALL" || i.station === station)), [data.items, station]);
   /** One ticket per order, oldest dish first; each dish has one done button. */
@@ -155,7 +173,7 @@ export function KitchenBoard({ initial }: { initial: Initial }) {
           </div>
           <p className="hidden text-sm text-ink-soft xl:block">เรียงเก่าสุดก่อน แตะ เสร็จ แล้วจานส่งไปที่เด็กเสิร์ฟ</p>
           <span className="mr-auto max-sm:hidden" />
-          <button className={`btn shrink-0 max-sm:!px-3 ${sound ? "btn-brand" : ""}`} onClick={() => { const on = !sound; setSound(on); setUnlocked(true); if (on) say([station === "BAR" ? "BAR" : "KITCHEN"]); else window.speechSynthesis?.cancel(); }} aria-pressed={sound} aria-label={`เสียงเตือน ${sound ? "เปิด" : "ปิด"}`}>
+          <button className={`btn shrink-0 max-sm:!px-3 ${sound ? "btn-brand" : ""}`} onClick={() => { const on = !sound; setSound(on); setUnlocked(true); if (on) wake(); if (on) say([station === "BAR" ? "BAR" : "KITCHEN"]); else window.speechSynthesis?.cancel(); }} aria-pressed={sound} aria-label={`เสียงเตือน ${sound ? "เปิด" : "ปิด"}`}>
             {sound ? <IconSound width={20} height={20} /> : <IconSoundOff width={20} height={20} />}
             <span className="max-sm:hidden">เสียงเตือน {sound ? "เปิด" : "ปิด"}</span><span className="sm:hidden">{sound ? "เปิด" : "ปิด"}</span>
           </button>
