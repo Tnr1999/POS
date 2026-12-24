@@ -64,14 +64,32 @@ class Doc {
   end() { this.raw(0x1b, 0x61, 0, 0x1b, 0x64, this.o.feed); return new Uint8Array(this.b); }
 }
 
-/** The logo as one GS v 0 raster block, centred with ESC a 1 and back to left. Null when the logo cannot be read. */
-export function logoPart(): Uint8Array | null {
+/** The logo as GS v 0 raster blocks of `band` rows each (one block when band >= 176), centred with ESC a 1 and back to left at the end. Null when the logo cannot be read. */
+export function logoBands(band = LOGO_H): Uint8Array[] | null {
   const px = logoBytes();
   if (!px) return null;
-  const head = [0x1b, 0x40, 0x1b, 0x61, 1, 0x1d, 0x76, 0x30, 0, (LOGO_W / 8) & 255, 0, LOGO_H & 255, LOGO_H >> 8], tail = [0x1b, 0x61, 0];
-  const out = new Uint8Array(head.length + px.length + tail.length);
-  out.set(head); out.set(px, head.length); out.set(tail, head.length + px.length);
+  const rowB = LOGO_W / 8, out: Uint8Array[] = [];
+  for (let y = 0; y < LOGO_H; y += band) {
+    const n = Math.min(band, LOGO_H - y), first = y === 0, last = y + n >= LOGO_H;
+    const head = [...(first ? [0x1b, 0x40, 0x1b, 0x61, 1] : []), 0x1d, 0x76, 0x30, 0, rowB & 255, 0, n & 255, n >> 8], data = px.subarray(y * rowB, (y + n) * rowB), tail = last ? [0x1b, 0x61, 0] : [];
+    const u = new Uint8Array(head.length + data.length + tail.length);
+    u.set(head); u.set(data, head.length); u.set(tail, head.length + data.length);
+    out.push(u);
+  }
   return out;
+}
+
+/** The whole logo in one block (what the booth bill sends). */
+export function logoPart(): Uint8Array | null {
+  const b = logoBands();
+  return b ? b[0] : null;
+}
+
+/** A very short test (logo + one line, a little paper): the logo bands and the text apart, so each can be sent with its own pacing. */
+export function logoTestParts(o: TextOpts, band: number): { bands: Uint8Array[]; text: Uint8Array } {
+  const d = new Doc(o);
+  d.out("ทดสอบโลโก้", { a: 1, bold: true });
+  return { bands: logoBands(band) ?? [], text: d.end() };
 }
 
 /** Logo block (if wanted and readable) and the text of a booth bill, apart: a logo that fails to send must not stop the text. */

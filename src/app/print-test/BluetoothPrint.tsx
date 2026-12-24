@@ -2,11 +2,18 @@
 
 import { useState, useSyncExternalStore } from "react";
 import { renderBoothReceipt } from "@/lib/print/booth/render";
-import { boothTextJob, thaiTestJob } from "@/lib/print/booth/text";
+import { boothTextJob, logoTestParts, thaiTestJob } from "@/lib/print/booth/text";
 import { bitmapFromPng, escposJob } from "@/lib/print/escpos";
 import type { Length } from "@/lib/print/sample";
 
 import { StepError, btConnect, btInfo, btQueue, btSupported, btWrite, saveSend } from "@/lib/print/bluetooth";
+
+/** Pacing of the short logo test: how big and how fast, with or without waiting for the printer's answer. */
+const PRESET = {
+  fast: { label: "เร็ว", chunk: 100, delay: 5, noResp: true, band: 176 },
+  mid: { label: "กลาง", chunk: 100, delay: 20, noResp: true, band: 64 },
+  slow: { label: "ช้า (รอตอบ)", chunk: 60, delay: 40, noResp: false, band: 32 },
+} as const;
 
 export function BluetoothPrint() {
   const supported = useSyncExternalStore(() => () => {}, () => btSupported(), () => null); // null while the server draws it
@@ -14,12 +21,13 @@ export function BluetoothPrint() {
   const [chunk, setChunk] = useState(100);
   const [delay, setDelay] = useState(20);
   const [band, setBand] = useState(64);
-  const [feed, setFeed] = useState(4);
+  const [feed, setFeed] = useState(3);
   const [noResp, setNoResp] = useState(true);
-  const [mode, setMode] = useState<"image" | "text" | "test">("image");
+  const [mode, setMode] = useState<"image" | "text" | "test" | "logotest">("image");
   const [codePage, setCodePage] = useState(30);
   const [marksCol, setMarksCol] = useState(false);
   const [logo, setLogo] = useState(true);
+  const [speed, setSpeed] = useState<"fast" | "mid" | "slow">("mid");
   const [times, setTimes] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [step, setStep] = useState("");
@@ -37,15 +45,28 @@ export function BluetoothPrint() {
       let job: Uint8Array;
       try {
         const to = { codePage, marksTakeColumn: marksCol, feed, logo };
-        job = mode === "text" ? boothTextJob(len, to) : mode === "test" ? thaiTestJob(to) : escposJob(await bitmapFromPng(await renderBoothReceipt(len)), { band, feed });
+        if (mode === "logotest") { const lp = logoTestParts(to, PRESET[speed].band); job = new Uint8Array(lp.bands.reduce((n, x) => n + x.length, lp.text.length)); }
+        else job = mode === "text" ? boothTextJob(len, to) : mode === "test" ? thaiTestJob(to) : escposJob(await bitmapFromPng(await renderBoothReceipt(len)), { band, feed });
       } catch (e) { throw new StepError(mode === "image" ? "วาดบิลเป็นรูป" : "สร้างข้อมูลตัวหนังสือ", e); }
       const send = { chunk, delay, noResp };
-      const w = await btQueue(async () => { const c = await btConnect(choose, (x) => setStep(x)); setDevName(btInfo().name); setFound(btInfo().found); return btWrite(c, job, send, (x) => setStep(x)); });
-      saveSend({ ...send, codePage, marksCol, feed });
+      const w = await btQueue(async () => {
+        const c = await btConnect(choose, (x) => setStep(x)); setDevName(btInfo().name); setFound(btInfo().found);
+        if (mode !== "logotest") return btWrite(c, job, send, (x) => setStep(x));
+        // short logo test: the logo in bands with a pause between them, then one line of text; says which band/chunk failed
+        const pr = PRESET[speed], lp = logoTestParts({ codePage, marksTakeColumn: marksCol, feed, logo: true }, pr.band);
+        let chunks = 0, bytes = 0, how = "";
+        for (let i = 0; i < lp.bands.length; i++) {
+          try { const x = await btWrite(c, lp.bands[i], pr, (t) => setStep(`โลโก้ แถบ ${i + 1}/${lp.bands.length} · ${t}`)); chunks += x.chunks; bytes += x.bytes; how = x.mode; } catch (e) { throw new StepError(`โลโก้ แถบที่ ${i + 1} จาก ${lp.bands.length} — ${e instanceof StepError ? e.step : "ส่งข้อมูล"}`, e); }
+          await new Promise((ok) => setTimeout(ok, pr.delay * 3));
+        }
+        const x = await btWrite(c, lp.text, pr, (t) => setStep(`ข้อความ · ${t}`));
+        return { chunks: chunks + x.chunks, bytes: bytes + x.bytes, mode: how || x.mode };
+      });
+      if (mode !== "logotest") saveSend({ ...send, codePage, marksCol, feed });
       setStep("");
       const secs = ((performance.now() - t0) / 1000).toFixed(1);
-      setTimes((t) => ({ ...t, [`${mode === "image" ? "รูป" : mode === "text" ? (logo ? "ตัวหนังสือ+โลโก้" : "ตัวหนังสือ ไม่มีโลโก้") : "ใบทดสอบไทย"}${mode === "test" ? "" : ` · บิล${len === "short" ? "สั้น" : "ยาว"}`}`]: `${job.length.toLocaleString()} ไบต์ · ${secs} วินาที` }));
-      setResult(`ส่งครบ ${w.chunks} ก้อน (${w.bytes.toLocaleString()} ไบต์) ใช้เวลา ${((performance.now() - t0) / 1000).toFixed(1)} วินาที · ${w.mode} · ก้อนละ ${chunk} ไบต์ · หน่วง ${delay} มิลลิวินาที`);
+      setTimes((t) => ({ ...t, [`${mode === "image" ? "รูป" : mode === "text" ? (logo ? "ตัวหนังสือ+โลโก้" : "ตัวหนังสือ ไม่มีโลโก้") : mode === "logotest" ? `โลโก้ทดสอบ ${PRESET[speed].label}` : "ใบทดสอบไทย"}${mode === "test" || mode === "logotest" ? "" : ` · บิล${len === "short" ? "สั้น" : "ยาว"}`}`]: `${job.length.toLocaleString()} ไบต์ · ${secs} วินาที` }));
+      setResult(`ส่งครบ ${w.chunks} ก้อน (${w.bytes.toLocaleString()} ไบต์) ใช้เวลา ${((performance.now() - t0) / 1000).toFixed(1)} วินาที · ${w.mode} · ก้อนละ ${mode === "logotest" ? PRESET[speed].chunk : chunk} ไบต์ · หน่วง ${mode === "logotest" ? PRESET[speed].delay : delay} มิลลิวินาที`);
     } catch (e) {
       const se = e instanceof StepError ? e : new StepError("ไม่ทราบ", e);
       setErr(`พลาดตอน: ${se.step} — ${se.message}`);
@@ -64,8 +85,13 @@ export function BluetoothPrint() {
       )}
       <div className="mt-4 grid grid-cols-2 gap-3">
         <label className="col-span-2 text-sm font-semibold">แบบที่ส่ง
-          <select className={sel} value={mode} onChange={(e) => setMode(e.target.value as typeof mode)}><option value="image">รูป (GS v 0)</option><option value="text">ตัวหนังสือ ESC/POS (เร็ว)</option><option value="test">ใบทดสอบสระ/วรรณยุกต์ (ตัวหนังสือ)</option></select>
+          <select className={sel} value={mode} onChange={(e) => setMode(e.target.value as typeof mode)}><option value="image">รูป (GS v 0)</option><option value="text">ตัวหนังสือ ESC/POS (เร็ว)</option><option value="test">ใบทดสอบสระ/วรรณยุกต์ (ตัวหนังสือ)</option><option value="logotest">ใบทดสอบสั้น: โลโก้ + 1 บรรทัด (ประหยัดกระดาษ)</option></select>
         </label>
+        {mode === "logotest" && (
+          <label className="col-span-2 text-sm font-semibold">ความเร็วที่ส่ง (ใช้แทนค่าก้อน/หน่วงด้านล่าง)
+            <select className={sel} value={speed} onChange={(e) => setSpeed(e.target.value as typeof speed)}>{(Object.keys(PRESET) as (keyof typeof PRESET)[]).map((k) => <option key={k} value={k}>{PRESET[k].label} · ก้อน {PRESET[k].chunk} ไบต์ · หน่วง {PRESET[k].delay} มิลลิวินาที · แถบละ {PRESET[k].band} แถว{PRESET[k].noResp ? "" : " · รอตอบ"}</option>)}</select>
+          </label>
+        )}
         {mode !== "image" && <>
           <label className="text-sm font-semibold">code page (ESC t n)
             <select className={sel} value={codePage} onChange={(e) => setCodePage(Number(e.target.value))}>{[[30, "30 = PC874 ไทย"], [20, "20"], [21, "21"], [26, "26"], [255, "255"], [-1, "ไม่ส่งคำสั่ง"]].map(([n, l]) => <option key={n} value={n}>{l}</option>)}</select>
@@ -77,7 +103,7 @@ export function BluetoothPrint() {
           <select className={sel} value={len} onChange={(e) => setLen(e.target.value as Length)}><option value="short">สั้น</option><option value="long">ยาว</option></select>
         </label>
         <label className="text-sm font-semibold">เลื่อนกระดาษท้ายบิล
-          <select className={sel} value={feed} onChange={(e) => setFeed(Number(e.target.value))}>{[2, 3, 4, 6, 8, 12].map((n) => <option key={n} value={n}>{n} บรรทัด</option>)}</select>
+          <select className={sel} value={feed} onChange={(e) => setFeed(Number(e.target.value))}>{[1, 2, 3, 4, 6, 8, 12].map((n) => <option key={n} value={n}>{n} บรรทัด</option>)}</select>
         </label>
         <label className="text-sm font-semibold">ขนาดก้อนที่ส่ง
           <select className={sel} value={chunk} onChange={(e) => setChunk(Number(e.target.value))}>{[20, 60, 100, 180, 244, 512].map((n) => <option key={n} value={n}>{n} ไบต์</option>)}</select>

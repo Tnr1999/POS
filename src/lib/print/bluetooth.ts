@@ -22,7 +22,7 @@ export const DEFAULT_SEND: SendSettings = { chunk: 100, delay: 20, noResp: true 
 const KEY = "pos-bt-settings";
 /** What the test page last used and worked with: the booth uses the same. */
 export function savedSend(): SendSettings & { codePage: number; marksCol: boolean; feed: number } {
-  try { return { ...DEFAULT_SEND, codePage: 30, marksCol: false, feed: 4, ...JSON.parse(localStorage.getItem(KEY) ?? "{}") }; } catch { return { ...DEFAULT_SEND, codePage: 30, marksCol: false, feed: 4 }; }
+  try { return { ...DEFAULT_SEND, codePage: 30, marksCol: false, feed: 3, ...JSON.parse(localStorage.getItem(KEY) ?? "{}") }; } catch { return { ...DEFAULT_SEND, codePage: 30, marksCol: false, feed: 3 }; }
 }
 export function saveSend(s: object) { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* private mode */ } }
 
