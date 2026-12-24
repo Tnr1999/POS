@@ -27,6 +27,8 @@ export function savedSend(): SendSettings & { codePage: number; marksCol: boolea
 export function saveSend(s: object) { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* private mode */ } }
 
 const st: { dev: Dev | null; ch: Char | null; name: string; found: string[] } = { dev: null, ch: null, name: "", found: [] };
+/** Still connected to the printer? (false after it dropped the link) */
+export const btConnected = () => !!st.dev?.gatt?.connected;
 export const btInfo = () => ({ name: st.name, found: st.found, known: !!st.dev });
 const short = (u: string) => (u.endsWith("-0000-1000-8000-00805f9b34fb") ? u.slice(4, 8) : u);
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));

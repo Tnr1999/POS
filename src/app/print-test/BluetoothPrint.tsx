@@ -6,7 +6,7 @@ import { boothTextJob, logoTestParts, thaiTestJob } from "@/lib/print/booth/text
 import { bitmapFromPng, escposJob } from "@/lib/print/escpos";
 import type { Length } from "@/lib/print/sample";
 
-import { StepError, btConnect, btInfo, btQueue, btSupported, btWrite, saveSend } from "@/lib/print/bluetooth";
+import { StepError, btConnect, btConnected, btInfo, btQueue, btSupported, btWrite, saveSend } from "@/lib/print/bluetooth";
 
 /** Pacing of the short logo test: how big and how fast, with or without waiting for the printer's answer. */
 const PRESET = {
@@ -27,6 +27,8 @@ export function BluetoothPrint() {
   const [codePage, setCodePage] = useState(30);
   const [marksCol, setMarksCol] = useState(false);
   const [logo, setLogo] = useState(true);
+  const [logoFull, setLogoFull] = useState(true);
+  const [logoOnly, setLogoOnly] = useState(false);
   const [speed, setSpeed] = useState<"fast" | "mid" | "slow">("mid");
   const [times, setTimes] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
@@ -45,27 +47,42 @@ export function BluetoothPrint() {
       let job: Uint8Array;
       try {
         const to = { codePage, marksTakeColumn: marksCol, feed, logo };
-        if (mode === "logotest") { const lp = logoTestParts(to, PRESET[speed].band); job = new Uint8Array(lp.bands.reduce((n, x) => n + x.length, lp.text.length)); }
+        if (mode === "logotest") { const lp = logoTestParts(to, PRESET[speed].band, logoFull, !logoOnly); job = new Uint8Array(lp.bands.reduce((n, x) => n + x.length, lp.text?.length ?? 0)); }
         else job = mode === "text" ? boothTextJob(len, to) : mode === "test" ? thaiTestJob(to) : escposJob(await bitmapFromPng(await renderBoothReceipt(len)), { band, feed });
       } catch (e) { throw new StepError(mode === "image" ? "วาดบิลเป็นรูป" : "สร้างข้อมูลตัวหนังสือ", e); }
       const send = { chunk, delay, noResp };
       const w = await btQueue(async () => {
         const c = await btConnect(choose, (x) => setStep(x)); setDevName(btInfo().name); setFound(btInfo().found);
         if (mode !== "logotest") return btWrite(c, job, send, (x) => setStep(x));
-        // short logo test: the logo in bands with a pause between them, then one line of text; says which band/chunk failed
-        const pr = PRESET[speed], lp = logoTestParts({ codePage, marksTakeColumn: marksCol, feed, logo: true }, pr.band);
-        let chunks = 0, bytes = 0, how = "";
-        for (let i = 0; i < lp.bands.length; i++) {
-          try { const x = await btWrite(c, lp.bands[i], pr, (t) => setStep(`โลโก้ แถบ ${i + 1}/${lp.bands.length} · ${t}`)); chunks += x.chunks; bytes += x.bytes; how = x.mode; } catch (e) { throw new StepError(`โลโก้ แถบที่ ${i + 1} จาก ${lp.bands.length} — ${e instanceof StepError ? e.step : "ส่งข้อมูล"}`, e); }
-          await new Promise((ok) => setTimeout(ok, pr.delay * 3));
+        // short logo test: full width = one continuous stream exactly like image mode; narrow = bands with pauses (the old way)
+        const pr = PRESET[speed], lp = logoTestParts({ codePage, marksTakeColumn: marksCol, feed, logo: true }, pr.band, logoFull, !logoOnly);
+        const where = (e: unknown, ranges: { name: string; from: number; to: number }[]) => {
+          const m = e instanceof StepError ? /ก้อนที่ (\d+)/.exec(e.step) : null;
+          const at = m ? (Number(m[1]) - 1) * pr.chunk : -1, hit = ranges.find((x) => at >= x.from && at < x.to);
+          return new StepError(`${hit ? hit.name : "ส่งข้อมูล"}${e instanceof StepError ? ` — ${e.step}` : ""}`, e);
+        };
+        let chunks = 0, bytes = 0, how = "", off = 0;
+        const ranges = [...lp.bands.map((x, i) => { const r0 = { name: `โลโก้ แถบที่ ${i + 1} จาก ${lp.bands.length}`, from: off, to: off + x.length }; off += x.length; return r0; }), ...(lp.text ? [{ name: "ข้อความ", from: off, to: off + lp.text.length }] : [])];
+        if (logoFull) {
+          const all = new Uint8Array(off + (lp.text?.length ?? 0)); let p0 = 0;
+          for (const x of [...lp.bands, ...(lp.text ? [lp.text] : [])]) { all.set(x, p0); p0 += x.length; }
+          try { const x = await btWrite(c, all, pr, (t) => setStep(t)); chunks = x.chunks; bytes = x.bytes; how = x.mode; } catch (e) { throw where(e, ranges); }
+        } else {
+          for (let i = 0; i < lp.bands.length; i++) {
+            try { const x = await btWrite(c, lp.bands[i], pr, (t) => setStep(`โลโก้ แถบ ${i + 1}/${lp.bands.length} · ${t}`)); chunks += x.chunks; bytes += x.bytes; how = x.mode; } catch (e) { throw new StepError(`โลโก้ แถบที่ ${i + 1} จาก ${lp.bands.length} — ${e instanceof StepError ? e.step : "ส่งข้อมูล"}`, e); }
+            await new Promise((ok) => setTimeout(ok, pr.delay * 3));
+          }
+          if (lp.text) { const x = await btWrite(c, lp.text, pr, (t) => setStep(`ข้อความ · ${t}`)); chunks += x.chunks; bytes += x.bytes; how = how || x.mode; }
         }
-        const x = await btWrite(c, lp.text, pr, (t) => setStep(`ข้อความ · ${t}`));
-        return { chunks: chunks + x.chunks, bytes: bytes + x.bytes, mode: how || x.mode };
+        setStep("รอดูว่าเครื่องตัดการเชื่อมต่อไหม");
+        await new Promise((ok) => setTimeout(ok, 1500));
+        if (!btConnected()) throw new StepError("หลังส่งครบแล้ว (เครื่องตัดการเชื่อมต่อหลังได้รับข้อมูลครบ)", "ส่งครบ " + chunks + " ก้อนแล้วแต่ลิงก์บลูทูธหลุดเอง");
+        return { chunks, bytes, mode: how };
       });
       if (mode !== "logotest") saveSend({ ...send, codePage, marksCol, feed });
       setStep("");
       const secs = ((performance.now() - t0) / 1000).toFixed(1);
-      setTimes((t) => ({ ...t, [`${mode === "image" ? "รูป" : mode === "text" ? (logo ? "ตัวหนังสือ+โลโก้" : "ตัวหนังสือ ไม่มีโลโก้") : mode === "logotest" ? `โลโก้ทดสอบ ${PRESET[speed].label}` : "ใบทดสอบไทย"}${mode === "test" || mode === "logotest" ? "" : ` · บิล${len === "short" ? "สั้น" : "ยาว"}`}`]: `${job.length.toLocaleString()} ไบต์ · ${secs} วินาที` }));
+      setTimes((t) => ({ ...t, [`${mode === "image" ? "รูป" : mode === "text" ? (logo ? "ตัวหนังสือ+โลโก้" : "ตัวหนังสือ ไม่มีโลโก้") : mode === "logotest" ? `โลโก้ทดสอบ ${logoFull ? "เต็มกว้าง" : "แคบ"}${logoOnly ? " ไม่มีข้อความ" : ""} ${PRESET[speed].label}` : "ใบทดสอบไทย"}${mode === "test" || mode === "logotest" ? "" : ` · บิล${len === "short" ? "สั้น" : "ยาว"}`}`]: `${job.length.toLocaleString()} ไบต์ · ${secs} วินาที` }));
       setResult(`ส่งครบ ${w.chunks} ก้อน (${w.bytes.toLocaleString()} ไบต์) ใช้เวลา ${((performance.now() - t0) / 1000).toFixed(1)} วินาที · ${w.mode} · ก้อนละ ${mode === "logotest" ? PRESET[speed].chunk : chunk} ไบต์ · หน่วง ${mode === "logotest" ? PRESET[speed].delay : delay} มิลลิวินาที`);
     } catch (e) {
       const se = e instanceof StepError ? e : new StepError("ไม่ทราบ", e);
@@ -87,6 +104,10 @@ export function BluetoothPrint() {
         <label className="col-span-2 text-sm font-semibold">แบบที่ส่ง
           <select className={sel} value={mode} onChange={(e) => setMode(e.target.value as typeof mode)}><option value="image">รูป (GS v 0)</option><option value="text">ตัวหนังสือ ESC/POS (เร็ว)</option><option value="test">ใบทดสอบสระ/วรรณยุกต์ (ตัวหนังสือ)</option><option value="logotest">ใบทดสอบสั้น: โลโก้ + 1 บรรทัด (ประหยัดกระดาษ)</option></select>
         </label>
+        {mode === "logotest" && <>
+          <label className="col-span-2 flex items-center gap-2 text-sm font-semibold"><input type="checkbox" className="h-5 w-5" checked={logoFull} onChange={(e) => setLogoFull(e.target.checked)} />เต็มความกว้าง 48 ไบต์ (เติมขอบขาว ไม่ใช้ ESC a ส่งต่อเนื่องเหมือนโหมดรูป)</label>
+          <label className="col-span-2 flex items-center gap-2 text-sm font-semibold"><input type="checkbox" className="h-5 w-5" checked={logoOnly} onChange={(e) => setLogoOnly(e.target.checked)} />ส่งโลโก้อย่างเดียว ไม่มีข้อความตามหลัง</label>
+        </>}
         {mode === "logotest" && (
           <label className="col-span-2 text-sm font-semibold">ความเร็วที่ส่ง (ใช้แทนค่าก้อน/หน่วงด้านล่าง)
             <select className={sel} value={speed} onChange={(e) => setSpeed(e.target.value as typeof speed)}>{(Object.keys(PRESET) as (keyof typeof PRESET)[]).map((k) => <option key={k} value={k}>{PRESET[k].label} · ก้อน {PRESET[k].chunk} ไบต์ · หน่วง {PRESET[k].delay} มิลลิวินาที · แถบละ {PRESET[k].band} แถว{PRESET[k].noResp ? "" : " · รอตอบ"}</option>)}</select>

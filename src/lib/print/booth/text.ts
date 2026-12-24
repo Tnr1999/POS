@@ -4,7 +4,7 @@ import { SAMPLE, type Length } from "../sample";
 import { LOGO_H, LOGO_W, logoBytes } from "./logo";
 
 export const COLS = 32;
-export type TextOpts = { codePage: number; marksTakeColumn: boolean; feed: number; /** the shop logo above the bill name (needs ~3.9 KB more) */ logo?: boolean };
+export type TextOpts = { codePage: number; marksTakeColumn: boolean; feed: number; /** leave out ESC @ at the start (the text follows a raster block that already reset the printer) */ noReset?: boolean; /** the shop logo above the bill name (needs ~3.9 KB more) */ logo?: boolean };
 
 /** Thai marks that sit above or below a letter: they add no width on the paper. */
 const MARK = /[\u0E31\u0E34-\u0E3A\u0E47-\u0E4E]/;
@@ -43,8 +43,8 @@ function fit(text: string, cols: number, marks: boolean): string[] {
 const SZ = (w: number, h: number) => ((w - 1) << 4) | (h - 1);
 
 class Doc {
-  b: number[] = [0x1b, 0x40];
-  constructor(public o: TextOpts) { if (o.codePage >= 0) this.b.push(0x1b, 0x74, o.codePage); this.b.push(0x1b, 0x32); } // ESC t n, default line spacing
+  b: number[] = [];
+  constructor(public o: TextOpts) { if (!o.noReset) this.b.push(0x1b, 0x40); if (o.codePage >= 0) this.b.push(0x1b, 0x74, o.codePage); this.b.push(0x1b, 0x32); } // ESC t n, default line spacing
   raw(...x: number[]) { this.b.push(...x); }
   /** One printed line; size and bold are put back to 1x1 plain at its end. `w` is the width multiplier the columns are counted with. */
   out(s: string, o: { a?: 0 | 1 | 2; w?: number; h?: number; bold?: boolean } = {}) {
@@ -79,6 +79,24 @@ export function logoBands(band = LOGO_H): Uint8Array[] | null {
   return out;
 }
 
+/**
+ * The logo padded with white to the full paper width (48 bytes a row), as image mode does: no ESC a, only ESC @ before the first band.
+ * Same commands, in the same order, as escposJob().
+ */
+export function logoBandsFull(band = LOGO_H): Uint8Array[] | null {
+  const px = logoBytes();
+  if (!px) return null;
+  const rowB = LOGO_W / 8, full = 48, left = (full - rowB) >> 1, out: Uint8Array[] = [];
+  for (let y = 0; y < LOGO_H; y += band) {
+    const n = Math.min(band, LOGO_H - y), head = [...(y === 0 ? [0x1b, 0x40] : []), 0x1d, 0x76, 0x30, 0, full, 0, n & 255, n >> 8];
+    const u = new Uint8Array(head.length + full * n);
+    u.set(head);
+    for (let r = 0; r < n; r++) u.set(px.subarray((y + r) * rowB, (y + r + 1) * rowB), head.length + r * full + left);
+    out.push(u);
+  }
+  return out;
+}
+
 /** The whole logo in one block (what the booth bill sends). */
 export function logoPart(): Uint8Array | null {
   const b = logoBands();
@@ -86,10 +104,10 @@ export function logoPart(): Uint8Array | null {
 }
 
 /** A very short test (logo + one line, a little paper): the logo bands and the text apart, so each can be sent with its own pacing. */
-export function logoTestParts(o: TextOpts, band: number): { bands: Uint8Array[]; text: Uint8Array } {
-  const d = new Doc(o);
+export function logoTestParts(o: TextOpts, band: number, full: boolean, textToo: boolean): { bands: Uint8Array[]; text: Uint8Array | null } {
+  const d = new Doc({ ...o, noReset: full });
   d.out("ทดสอบโลโก้", { a: 1, bold: true });
-  return { bands: logoBands(band) ?? [], text: d.end() };
+  return { bands: (full ? logoBandsFull(band) : logoBands(band)) ?? [], text: textToo ? d.end() : null };
 }
 
 /** Logo block (if wanted and readable) and the text of a booth bill, apart: a logo that fails to send must not stop the text. */

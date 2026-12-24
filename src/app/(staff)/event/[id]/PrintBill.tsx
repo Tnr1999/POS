@@ -78,7 +78,7 @@ export function PrintBill({ orderId, boothName, offline }: { orderId: string; bo
     setBt({ s: "busy", msg: "กำลังพิมพ์…" });
     const set = (v: { s: "idle" | "busy" | "sent" | "failed"; msg: string }) => { if (alive.current) setBt(v); };
     const o = savedSend();
-    const job = boothTextParts(sheet.bill, sheet.name, sheet.foot, { codePage: o.codePage, marksTakeColumn: o.marksCol, feed: o.feed, logo: true });
+    const job = boothTextParts(sheet.bill, sheet.name, sheet.foot, { codePage: o.codePage, marksTakeColumn: o.marksCol, feed: o.feed, logo: false });
     // the first tap must reach the chooser straight away (iOS needs the tap): the job bytes are already built
     void btQueue(async () => { const c = await btConnect(false, (x) => set({ s: "busy", msg: `กำลังพิมพ์… ${x}` })); const step = (x: string) => set({ s: "busy", msg: `กำลังพิมพ์… ${x}` });
       if (job.logo) { try { await btWrite(c, job.logo, o, step); } catch { /* the logo is a bonus: the text still prints */ } }
