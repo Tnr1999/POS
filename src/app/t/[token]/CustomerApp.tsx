@@ -29,7 +29,12 @@ export function CustomerApp({ token, shopName, menu, initial, extras }: { token:
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [sentNote, setSentNote] = useState(0);
-  const [billClosed, setBillClosed] = useState(false); // this page was showing a bill that is closed now
+  const [billRefused, setBillRefused] = useState(false); // the server said this page's bill is closed
+  // The first open bill this page sees is "its" bill, and stays so even though the polled data moves on to the next party's bill.
+  const seenId = data.order?.id ?? null;
+  const [bill, setBill] = useState<string | null>(initial.order?.id ?? null);
+  if (bill === null && seenId !== null) setBill(seenId);
+  const billClosed = billRefused || (bill !== null && seenId !== bill);
   const submissionId = useRef(typeof crypto !== "undefined" ? crypto.randomUUID() : "");
   const byId = useMemo(() => new Map(menu.items.map((i) => [i.id, i])), [menu.items]);
 
@@ -87,13 +92,13 @@ export function CustomerApp({ token, shopName, menu, initial, extras }: { token:
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           submissionId: submissionId.current,
-          seenOrderId: data.order?.id ?? null,
+          seenOrderId: bill,
           lines: lines.map(([menuItemId, l]) => ({ menuItemId, qty: l.qty, note: l.note.trim() || null })),
         }),
         signal: AbortSignal.timeout(15000),
       });
       const body = (await res.json().catch(() => null)) as { ok: boolean; error?: string; code?: string } | null;
-      if (res.status === 409 && body?.code === "ORDER_CLOSED") { setBillClosed(true); setOpen(false); void refresh(); return; }
+      if (res.status === 409 && body?.code === "ORDER_CLOSED") { setBillRefused(true); setOpen(false); void refresh(); return; }
       if (!res.ok || !body?.ok) {
         setError(body?.error ?? "ส่งไม่สำเร็จ ลองอีกครั้ง");
         void refresh();
@@ -323,7 +328,7 @@ export function CustomerApp({ token, shopName, menu, initial, extras }: { token:
     </>
   );
 
-  const restart = () => { setCart({}); submissionId.current = crypto.randomUUID(); setBillClosed(false); setOpen(false); setError(null); setView("menu"); setSide("cart"); void refresh(); };
+  const restart = async () => { setCart({}); submissionId.current = crypto.randomUUID(); setOpen(false); setError(null); setView("menu"); setSide("cart"); await refresh(); setBill(null); setBillRefused(false); }; // forget the old bill once the table's current state is in
   return (
     <div className="min-h-dvh lg:grid lg:h-dvh lg:grid-cols-[minmax(0,1fr)_23.75rem] lg:overflow-hidden 2xl:grid-cols-[minmax(0,1fr)_26.25rem]">
       <OnlineBanner stale={stale} />

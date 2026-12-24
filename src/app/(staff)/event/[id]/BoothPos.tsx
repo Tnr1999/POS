@@ -36,6 +36,7 @@ import { IconQr } from "@/components/icons";
 import { remainingOf, type SplitPart } from "@/components/pos/SplitPay";
 import { logoutAction } from "@/app/login/actions";
 import { lineKey, withoutBill } from "@/lib/cartBill";
+import { shopDayOf } from "@/lib/shopDay";
 import { claimOnce, forgetBooked, idFor, orphan, type Orphan } from "@/lib/pendingBill";
 import { boothSaleAction, boothSaleStatusAction, voidBoothAction } from "../actions";
 
@@ -733,7 +734,7 @@ function PaySheet({ unsettled, onPending, onDiscard, initialMode, issues, boothI
         onPending(); // remember it with the cart now: the sheet may be left by any route
         // Offline: keep the sale on this device. Goods are handed over now; the real queue number comes when it is sent.
         const cashChange = !split && method === "CASH" ? Math.max(0, (received ?? t.total) - t.total) : split ? parts.reduce((s, p) => s + (p.method === "CASH" ? Math.max(0, (p.received ?? p.amount) - p.amount) : 0), 0) : 0;
-        const day = new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 10);
+        const day = shopDayOf(Date.now());
         if (deviceNo === null) { setError("เลือกเลขเครื่องก่อน (ใช้นำหน้าเลขคิวตอนออฟไลน์)"); return; }
         const ticket = saveOffline({
           submissionId, at: Date.now(), lines, total: t.total, change: cashChange,

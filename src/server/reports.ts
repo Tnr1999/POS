@@ -1,17 +1,14 @@
 import "server-only";
 import { prisma } from "./db";
+import { DAY_STARTS_AT, shopDayOf } from "@/lib/shopDay";
+
+export { DAY_STARTS_AT };
 
 const TZ = "Asia/Bangkok"; // UTC+7, no daylight saving
 
-/**
- * The shop's day does not start at midnight: a night shift that runs past 00:00 is still the same day, so the new day
- * starts at this hour (shop time). The ONE value used everywhere: queue numbers, today's bills, closing, reports, the Discord /ยอดวันนี้.
- */
-export const DAY_STARTS_AT = 2;
-
 /** The shop day (YYYY-MM-DD) an instant belongs to: 01:59 is still yesterday, 02:00 is the new day. */
 export function todayInShop(now = new Date()): string {
-  return new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).format(new Date(now.getTime() - DAY_STARTS_AT * 3_600_000)); // YYYY-MM-DD
+  return shopDayOf(now.getTime()); // YYYY-MM-DD
 }
 
 /** Start of a shop day as an instant (DAY_STARTS_AT o'clock shop time). */

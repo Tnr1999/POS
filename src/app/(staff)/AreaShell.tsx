@@ -8,6 +8,7 @@ import { useLastBooth } from "@/lib/lastBooth";
 import type { Role } from "@/lib/auth";
 import { AccountMenu } from "./AccountMenu";
 import { letterOf } from "@/lib/letter";
+import { shopDayOf } from "@/lib/shopDay";
 
 export type Area = "shop" | "event";
 type Item = { /** false: not on the phone bar */ phone?: boolean; href: string; label: string; icon: React.ReactNode; owner?: boolean; /** wears the red low-stock count */ stock?: boolean; /** wears the red count of dishes waiting to be carried out */ serve?: boolean; active: (p: string) => boolean };
@@ -82,7 +83,7 @@ const TITLES: [RegExp, string][] = [
 /** Title on the left; today's date, who is signed in (and which device) and their initial on the right. */
 function useInfo() {
   const snap = useSyncExternalStore(() => () => {}, () => {
-    const date = new Date().toLocaleDateString("th-TH", { day: "numeric", month: "short", timeZone: "Asia/Bangkok" });
+    const date = new Date(`${shopDayOf(Date.now())}T12:00:00+07:00`).toLocaleDateString("th-TH", { day: "numeric", month: "short", timeZone: "Asia/Bangkok" }); // the shop day, not the calendar day
     let n: string | null = null;
     try { n = localStorage.getItem("pos-device-no"); } catch { /* private mode */ }
     return `${date}|${n ? ` · เครื่อง ${n}` : ""}`;
