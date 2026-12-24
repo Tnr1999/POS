@@ -12,12 +12,22 @@ describe("pending booth bill (lost answer)", () => {
     expect(idFor({ fp: "x", id: "old", snap: 1 }, "x", () => "new")).toBe("old");
   });
   it("A2: after the cart is cleared, an identical new order gets a fresh id", () => {
-    const o = orphan({ fp: "x", id: "old", snap: 1 }, []);
+    const o = orphan({ fp: "x", id: "old", snap: 1 }, [], 5);
     expect(o.cur).toBeNull();
-    expect(o.orphans).toEqual([{ id: "old", snap: 1 }]);
+    expect(o.orphans).toEqual([{ id: "old", fp: "x", snap: 1, at: 5 }]);
     expect(idFor(o.cur, "x", () => "new")).toBe("new");
   });
   it("clearing with nothing unsettled changes nothing", () => {
-    expect(orphan(null, [{ id: "k", snap: 1 }]).orphans).toHaveLength(1);
+    expect(orphan(null, [{ id: "k", fp: "z", snap: 1, at: 1 }]).orphans).toHaveLength(1);
+  });
+});
+
+import { sameCart } from "@/lib/cartBill";
+describe("sameCart (undo vs a new identical order)", () => {
+  const cart = { "a|": { itemId: "a", picks: [], qty: 2 } };
+  it("matches the same lines", () => { expect(sameCart(cart, [{ menuItemId: "a", qty: 2, picks: [] }])).toBe(true); });
+  it("differs on quantity or on extra lines", () => {
+    expect(sameCart(cart, [{ menuItemId: "a", qty: 1, picks: [] }])).toBe(false);
+    expect(sameCart(cart, [{ menuItemId: "a", qty: 2, picks: [] }, { menuItemId: "b", qty: 1, picks: [] }])).toBe(false);
   });
 });

@@ -14,6 +14,7 @@ export function idFor<S>(cur: Pending<S> | null, fp: string, fresh: () => string
 }
 
 /** The cart was cleared while a sale was unsettled: it stops belonging to the cart (a new, identical order must never reuse its id). */
-export function orphan<S>(cur: Pending<S> | null, orphans: { id: string; snap: S }[]): { cur: null; orphans: { id: string; snap: S }[] } {
-  return { cur: null, orphans: cur ? [...orphans, { id: cur.id, snap: cur.snap }] : orphans };
+export type Orphan<S> = { id: string; fp: string; snap: S; at: number };
+export function orphan<S>(cur: Pending<S> | null, orphans: Orphan<S>[], now = Date.now()): { cur: null; orphans: Orphan<S>[] } {
+  return { cur: null, orphans: cur ? [...orphans, { id: cur.id, fp: cur.fp, snap: cur.snap, at: now }] : orphans };
 }
