@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clean, closeMessage, paidMessage, payText, sendDiscord, voidMessage } from "@/lib/discord";
+import { clean, closeMessage, paidMessage, paidParts, payText, sendDiscord, voidMessage } from "@/lib/discord";
 
 const res = (status: number, retry?: number) => ({ status, headers: { get: (n: string) => (n === "retry-after" && retry !== undefined ? String(retry) : null) }, json: async () => ({ retry_after: retry }) });
 
@@ -170,5 +170,37 @@ describe("low stock from the sale's own movements", () => {
     expect(b).toEqual([]); // 4 -> 2 already low
     expect(crossingsFromMovements([{ name: "ช้าง", delta: -1, balance: 0 }], 5)).toEqual([{ name: "ช้าง", left: 0 }]); // 1 -> 0 (was low before: only the run-out)
     expect(crossingsFromMovements([{ name: "ช้าง", delta: 3, balance: 9 }], 5)).toEqual([]); // restock / restore is not a sale
+  });
+});
+
+describe("what was sold under the bill line", () => {
+  const base = { label: "T2", where: "ทดสอบ", pays: [{ method: "PROMPTPAY", amount: 48000 }], total: 48000 };
+  it("lists the items under the bill, options in brackets", () => {
+    expect(paidParts({ ...base, items: [{ name: "เบียร์", qty: 6 }] })).toEqual(["บิล T2 · ทดสอบ · เงินโอน ฿480\nเบียร์ x6"]);
+    expect(paidParts({ ...base, items: [{ name: "ข้าวผัด", qty: 2, note: "ไม่เผ็ด" }, { name: "เบียร์", qty: 1 }] })[0]).toContain("\nข้าวผัด x2 (ไม่เผ็ด), เบียร์ x1");
+    expect(paidParts(base)).toEqual(["บิล T2 · ทดสอบ · เงินโอน ฿480"]); // no items known: as before
+  });
+  it("lists all items, however many (no 'and N more')", () => {
+    const items = Array.from({ length: 12 }, (_, i) => ({ name: `เมนู${i + 1}`, qty: 1 }));
+    const m = paidParts({ ...base, items }).join("\n");
+    for (let i = 1; i <= 12; i++) expect(m).toContain(`เมนู${i} x1`);
+    expect(m).not.toContain("และอีก");
+  });
+  it("a bill longer than a Discord message is split with nothing lost, each part within the limit", () => {
+    const items = Array.from({ length: 200 }, (_, i) => ({ name: `รายการยาวมากหมายเลข${i + 1}`, qty: i + 1, note: "ใส่น้ำแข็งเยอะ" }));
+    const parts = paidParts({ ...base, items });
+    expect(parts.length).toBeGreaterThan(1);
+    for (const p of parts) expect(p.length).toBeLessThanOrEqual(1900);
+    expect(parts[1].startsWith("บิล T2 (ต่อ)")).toBe(true);
+    const all = parts.join("\n");
+    for (let i = 1; i <= 200; i++) expect(all).toContain(`หมายเลข${i} x${i} (`);
+  });
+  it("many bills together stay within 2,000 characters per message and no bill is lost", () => {
+    const bills = Array.from({ length: 60 }, (_, b) => paidParts({ ...base, label: `T${b}`, items: [{ name: "เบียร์", qty: 6 }, { name: "ข้าวผัด", qty: 2, note: "ไม่เผ็ด" }, { name: "ชาเขียวเย็น", qty: 3 }] })).flat();
+    const msgs = chunkLines(bills);
+    for (const m of msgs) expect(m.length).toBeLessThanOrEqual(2000);
+    const all = msgs.join("\n");
+    for (let b = 0; b < 60; b++) expect(all).toContain(`บิล T${b} ·`);
+    expect(msgs.length).toBeGreaterThan(1);
   });
 });
