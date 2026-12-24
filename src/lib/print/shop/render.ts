@@ -48,12 +48,12 @@ export async function renderShopReceipt(len: Length): Promise<string> {
   p.text(f(T.t), W - 18, tpx, 700, "right", "#fff");
   p.y = mid + barH / 2 + 12;
   const cash = b.pay.find((x) => x[0] === "เงินสด");
-  if (b.pay.length > 1) [...b.pay].sort((x, y) => Number(x[0] === "เงินสด") - Number(y[0] === "เงินสด")).forEach((x) => row(x[0] === "โอน" ? "โอนเงิน" : x[0], f((x[1] ?? 0) * 100)));
+  if (b.pay.length > 1) [...b.pay].sort((x, y) => Number(x[0] === "เงินสด") - Number(y[0] === "เงินสด")).forEach((x) => row(x[0] === "โอน" ? "โอนเงิน" : x[0], f(Math.round((x[1] ?? 0) * 100))));
   else if (!cash) row("โอนเงิน", f(T.t));
   if (cash && b.got) {
-    row(b.pay.length > 1 ? "รับเงินสดมา" : "รับเงินสด", f(b.got * 100));
+    row(b.pay.length > 1 ? "รับเงินสดมา" : "รับเงินสด", f(Math.round(b.got * 100)));
     const chg = b.got - (cash[1] ?? 0);
-    if (chg) row("เงินทอน", f(chg * 100), base * 1.22, 700);
+    if (chg) row("เงินทอน", f(Math.round(chg * 100)), base * 1.22, 700);
   }
   p.gap(12);
   p.text(foot, 0, base, 600);

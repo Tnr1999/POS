@@ -1,6 +1,7 @@
 // Shared pieces for drawing a receipt as a black-and-white picture (sample bills only: nothing here reads or writes the database).
 export type Item = { q: number; n: string; p: number; o?: string };
-export type Bill = { no?: string; by: string; at: string; k: string; disc?: number; svc?: number; off?: boolean; it: Item[]; pay: [string, number | null][]; got?: number };
+/** `exact` (satang) carries the totals a real bill was saved with, so the picture can never disagree with the record. */
+export type Bill = { exact?: { s: number; d: number; v: number; t: number }; svcBp?: number; no?: string; by: string; at: string; k: string; disc?: number; svc?: number; off?: boolean; it: Item[]; pay: [string, number | null][]; got?: number };
 export type Paper = 58 | 80;
 
 export const FONT = 'Anuphan, "Noto Sans Thai", Thonburi, sans-serif';
@@ -9,15 +10,16 @@ export const baseOf = (p: Paper) => (p === 58 ? 25 : 28);
 
 /** Money in satang for one bill (the sample bills are in baht, so everything is x100 here). */
 export function calc(b: Bill) {
+  if (b.exact) return b.exact;
   let s = 0;
-  for (const i of b.it) s += i.q * i.p * 100;
-  const d = (b.disc ?? 0) * 100;
+  for (const i of b.it) s += Math.round(i.q * i.p * 100);
+  const d = Math.round((b.disc ?? 0) * 100);
   const v = Math.round(((s - d) * (b.svc ?? 0)) / 1e4);
   return { s, d, v, t: s - d + v };
 }
 export const moneyFmt = (all: number[]) => {
-  const dec = all.some((x) => x % 100);
-  return (x: number) => (x / 100).toLocaleString("en-US", { minimumFractionDigits: dec ? 2 : 0, maximumFractionDigits: dec ? 2 : 0 });
+  const dec = all.some((x) => Math.round(x) % 100);
+  return (x: number) => (Math.round(x) / 100).toLocaleString("en-US", { minimumFractionDigits: dec ? 2 : 0, maximumFractionDigits: dec ? 2 : 0 });
 };
 
 /** Thai has no spaces: break at word boundaries (Intl.Segmenter), and inside a word only when it is wider than the line. */
@@ -137,14 +139,14 @@ export function drawItems(p: Pen, b: Bill, f: (n: number) => string, base: numbe
   p.font(base, 700);
   const qW = Math.max(...qs.map((s) => p.width(s))) + 8;
   p.font(base, 600);
-  const aW = Math.max(...b.it.map((i) => p.width(f(i.q * i.p * 100)))) + 6;
+  const aW = Math.max(...b.it.map((i) => p.width(f(Math.round(i.q * i.p * 100))))) + 6;
   const nW = p.w - qW - aW - 16;
   b.it.forEach((i, idx) => {
     p.gap(idx === 0 ? 0 : 10);
     p.font(base, opts.nameWeight);
     const lines = wrapText(p.x, i.n, nW);
     p.text(qs[idx], 0, base, opts.qBold);
-    p.text(f(i.q * i.p * 100), p.w, base, 600, "right");
+    p.text(f(Math.round(i.q * i.p * 100)), p.w, base, 600, "right");
     lines.forEach((l, li) => { p.text(l, qW + 8, base, opts.nameWeight); if (li < lines.length - 1) p.gap(base * 1.36); });
     p.gap(base * 1.36);
     const small = base * 0.9;

@@ -2,6 +2,7 @@ import "server-only";
 import { readOptions } from "@/lib/options";
 import { prisma } from "./db";
 import { dayStart, todayInShop } from "./reports";
+import { getShop } from "./shop";
 
 /**
  * Cheap "did anything change at this booth?" fingerprint for polling. Stock is
@@ -146,4 +147,33 @@ export async function boothBillsMore(boothId: string, before: Date | null, queue
     paidAt: (o.paidAt ?? new Date()).toISOString(),
     summary: o.items.map((i) => `${i.name}${i.note ? ` (${i.note})` : ""}${i.qty > 1 ? ` ×${i.qty}` : ""}`).join(", "),
   }));
+}
+
+export type BoothReceipt = {
+  boothName: string; footer: string; no: number; queueLabel: string; paidAt: string;
+  items: { name: string; note: string | null; qty: number; price: number }[];
+  subtotal: number; discount: number; service: number; serviceBp: number; total: number;
+  pays: { method: string; amount: number; received: number }[]; payMethod: string | null; received: number; change: number;
+};
+
+/** Read only: one paid booth bill exactly as it was saved (the same fields the receipt page prints), for drawing the bill to print. */
+export async function boothReceipt(orderId: string): Promise<BoothReceipt | null> {
+  const [o, shop] = await Promise.all([
+    prisma.order.findUnique({
+      where: { id: orderId },
+      select: {
+        no: true, status: true, paidAt: true, createdAt: true, queueNo: true, subtotal: true, discount: true, serviceAmount: true, serviceBp: true, total: true, payMethod: true, received: true, change: true, boothId: true,
+        booth: { select: { name: true, prefix: true } },
+        items: { where: { status: { not: "CANCELLED" } }, orderBy: { createdAt: "asc" }, select: { name: true, note: true, qty: true, price: true } },
+        payments: { orderBy: { createdAt: "asc" }, select: { method: true, amount: true, received: true } },
+      },
+    }),
+    getShop(),
+  ]);
+  if (!o || !o.boothId || !o.booth || o.status !== "PAID") return null;
+  return {
+    boothName: o.booth.name, footer: shop.receiptFooter || "ขอบคุณที่อุดหนุน", no: o.no, queueLabel: `${o.booth.prefix}${o.queueNo ?? ""}`, paidAt: (o.paidAt ?? o.createdAt).toISOString(),
+    items: o.items, subtotal: o.subtotal ?? 0, discount: o.discount ?? 0, service: o.serviceAmount ?? 0, serviceBp: o.serviceBp ?? 0, total: o.total ?? 0,
+    pays: o.payments.map((p) => ({ method: String(p.method), amount: p.amount, received: p.received })), payMethod: o.payMethod ? String(o.payMethod) : null, received: o.received ?? o.total ?? 0, change: o.change ?? 0,
+  };
 }

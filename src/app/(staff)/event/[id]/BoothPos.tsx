@@ -30,6 +30,7 @@ import { boothStyle } from "@/lib/boothColor";
 import { rememberBooth } from "@/lib/lastBooth";
 import type { BoothData } from "@/server/booth";
 import type { ShopPay } from "../../shop/CheckoutSheet";
+import { PrintBill } from "./PrintBill";
 import { PayIconCash, PayIconClose, PayIconDown, PayIconPencil, PayIconPlus, PayIconSplit, PayKeys, PayNotes, SplitParts, addSplitPart, keep, typeKey } from "./BoothPay";
 import { IconQr } from "@/components/icons";
 import { remainingOf, type SplitPart } from "@/components/pos/SplitPay";
@@ -422,7 +423,7 @@ export function BoothPos({ initial, shop, sellerName, staffDeviceNo, takenDevice
         />
       )}
 
-      {done && <DoneScreen done={done} onNext={() => setDone(null)} deviceNo={offline.deviceNo} />}
+      {done && <DoneScreen done={done} onNext={() => setDone(null)} deviceNo={offline.deviceNo} boothName={initial.booth.name} />}
 
       {choosing && byId.get(choosing) && (
         <OptionSheet
@@ -534,7 +535,7 @@ function CartBody({ lines, totals, shop, nextQueue, count, onQty, onClear, onPay
 }
 
 /** Full screen after a sale: the queue number is what staff call out, so it is the biggest thing on screen. */
-function DoneScreen({ done, onNext, deviceNo }: { done: Done; onNext: () => void; deviceNo: number | null }) {
+function DoneScreen({ done, onNext, deviceNo, boothName }: { done: Done; onNext: () => void; deviceNo: number | null; boothName: string }) {
   const [at] = useState(() => clock(new Date()));
   const [born] = useState(() => Date.now());
   const next = () => { if (Date.now() - born < 600) return; onNext(); }; // an Enter still held from the pay screen must not close this at once
@@ -577,7 +578,8 @@ function DoneScreen({ done, onNext, deviceNo }: { done: Done; onNext: () => void
         </div>
         {done.offline && <p className="mt-3 rounded-xl bg-mustard-wash px-4 py-2.5 text-sm font-medium leading-normal">ออฟไลน์อยู่ — บิลนี้รออยู่ในเครื่อง ส่งของให้ลูกค้าได้เลย เรียกลูกค้าด้วยเลขนี้ตลอด ไม่ต้องแปลงเป็นเลขอื่นเมื่อสัญญาณกลับมา</p>}
         {done.bill && done.bill.length > 0 && <p className="mt-3 hidden text-sm text-ink-soft lg:block wide:hidden">{done.bill.length} รายการ{deviceNo !== null ? ` · เครื่อง ${deviceNo}` : ""}</p>}
-        <div className="mt-6 flex gap-3 max-sm:mt-auto max-sm:pt-6">
+        {(done.orderId || (done.offline && done.bill)) && <PrintBill key={done.orderId || done.queueLabel} orderId={done.orderId} boothName={boothName} offline={done.offline && done.bill ? { queueLabel: done.queueLabel, total: done.total, change: done.change, paid: done.paid, bill: done.bill } : null} />}
+        <div className="mt-3 flex gap-3 max-sm:pt-3">
           {!done.offline && <a className="btn btn-lg flex-1" href={`/receipt/${done.orderId}?print=1`} target="_blank" rel="noopener"><IconPrint width={20} height={20} aria-hidden="true" /> ใบเสร็จ<kbd aria-hidden="true" className="ml-2 hidden rounded-md bg-paper-deep px-1.5 text-xs font-semibold text-ink-soft lg:inline">P</kbd></a>}
           <button className="btn btn-brand btn-lg flex-[1.4] focus:!outline-none focus-visible:!outline-none" onClick={next} onKeyDown={(e) => { if (e.repeat) e.preventDefault(); }} autoFocus>ขายต่อ<kbd aria-hidden="true" className="ml-2 hidden rounded-md bg-black/15 px-1.5 text-xs font-semibold 2xl:inline">↵</kbd></button>
         </div>

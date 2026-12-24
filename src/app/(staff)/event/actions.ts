@@ -3,7 +3,7 @@
 import { z } from "zod";
 import { explain, isDomainError } from "@/server/errors";
 import { saveBoothClose } from "@/server/closing";
-import { boothBillsMore } from "@/server/booth";
+import { boothBillsMore, boothReceipt, type BoothReceipt } from "@/server/booth";
 import { boothSale, boothSaleStatus, voidBoothOrder } from "@/server/orders";
 import { canWorkIn } from "@/lib/auth";
 import { currentSession, replacedSession, requireRole } from "@/server/session";
@@ -108,6 +108,18 @@ export async function saveCloseAction(input: unknown): Promise<Result<{ diff: nu
     return { ok: true, diff: r.diff, expected: r.expected };
   } catch (e) {
     if (!isDomainError(e)) console.error("booth close failed", e);
+    return { ok: false, error: explain(e) };
+  }
+}
+
+/** Read only: a paid booth bill as saved, to draw it for printing. */
+export async function boothReceiptAction(orderId: unknown): Promise<Result<{ receipt: BoothReceipt }>> {
+  await requireRole("STAFF", "EVENT");
+  if (typeof orderId !== "string" || orderId.length < 8 || orderId.length > 64) return { ok: false, error: "ข้อมูลไม่ถูกต้อง" };
+  try {
+    const r = await boothReceipt(orderId);
+    return r ? { ok: true, receipt: r } : { ok: false, error: "ไม่พบบิลนี้" };
+  } catch (e) {
     return { ok: false, error: explain(e) };
   }
 }
