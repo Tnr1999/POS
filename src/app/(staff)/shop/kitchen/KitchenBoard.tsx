@@ -178,9 +178,9 @@ export function KitchenBoard({ initial, pushKey = null }: { initial: Initial; pu
     <>
       <OnlineBanner stale={stale} />
       <PageContainer width="tool">
-        <header className="mb-4 flex items-center gap-x-3 gap-y-2 sm:flex-wrap">
+        <header className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-2">
           <h1 className="sr-only">ครัว</h1>
-          <div className="hscroll flex min-w-0 flex-1 gap-1 rounded-[14px] bg-paper-deep p-1 sm:flex-none" role="group" aria-label="สถานี">
+          <div className="hscroll flex min-w-0 basis-full gap-1 rounded-[14px] bg-paper-deep p-1 sm:flex-none sm:basis-auto" role="group" aria-label="สถานี">
             {([["ALL", "ทั้งหมด"], ["KITCHEN", STATION_TEXT.KITCHEN], ["BAR", STATION_TEXT.BAR]] as const).map(([k, label]) => {
               const n = data.items.filter((i) => i.status !== "READY" && (k === "ALL" || i.station === k)).length;
               return (
@@ -197,7 +197,7 @@ export function KitchenBoard({ initial, pushKey = null }: { initial: Initial; pu
             {sound ? <IconSound width={20} height={20} /> : <IconSoundOff width={20} height={20} />}
             <span className="max-sm:hidden">เสียงเตือน {sound ? "เปิด" : "ปิด"}</span><span className="sm:hidden">{sound ? "เปิด" : "ปิด"}</span>
           </button>
-          <select aria-label="แจ้งเตือนมือถือของ" className="input !min-h-11 shrink-0 !py-0 max-sm:!px-2" value={pushTopic} onChange={(e) => { const v = e.target.value === "BAR" ? "BAR" : e.target.value === "SERVE" ? "SERVE" : "KITCHEN"; setPushTopic(v); try { localStorage.setItem("pos-push-topic", v); } catch { /* private mode */ } }}>
+          <select aria-label="แจ้งเตือนมือถือของ" className="field !min-h-14 !w-auto shrink-0 !py-0" value={pushTopic} onChange={(e) => { const v = e.target.value === "BAR" ? "BAR" : e.target.value === "SERVE" ? "SERVE" : "KITCHEN"; setPushTopic(v); try { localStorage.setItem("pos-push-topic", v); } catch { /* private mode */ } }}>
             <option value="KITCHEN">ครัว</option><option value="BAR">บาร์</option><option value="SERVE">เสิร์ฟ</option>
           </select>
           <PushToggle publicKey={pushKey} station={pushTopic} toast={toast} />
