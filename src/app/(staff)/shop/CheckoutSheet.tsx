@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, useTransition } from "react";
 import { QrSvg } from "@/components/QrSvg";
 import { Sheet } from "@/components/Sheet";
-import { IconCheck, IconPrint, IconQr, IconTable } from "@/components/icons";
+import { IconCheck, IconList, IconPrint, IconQr, IconTable } from "@/components/icons";
 import { baht, parseBaht } from "@/lib/money";
 import { MAX_CASH_RECEIVED } from "@/lib/cashLimit";
 import { promptPayPayload } from "@/lib/promptpay";
@@ -191,7 +191,7 @@ export function CheckoutSheet({ order: opened, latest, shop, onClose, onPaid, do
       </dl>
     </>
   );
-  const tableChip = <span className="inline-flex min-h-8 min-w-0 items-center gap-1.5 rounded-full bg-brand-wash px-3 text-sm font-bold text-brand-deep"><IconTable width={16} height={16} aria-hidden="true" className="shrink-0" /><span className="min-w-0 truncate">{title}</span></span>;
+  const tableChip = <span className="inline-flex min-h-8 min-w-0 max-w-[62%] shrink-0 items-center gap-1.5 rounded-full bg-brand-wash px-3 text-sm font-bold text-brand-deep"><IconTable width={16} height={16} aria-hidden="true" className="shrink-0" /><span className="min-w-0 truncate">{title}</span></span>;
   const topBar = (
     <div className="relative flex min-h-11 items-center gap-2.5">
       <button type="button" aria-label="ปิด" disabled={pending} onClick={askClose} className={`grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-slip ${EDGE}`}><PayIconClose /></button>
@@ -201,7 +201,7 @@ export function CheckoutSheet({ order: opened, latest, shop, onClose, onPaid, do
       {wide ? (
         <span className="hidden items-center gap-2 text-[0.8125rem] text-ink-faint xl:flex"><kbd className="rounded-md bg-paper-deep px-1.5 font-semibold text-ink-soft">Esc</kbd>ปิด</span>
       ) : (
-        <button type="button" aria-expanded={recapOpen} onClick={() => setRecapOpen((o) => !o)} className={`inline-flex min-h-11 items-center gap-1.5 whitespace-nowrap rounded-xl bg-slip pl-3.5 pr-3 text-[0.9375rem] font-semibold ${EDGE}`}>รายการ <span className="num text-ink-faint">{lineCount}</span></button>
+        <button type="button" aria-expanded={recapOpen} onClick={() => setRecapOpen((o) => !o)} className={`inline-flex min-h-11 items-center gap-1.5 whitespace-nowrap rounded-xl bg-slip pl-3.5 pr-3 text-[0.9375rem] font-semibold max-[420px]:px-3 ${EDGE}`}><span className="max-[420px]:hidden">รายการ&nbsp;</span><span aria-hidden="true" className="hidden max-[420px]:inline"><IconList width={18} height={18} /></span><span className="sr-only min-[421px]:hidden">รายการ</span><span className="num text-ink-faint max-[420px]:ml-1">{lineCount}</span></button>
       )}
       {!wide && recapOpen && (
         <div className="rise absolute inset-x-0 top-12 z-20 max-h-[60dvh] overflow-y-auto rounded-[18px] bg-slip px-4 py-3 shadow-[0_8px_28px_rgb(43_33_26/.18),0_0_0_1px_rgb(43_33_26/.08)]" role="region" aria-label="รายการในบิล">
@@ -308,7 +308,7 @@ export function CheckoutSheet({ order: opened, latest, shop, onClose, onPaid, do
         const u = used.has(m);
         const dis = u || splitTyped === 0 || splitBad;
         return (
-          <button key={m} type="button" disabled={dis} onClick={() => addPart(m)} className={`flex min-h-[52px] items-center justify-center gap-2 whitespace-nowrap rounded-[14px] px-3 text-base font-bold ${u ? "bg-paper-deep text-ink-faint" : `bg-slip shadow-[inset_0_0_0_1.5px_var(--color-edge)] ${m === "CASH" ? "text-mustard" : "text-info"}`}`}>
+          <button key={m} type="button" disabled={dis} onClick={() => addPart(m)} className={`flex min-h-[52px] min-w-0 flex-wrap items-center justify-center gap-x-2 gap-y-0 rounded-[14px] px-2 py-1 text-base font-bold ${u ? "bg-paper-deep text-ink-faint" : `bg-slip shadow-[inset_0_0_0_1.5px_var(--color-edge)] ${m === "CASH" ? "text-mustard" : "text-info"}`}`}>
             {m === "CASH" ? <PayIconCash /> : <IconQr width={20} height={20} aria-hidden="true" />}
             {u ? <>{m === "CASH" ? "เงินสด" : "พร้อมเพย์"} <small className="font-medium">ใช้แล้ว</small></> : <>+ {m === "CASH" ? "เงินสด" : "พร้อมเพย์"} <span className="num">฿{baht(m === "CASH" ? cashShown : typedAmt)}</span></>}
           </button>

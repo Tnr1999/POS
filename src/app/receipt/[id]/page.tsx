@@ -37,7 +37,7 @@ export default async function ReceiptPage({ params, searchParams }: { params: Pr
       <article className="num mx-auto w-[21.25rem] max-w-full rounded-md bg-[#fffdf8] px-[22px] py-6 text-sm leading-[1.6] text-[#2b211a] shadow-[0_8px_30px_-10px_rgb(0_0_0/.35)] print:w-[72mm] print:max-w-none print:rounded-none print:bg-white print:px-3 print:py-4 print:text-[12.5px] print:leading-[1.5] print:text-black print:shadow-none">
         <div className="text-center">
           <h1 className="text-[17px] font-bold">{shop.name}</h1>
-          {(order.table?.name || order.booth?.name || order.type === "TAKEAWAY") && <div className="text-[13px]">{order.booth ? `บูธ ${order.booth.name}` : order.table?.name ?? "กลับบ้าน"}</div>}
+          {(order.table?.name || order.booth?.name || order.type === "TAKEAWAY") && <div className="text-[13px]">{order.booth ? (order.booth.name.trim().startsWith("บูธ") ? order.booth.name.trim() : `บูธ ${order.booth.name}`) : order.table?.name ?? "กลับบ้าน"}</div>}
           <div className="text-[13px]">ใบเสร็จ เลขที่ {String(order.no).padStart(4, "0")} · {when}</div>
         </div>
         {order.booth && order.queueNo != null && (
