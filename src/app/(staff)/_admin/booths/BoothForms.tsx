@@ -93,7 +93,7 @@ export function BoothsManager({ booths }: { booths: (Booth & { menuCount: number
         <aside className="card hidden p-5 lg:block" aria-label="แก้ไขบูธ">
           <h2 className="mb-4 text-lg font-bold">แก้ไขบูธ</h2>
           <BoothForm key={cur.id} booth={cur} />
-          <p className="mt-4 rounded-xl bg-paper-deep p-3 text-sm text-ink-soft">เปลี่ยนชื่อหรือตัวอักษรคิวได้ตลอด เลขคิวที่ออกไปแล้วไม่เปลี่ยน</p>
+          <p className="mt-4 rounded-xl bg-paper-deep p-3 text-sm text-ink-soft">เปลี่ยนชื่อหรือตัวอักษรคิวได้ตลอด เลขคิวที่ออกไปแล้ว<span className="whitespace-nowrap">ไม่เปลี่ยน</span></p>
           <div className="mt-3"><DeleteBooth id={cur.id} name={cur.name} /></div>
         </aside>
       )}
