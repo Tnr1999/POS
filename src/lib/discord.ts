@@ -5,18 +5,17 @@ import { baht as satangToBaht } from "./money";
 /** All amounts here are satang (as stored). */
 export type PayLine = { method: string; amount: number };
 const baht = (n: number) => `฿${satangToBaht(n)}`;
-const METHOD: Record<string, string> = { CASH: "เงินสด", PROMPTPAY: "โอน" };
+const METHOD: Record<string, string> = { CASH: "เงินสด", PROMPTPAY: "เงินโอน" };
 
 /** User text (menu names, notes, reasons) goes into a message: no @-mentions, no line breaks, bounded. */
 export function clean(s: string | null | undefined, max = 80): string {
   return (s ?? "").replace(/[\r\n]+/g, " ").replace(/@/g, "@\u200b").replace(/[`*_~|>]/g, "").trim().slice(0, max);
 }
 
-/** "เงินสด ฿500 + โอน ฿330 (ยังไม่ยืนยัน)": a transfer is not checked against the bank yet. */
+/** "เงินสด ฿500 + เงินโอน ฿330". Staff check the slip themselves and post it in the group, so nothing is claimed about confirmation. */
 export function payText(pays: PayLine[]): string {
   const order = [...pays].sort((a, b) => (a.method === "CASH" ? -1 : 1) - (b.method === "CASH" ? -1 : 1));
-  const t = order.map((p) => `${METHOD[p.method] ?? p.method} ${baht(p.amount)}`).join(" + ");
-  return pays.some((p) => p.method === "PROMPTPAY") ? `${t} (ยังไม่ยืนยัน)` : t;
+  return order.map((p) => `${METHOD[p.method] ?? p.method} ${baht(p.amount)}`).join(" + ");
 }
 
 export function paidMessage(x: { label: string; where: string; pays: PayLine[]; total: number; discount?: number | null; offline?: boolean }): string {
@@ -31,7 +30,7 @@ export function voidMessage(x: { label: string; where: string; total: number; re
 export function closeMessage(x: { where: string; day: string; bills: number; cash: number; transfer: number; counted: number; expected: number; diff: number }): string {
   return [
     `สรุปปิดยอด ${clean(x.where, 40)} · ${x.day}`,
-    `บิล ${x.bills} · เงินสด ${baht(x.cash)} · เงินโอน ${baht(x.transfer)} (ยังไม่ยืนยัน) · รวม ${baht(x.cash + x.transfer)}`,
+    `บิล ${x.bills} · เงินสด ${baht(x.cash)} · เงินโอน ${baht(x.transfer)} · รวม ${baht(x.cash + x.transfer)}`,
     `นับเงินสดได้ ${baht(x.counted)} (ควรมี ${baht(x.expected)}${x.diff === 0 ? ", ตรง" : x.diff > 0 ? `, เกิน ${baht(x.diff)}` : `, ขาด ${baht(-x.diff)}`})`,
   ].join("\n");
 }

@@ -7,11 +7,11 @@ describe("discord messages", () => {
   it("cash bill", () => {
     expect(paidMessage({ label: "A1009", where: "บูธเบียร์", pays: [{ method: "CASH", amount: 83000 }], total: 83000 })).toBe("บิล A1009 · บูธเบียร์ · เงินสด ฿830");
   });
-  it("transfer is marked unconfirmed", () => {
-    expect(payText([{ method: "PROMPTPAY", amount: 120000 }])).toBe("โอน ฿1,200 (ยังไม่ยืนยัน)");
+  it("transfer is plain เงินโอน", () => {
+    expect(payText([{ method: "PROMPTPAY", amount: 120000 }])).toBe("เงินโอน ฿1,200");
   });
-  it("split shows both amounts, cash first, and the unconfirmed mark", () => {
-    expect(payText([{ method: "PROMPTPAY", amount: 33000 }, { method: "CASH", amount: 50000 }])).toBe("เงินสด ฿500 + โอน ฿330 (ยังไม่ยืนยัน)");
+  it("split shows both amounts, cash first", () => {
+    expect(payText([{ method: "PROMPTPAY", amount: 33000 }, { method: "CASH", amount: 50000 }])).toBe("เงินสด ฿500 + เงินโอน ฿330");
   });
   it("offline and discount are said", () => {
     const m = paidMessage({ label: "B7", where: "บูธ", pays: [{ method: "CASH", amount: 9000 }], total: 9000, discount: 1000, offline: true });
