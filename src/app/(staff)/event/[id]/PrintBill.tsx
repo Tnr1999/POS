@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "
 import { IconPrint } from "@/components/icons";
 import { btConnect, btQueue, btSupported, btWrite, savedSend, StepError } from "@/lib/print/bluetooth";
 import { renderBoothBill } from "@/lib/print/booth/render";
-import { boothTextBill } from "@/lib/print/booth/text";
+import { boothTextParts } from "@/lib/print/booth/text";
 import type { Bill } from "@/lib/print/common";
 import { boothReceiptAction } from "../actions";
 
@@ -78,9 +78,11 @@ export function PrintBill({ orderId, boothName, offline }: { orderId: string; bo
     setBt({ s: "busy", msg: "กำลังพิมพ์…" });
     const set = (v: { s: "idle" | "busy" | "sent" | "failed"; msg: string }) => { if (alive.current) setBt(v); };
     const o = savedSend();
-    const job = boothTextBill(sheet.bill, sheet.name, sheet.foot, { codePage: o.codePage, marksTakeColumn: o.marksCol, feed: o.feed });
+    const job = boothTextParts(sheet.bill, sheet.name, sheet.foot, { codePage: o.codePage, marksTakeColumn: o.marksCol, feed: o.feed, logo: true });
     // the first tap must reach the chooser straight away (iOS needs the tap): the job bytes are already built
-    void btQueue(async () => { const c = await btConnect(false, (x) => set({ s: "busy", msg: `กำลังพิมพ์… ${x}` })); await btWrite(c, job, o, (x) => set({ s: "busy", msg: `กำลังพิมพ์… ${x}` })); })
+    void btQueue(async () => { const c = await btConnect(false, (x) => set({ s: "busy", msg: `กำลังพิมพ์… ${x}` })); const step = (x: string) => set({ s: "busy", msg: `กำลังพิมพ์… ${x}` });
+      if (job.logo) { try { await btWrite(c, job.logo, o, step); } catch { /* the logo is a bonus: the text still prints */ } }
+      await btWrite(c, job.text, o, step); })
       .then(() => set({ s: "sent", msg: "ส่งไปเครื่องพิมพ์แล้ว" }))
       .catch((e) => set({ s: "failed", msg: `พิมพ์ไม่สำเร็จ ตอน: ${e instanceof StepError ? `${e.step} — ${e.message}` : String(e)}` }));
   }, [sheet, bt.s]);

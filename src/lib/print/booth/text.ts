@@ -1,9 +1,10 @@
 // Booth receipt as plain ESC/POS text (58 mm, font A = 32 columns), code page PC874 (Thai). Booth code only.
 import { calc, moneyFmt, type Bill } from "../common";
 import { SAMPLE, type Length } from "../sample";
+import { LOGO_H, LOGO_W, logoBytes } from "./logo";
 
 export const COLS = 32;
-export type TextOpts = { codePage: number; marksTakeColumn: boolean; feed: number };
+export type TextOpts = { codePage: number; marksTakeColumn: boolean; feed: number; /** the shop logo above the bill name (needs ~3.9 KB more) */ logo?: boolean };
 
 /** Thai marks that sit above or below a letter: they add no width on the paper. */
 const MARK = /[\u0E31\u0E34-\u0E3A\u0E47-\u0E4E]/;
@@ -63,6 +64,21 @@ class Doc {
   end() { this.raw(0x1b, 0x61, 0, 0x1b, 0x64, this.o.feed); return new Uint8Array(this.b); }
 }
 
+/** The logo as one GS v 0 raster block, centred with ESC a 1 and back to left. Null when the logo cannot be read. */
+export function logoPart(): Uint8Array | null {
+  const px = logoBytes();
+  if (!px) return null;
+  const head = [0x1b, 0x40, 0x1b, 0x61, 1, 0x1d, 0x76, 0x30, 0, (LOGO_W / 8) & 255, 0, LOGO_H & 255, LOGO_H >> 8], tail = [0x1b, 0x61, 0];
+  const out = new Uint8Array(head.length + px.length + tail.length);
+  out.set(head); out.set(px, head.length); out.set(tail, head.length + px.length);
+  return out;
+}
+
+/** Logo block (if wanted and readable) and the text of a booth bill, apart: a logo that fails to send must not stop the text. */
+export function boothTextParts(b: Bill, name: string, foot: string, o: TextOpts): { logo: Uint8Array | null; text: Uint8Array } {
+  return { logo: o.logo ? logoPart() : null, text: boothTextBill(b, name, foot, o) };
+}
+
 /** A booth bill (real or sample) as 58 mm text: queue number first, items bold, total big and flush right. */
 export function boothTextBill(b: Bill, name: string, foot: string, o: TextOpts): Uint8Array {
   const T = calc(b), f = moneyFmt([T.s, T.d, T.v, T.t]), d = new Doc(o), m = o.marksTakeColumn;
@@ -106,8 +122,11 @@ export function boothTextBill(b: Bill, name: string, foot: string, o: TextOpts):
 
 /** The sample booth bill, as text. */
 export function boothTextJob(len: Length, o: TextOpts): Uint8Array {
-  const { name, foot, bills } = SAMPLE.booth;
-  return boothTextBill(bills[len], name, foot, o);
+  const { name, foot, bills } = SAMPLE.booth, p = boothTextParts(bills[len], name, foot, o);
+  if (!p.logo) return p.text;
+  const all = new Uint8Array(p.logo.length + p.text.length);
+  all.set(p.logo); all.set(p.text, p.logo.length);
+  return all;
 }
 
 /** A short sheet to check the code page: stacked vowels and tone marks, column ruler, sizes, aligned prices. */

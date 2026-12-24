@@ -19,6 +19,7 @@ export function BluetoothPrint() {
   const [mode, setMode] = useState<"image" | "text" | "test">("image");
   const [codePage, setCodePage] = useState(30);
   const [marksCol, setMarksCol] = useState(false);
+  const [logo, setLogo] = useState(true);
   const [times, setTimes] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [step, setStep] = useState("");
@@ -35,7 +36,7 @@ export function BluetoothPrint() {
       setStep("0/5 วาดบิล");
       let job: Uint8Array;
       try {
-        const to = { codePage, marksTakeColumn: marksCol, feed };
+        const to = { codePage, marksTakeColumn: marksCol, feed, logo };
         job = mode === "text" ? boothTextJob(len, to) : mode === "test" ? thaiTestJob(to) : escposJob(await bitmapFromPng(await renderBoothReceipt(len)), { band, feed });
       } catch (e) { throw new StepError(mode === "image" ? "วาดบิลเป็นรูป" : "สร้างข้อมูลตัวหนังสือ", e); }
       const send = { chunk, delay, noResp };
@@ -43,7 +44,7 @@ export function BluetoothPrint() {
       saveSend({ ...send, codePage, marksCol, feed });
       setStep("");
       const secs = ((performance.now() - t0) / 1000).toFixed(1);
-      setTimes((t) => ({ ...t, [`${mode === "image" ? "รูป" : mode === "text" ? "ตัวหนังสือ" : "ใบทดสอบไทย"}${mode === "test" ? "" : ` · บิล${len === "short" ? "สั้น" : "ยาว"}`}`]: `${job.length.toLocaleString()} ไบต์ · ${secs} วินาที` }));
+      setTimes((t) => ({ ...t, [`${mode === "image" ? "รูป" : mode === "text" ? (logo ? "ตัวหนังสือ+โลโก้" : "ตัวหนังสือ ไม่มีโลโก้") : "ใบทดสอบไทย"}${mode === "test" ? "" : ` · บิล${len === "short" ? "สั้น" : "ยาว"}`}`]: `${job.length.toLocaleString()} ไบต์ · ${secs} วินาที` }));
       setResult(`ส่งครบ ${w.chunks} ก้อน (${w.bytes.toLocaleString()} ไบต์) ใช้เวลา ${((performance.now() - t0) / 1000).toFixed(1)} วินาที · ${w.mode} · ก้อนละ ${chunk} ไบต์ · หน่วง ${delay} มิลลิวินาที`);
     } catch (e) {
       const se = e instanceof StepError ? e : new StepError("ไม่ทราบ", e);
@@ -69,6 +70,7 @@ export function BluetoothPrint() {
           <label className="text-sm font-semibold">code page (ESC t n)
             <select className={sel} value={codePage} onChange={(e) => setCodePage(Number(e.target.value))}>{[[30, "30 = PC874 ไทย"], [20, "20"], [21, "21"], [26, "26"], [255, "255"], [-1, "ไม่ส่งคำสั่ง"]].map(([n, l]) => <option key={n} value={n}>{l}</option>)}</select>
           </label>
+          {mode === "text" && <label className="col-span-2 flex items-center gap-2 text-sm font-semibold"><input type="checkbox" className="h-5 w-5" checked={logo} onChange={(e) => setLogo(e.target.checked)} />มีโลโก้ที่หัวบิล (เพิ่มราว 3.9 KB)</label>}
           <label className="flex items-end gap-2 pb-3 text-sm font-semibold"><input type="checkbox" className="h-5 w-5" checked={marksCol} onChange={(e) => setMarksCol(e.target.checked)} />นับสระบน/วรรณยุกต์เป็นช่อง</label>
         </>}
         <label className="text-sm font-semibold">บิล
