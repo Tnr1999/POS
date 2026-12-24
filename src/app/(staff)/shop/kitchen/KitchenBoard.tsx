@@ -7,6 +7,7 @@ import { EmptyState, PageContainer } from "@/components/ui";
 import { useToast } from "@/components/Toast";
 import { IconClock } from "@/components/icons";
 import { ageMinutes, ageText } from "@/lib/time";
+import { phrasesFor, readSound, SOUND_KEY } from "@/lib/kitchenSound";
 import { useLive } from "@/lib/useLive";
 import { useNow } from "@/lib/useNow";
 import type { KitchenData, KitchenItem } from "@/server/live";
@@ -36,11 +37,43 @@ function chime() {
   }
 }
 
+/** Say it in Thai with the device voice; no Thai voice or speech blocked -> the chime. Several phrases are queued, never spoken over each other. */
+function say(phrases: string[]) {
+  try {
+    const synth = window.speechSynthesis;
+    const thai = synth?.getVoices().find((v) => v.lang.toLowerCase().replace("_", "-").startsWith("th"));
+    if (!synth || !thai) { chime(); return; }
+    synth.cancel();
+    phrases.forEach((p, i) => {
+      const u = new SpeechSynthesisUtterance(p);
+      u.lang = "th-TH"; u.voice = thai; u.rate = 1;
+      if (i === 0) u.onerror = () => chime();
+      synth.speak(u);
+    });
+  } catch { chime(); }
+}
+
 export function KitchenBoard({ initial }: { initial: Initial }) {
   const { data, stale, refresh } = useLive<Initial>("/api/live/kitchen", initial, 3000);
   const now = useNow();
   const toast = useToast();
-  const [sound, setSound] = useState(false);
+  const [sound, setSoundState] = useState(false);
+  const [unlocked, setUnlocked] = useState(true); // false: sound is on but the browser has not had a tap yet (iPhone stays silent until then)
+  const setSound = (on: boolean) => { setSoundState(on); try { localStorage.setItem(SOUND_KEY, on ? "1" : "0"); } catch { /* private mode */ } };
+  useEffect(() => {
+    let on = false; try { on = readSound(localStorage.getItem(SOUND_KEY)); } catch { /* ignore */ }
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- reading the saved choice after hydration (localStorage does not exist on the server)
+    setSoundState(on);
+    if (!on) return;
+    const active = (navigator as Navigator & { userActivation?: { hasBeenActive: boolean } }).userActivation?.hasBeenActive;
+    if (active) return;
+    setUnlocked(false);
+    const go = () => { setUnlocked(true); try { window.speechSynthesis?.speak(new SpeechSynthesisUtterance("")); } catch { /* ignore */ } };
+    window.addEventListener("pointerdown", go, { once: true });
+    window.addEventListener("keydown", go, { once: true });
+    return () => { window.removeEventListener("pointerdown", go); window.removeEventListener("keydown", go); };
+  }, []);
+  const stationRef = useRef<"ALL" | "KITCHEN" | "BAR">("ALL");
   const [busy, setBusy] = useState<Set<string>>(new Set());
   const [, start] = useTransition();
   const seen = useRef(new Set(initial.items.map((i) => i.id)));
@@ -59,11 +92,12 @@ export function KitchenBoard({ initial }: { initial: Initial }) {
   useEffect(() => {
     const fresh = data.items.filter((i) => !seen.current.has(i.id));
     fresh.forEach((i) => seen.current.add(i.id));
-    if (fresh.length > 0 && sound) chime();
+    if (fresh.length > 0 && sound) { const p = phrasesFor(fresh, stationRef.current); if (p.length > 0) say(p); }
   }, [data.items, sound]);
 
   // The kitchen's job ends at "ทำเสร็จ": finished dishes leave this screen and wait on the waiter's page (บิล/โต๊ะ).
   const [station, setStation] = useState<"ALL" | "KITCHEN" | "BAR">("ALL");
+  useEffect(() => { stationRef.current = station; }, [station]);
   const mine = useMemo(() => data.items.filter((i) => i.status !== "READY" && (station === "ALL" || i.station === station)), [data.items, station]);
   /** One ticket per order, oldest dish first; each dish has one done button. */
   const tickets = useMemo(() => {
@@ -118,11 +152,12 @@ export function KitchenBoard({ initial }: { initial: Initial }) {
           </div>
           <p className="hidden text-sm text-ink-soft xl:block">เรียงเก่าสุดก่อน แตะ เสร็จ แล้วจานส่งไปที่เด็กเสิร์ฟ</p>
           <span className="mr-auto max-sm:hidden" />
-          <button className={`btn shrink-0 max-sm:!px-3 ${sound ? "btn-brand" : ""}`} onClick={() => { setSound((s) => !s); if (!sound) chime(); }} aria-pressed={sound} aria-label={`เสียงเตือน ${sound ? "เปิด" : "ปิด"}`}>
+          <button className={`btn shrink-0 max-sm:!px-3 ${sound ? "btn-brand" : ""}`} onClick={() => { const on = !sound; setSound(on); setUnlocked(true); if (on) say([station === "BAR" ? "เครื่องดื่มเข้าแล้ว" : "ครัวเข้าแล้ว"]); else window.speechSynthesis?.cancel(); }} aria-pressed={sound} aria-label={`เสียงเตือน ${sound ? "เปิด" : "ปิด"}`}>
             {sound ? <IconSound width={20} height={20} /> : <IconSoundOff width={20} height={20} />}
             <span className="max-sm:hidden">เสียงเตือน {sound ? "เปิด" : "ปิด"}</span><span className="sm:hidden">{sound ? "เปิด" : "ปิด"}</span>
           </button>
         </header>
+        {sound && !unlocked && <p role="status" className="mb-3 rounded-xl bg-chili-wash px-3 py-2.5 text-sm font-semibold text-chili-deep">เสียงเตือนเปิดอยู่ แต่เครื่องนี้ยังไม่เล่นเสียงจนกว่าจะแตะหน้าจอหนึ่งครั้ง แตะตรงไหนก็ได้</p>}
 
         {tickets.length === 0 ? (
           <EmptyState icon={<IconCheck />} title="ไม่มีออเดอร์ค้างในครัว" hint="ออเดอร์ใหม่จะขึ้นที่นี่เอง ไม่ต้องรีเฟรช" />
