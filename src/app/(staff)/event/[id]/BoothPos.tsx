@@ -355,7 +355,7 @@ export function BoothPos({ initial, shop, sellerName, staffDeviceNo, takenDevice
         />
       )}
 
-      {done && <DoneScreen done={done} onNext={() => setDone(null)} />}
+      {done && <DoneScreen done={done} onNext={() => setDone(null)} deviceNo={offline.deviceNo} />}
 
       {choosing && byId.get(choosing) && (
         <OptionSheet
@@ -407,7 +407,7 @@ function CartBody({ lines, totals, shop, nextQueue, count, onQty, onClear, onPay
         </div>
       </div>
       {dropped.length > 0 && <p role="alert" className="mx-5 mb-1 rounded-xl bg-chili-wash px-3 py-2 text-sm font-semibold leading-normal text-chili-deep">เอาออกจากตะกร้าแล้ว เพราะตัวเลือกของ {[...new Set(dropped)].join(", ")} ถูกลบหรือเปลี่ยน — แตะเมนูเพื่อเลือกใหม่</p>}
-      <ul className="min-h-0 min-w-0 flex-1 divide-y divide-line overflow-y-auto px-5" aria-live="polite">
+      <ul className="min-h-0 min-w-0 shrink divide-y divide-line overflow-y-auto px-5" aria-live="polite">
         {lines.length === 0 && (
           <li className="py-10 text-center text-ink-faint">
             {undo ? (
@@ -446,7 +446,7 @@ function CartBody({ lines, totals, shop, nextQueue, count, onQty, onClear, onPay
         <p className="mt-1 text-center text-sm text-ink-faint">ไม่มีส่งครัว ตัดแล้วขึ้นได้เลย</p>
       </div>
       {recent.length > 0 && (
-        <div className="hidden border-t border-line px-5 pb-3 pt-3 xl:block">
+        <div className="mt-auto hidden border-t border-line px-5 pb-3 pt-3 xl:block">
           <h3 className="mb-1 text-[0.8125rem] font-semibold text-ink-soft">บิลล่าสุด</h3>
           <table className="num w-full border-collapse text-sm leading-[1.5]">
             <tbody>
@@ -467,7 +467,7 @@ function CartBody({ lines, totals, shop, nextQueue, count, onQty, onClear, onPay
 }
 
 /** Full screen after a sale: the queue number is what staff call out, so it is the biggest thing on screen. */
-function DoneScreen({ done, onNext }: { done: Done; onNext: () => void }) {
+function DoneScreen({ done, onNext, deviceNo }: { done: Done; onNext: () => void; deviceNo: number | null }) {
   const [at] = useState(() => clock(new Date()));
   const [born] = useState(() => Date.now());
   const next = () => { if (Date.now() - born < 600) return; onNext(); }; // an Enter still held from the pay screen must not close this at once
@@ -477,8 +477,8 @@ function DoneScreen({ done, onNext }: { done: Done; onNext: () => void }) {
   const q = done.queueLabel.length;
   return (
     <div className="no-print fixed inset-0 z-50 grid overflow-y-auto bg-paper p-5 sm:place-items-center" role="dialog" aria-modal="true" aria-label={`รับเงินแล้ว คิว ${done.queueLabel}`}>
-      <div className="mx-auto w-full max-w-md py-4 sm:min-h-0 lg:max-w-[65rem] lg:overflow-hidden lg:rounded-[28px] lg:bg-slip lg:py-0 lg:shadow-[0_1px_2px_rgb(43_33_26/.07),0_0_0_1px_rgb(43_33_26/.08)] lg:grid lg:grid-cols-[minmax(0,1fr)_22rem]">
-      <div className="flex min-h-full min-w-0 flex-col max-sm:justify-start sm:justify-center sm:min-h-0 lg:p-10">
+      <div className="mx-auto w-full max-w-md py-4 sm:min-h-0 lg:max-w-[35rem] lg:overflow-hidden lg:rounded-[28px] lg:bg-slip lg:py-0 lg:shadow-[0_1px_2px_rgb(43_33_26/.07),0_0_0_1px_rgb(43_33_26/.08)] min-[1200px]:max-w-[65rem] min-[1200px]:grid min-[1200px]:grid-cols-[minmax(0,1fr)_22rem]">
+      <div className="flex min-h-full min-w-0 flex-col max-sm:justify-start sm:justify-center sm:min-h-0 lg:p-8 min-[1200px]:p-10">
         <div className="flex items-center gap-3">
           <span className="check-pop grid h-11 w-11 shrink-0 place-items-center rounded-full bg-brand-wash text-brand"><IconCheck width={24} height={24} aria-hidden="true" /></span>
           <h1 className="min-w-0 text-[1.375rem] font-bold leading-[1.45]">รับเงินแล้ว{done.offline ? " · เก็บไว้ในเครื่อง" : ""}</h1>
@@ -509,13 +509,14 @@ function DoneScreen({ done, onNext }: { done: Done; onNext: () => void }) {
           <span className="ml-auto whitespace-nowrap text-sm text-ink-soft max-[360px]:hidden">เรียกตามเลขนี้</span>
         </div>
         {done.offline && <p className="mt-3 rounded-xl bg-mustard-wash px-4 py-2.5 text-sm font-medium leading-normal">ออฟไลน์อยู่ — บิลนี้รออยู่ในเครื่อง ส่งของให้ลูกค้าได้เลย เรียกลูกค้าด้วยเลขนี้ตลอด ไม่ต้องแปลงเป็นเลขอื่นเมื่อสัญญาณกลับมา</p>}
+        {done.bill && done.bill.length > 0 && <p className="mt-3 hidden text-sm text-ink-soft lg:block min-[1200px]:hidden">{done.bill.length} รายการ{deviceNo !== null ? ` · เครื่อง ${deviceNo}` : ""}</p>}
         <div className="mt-6 flex gap-3 max-sm:mt-auto max-sm:pt-6">
           {!done.offline && <a className="btn btn-lg flex-1" href={`/receipt/${done.orderId}?print=1`} target="_blank" rel="noopener"><IconPrint width={20} height={20} aria-hidden="true" /> ใบเสร็จ<kbd aria-hidden="true" className="ml-2 hidden rounded-md bg-paper-deep px-1.5 text-xs font-semibold text-ink-soft lg:inline">P</kbd></a>}
           <button className="btn btn-brand btn-lg flex-[1.4] focus:!outline-none focus-visible:!outline-none" onClick={next} onKeyDown={(e) => { if (e.repeat) e.preventDefault(); }} autoFocus>ขายต่อ<kbd aria-hidden="true" className="ml-2 hidden rounded-md bg-black/15 px-1.5 text-xs font-semibold 2xl:inline">↵</kbd></button>
         </div>
       </div>
       {done.bill && done.bill.length > 0 && (
-        <aside className="float-in hidden min-w-0 flex-col border-l border-line p-8 lg:flex" style={{ "--i": 2 } as React.CSSProperties} aria-label="รายการในบิล">
+        <aside className="float-in hidden min-w-0 flex-col border-l border-line p-8 min-[1200px]:flex" style={{ "--i": 2 } as React.CSSProperties} aria-label="รายการในบิล">
           <h2 className="text-lg font-semibold leading-[1.4]">รายการในบิล</h2>
           <ul className="mt-2 divide-y divide-line">
             {done.bill.map((b) => (
