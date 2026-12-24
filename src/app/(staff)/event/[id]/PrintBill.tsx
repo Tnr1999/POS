@@ -1,8 +1,10 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { IconPrint } from "@/components/icons";
+import { btConnect, btQueue, btSupported, btWrite, savedSend, StepError } from "@/lib/print/bluetooth";
 import { renderBoothBill } from "@/lib/print/booth/render";
+import { boothTextBill } from "@/lib/print/booth/text";
 import type { Bill } from "@/lib/print/common";
 import { boothReceiptAction } from "../actions";
 
@@ -14,7 +16,8 @@ const MON = ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "
 const when = (d: Date) => { const l = new Date(d.getTime() + 7 * 3600_000); return `${l.getUTCDate()} ${MON[l.getUTCMonth()]} ${String((l.getUTCFullYear() + 543) % 100).padStart(2, "0")} ${String(l.getUTCHours()).padStart(2, "0")}:${String(l.getUTCMinutes()).padStart(2, "0")}`; };
 
 /** Same picture for a saved bill (read back from the server) and for one still on this device. */
-async function draw(orderId: string, boothName: string, off: PrintOffline | null): Promise<string> {
+type Sheet = { bill: Bill; name: string; foot: string };
+async function billOf(orderId: string, boothName: string, off: PrintOffline | null): Promise<Sheet> {
   if (off) {
     const s = off.bill.reduce((n, b) => n + b.sum, 0), extra = off.total - s;
     const cash = off.paid.filter((p) => p.method === "CASH").reduce((n, p) => n + p.amount, 0), got = cash + off.change;
@@ -25,7 +28,7 @@ async function draw(orderId: string, boothName: string, off: PrintOffline | null
       pay: off.paid.length > 1 ? off.paid.map((p) => [p.method === "CASH" ? "เงินสด" : "โอน", p.amount / 100]) : [[off.paid[0]?.method === "CASH" ? "เงินสด" : "โอน", off.total / 100]],
       ...(cash > 0 ? { got: got / 100 } : {}),
     };
-    return renderBoothBill(bill, boothName, FOOT);
+    return { bill, name: boothName, foot: FOOT };
   }
   const r = await boothReceiptAction(orderId);
   if (!r.ok) throw new Error(r.error);
@@ -37,32 +40,53 @@ async function draw(orderId: string, boothName: string, off: PrintOffline | null
     pay: x.pays.length > 1 ? x.pays.map((p) => [p.method === "CASH" ? "เงินสด" : "โอน", p.amount / 100]) : [[(x.payMethod ?? x.pays[0]?.method) === "CASH" ? "เงินสด" : "โอน", x.total / 100]],
     ...(cashPays.length ? { got: (x.pays.length > 1 ? cashGot : x.received) / 100 } : {}),
   };
-  return renderBoothBill(bill, x.boothName.trim().startsWith("บูธ") ? x.boothName.trim() : `บูธ ${x.boothName}`, x.footer || FOOT);
+  return { bill, name: x.boothName.trim().startsWith("บูธ") ? x.boothName.trim() : `บูธ ${x.boothName}`, foot: x.footer || FOOT };
 }
 
 const toFile = async (dataUrl: string, name: string) => new File([await (await fetch(dataUrl)).blob()], name, { type: "image/png" });
 
 /**
- * "พิมพ์บิล": the picture is drawn BEFORE the tap (iOS refuses a share started after waiting), then the tap opens the share sheet
- * with the PNG so the printer app can take it. Closing the sheet or a failure never blocks the screen.
+ * "พิมพ์บิล". With Web Bluetooth (Bluefy): the saved bill is sent to the printer as text, one job at a time.
+ * Without it: the picture is drawn BEFORE the tap (iOS refuses a share started after waiting) and the tap opens the share sheet.
+ * Closing the sheet or any failure never blocks the screen and never touches the bill.
  */
 export function PrintBill({ orderId, boothName, offline }: { orderId: string; boothName: string; offline: PrintOffline | null }) {
+  const direct = useSyncExternalStore(() => () => {}, () => btSupported(), () => false);
   const [st, setSt] = useState<"drawing" | "ready" | "failed">("drawing");
   const [file, setFile] = useState<File | null>(null);
   const [url, setUrl] = useState<string | null>(null);
+  const [sheet, setSheet] = useState<Sheet | null>(null);
   const [fallback, setFallback] = useState(false);
   const [tries, setTries] = useState(0);
   const [off] = useState(offline); // a finished sale never changes
+  const [bt, setBt] = useState<{ s: "idle" | "busy" | "sent" | "failed"; msg: string }>({ s: "idle", msg: "" });
+  const alive = useRef(true);
+  useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
   useEffect(() => {
     let live = true;
-    draw(orderId, boothName, off).then(async (png) => {
+    billOf(orderId, boothName, off).then(async (sh) => {
+      if (!live) return;
+      if (direct) { setSheet(sh); setSt("ready"); return; }
+      const png = await renderBoothBill(sh.bill, sh.name, sh.foot);
       const f = await toFile(png, `bill-${(off?.queueLabel ?? orderId).replace(/[^\w-]/g, "")}.png`);
       if (live) { setFile(f); setUrl(png); setSt("ready"); }
     }).catch(() => { if (live) setSt("failed"); });
     return () => { live = false; };
-  }, [orderId, boothName, off, tries]);
+  }, [orderId, boothName, off, tries, direct]);
+  const printDirect = useCallback(() => {
+    if (!sheet || bt.s === "busy") return;
+    setBt({ s: "busy", msg: "กำลังพิมพ์…" });
+    const set = (v: { s: "idle" | "busy" | "sent" | "failed"; msg: string }) => { if (alive.current) setBt(v); };
+    const o = savedSend();
+    const job = boothTextBill(sheet.bill, sheet.name, sheet.foot, { codePage: o.codePage, marksTakeColumn: o.marksCol, feed: o.feed });
+    // the first tap must reach the chooser straight away (iOS needs the tap): the job bytes are already built
+    void btQueue(async () => { const c = await btConnect(false, (x) => set({ s: "busy", msg: `กำลังพิมพ์… ${x}` })); await btWrite(c, job, o, (x) => set({ s: "busy", msg: `กำลังพิมพ์… ${x}` })); })
+      .then(() => set({ s: "sent", msg: "ส่งไปเครื่องพิมพ์แล้ว" }))
+      .catch((e) => set({ s: "failed", msg: `พิมพ์ไม่สำเร็จ ตอน: ${e instanceof StepError ? `${e.step} — ${e.message}` : String(e)}` }));
+  }, [sheet, bt.s]);
   const press = useCallback(async () => {
     if (st === "failed") { setSt("drawing"); setTries((n) => n + 1); return; }
+    if (direct) { printDirect(); return; }
     if (!file || !url) return;
     try {
       if (navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file] }); return; }
@@ -70,13 +94,15 @@ export function PrintBill({ orderId, boothName, offline }: { orderId: string; bo
       if ((e as { name?: string }).name === "AbortError") return; // the sheet was closed: nothing to say
     }
     setFallback(true); // cannot share a file here: show the picture to save by long-press
-  }, [st, file, url]);
+  }, [st, file, url, direct, printDirect]);
+  const label = st === "drawing" ? "กำลังเตรียมบิล…" : st === "failed" ? "เตรียมบิลไม่สำเร็จ · ลองอีกครั้ง" : direct ? (bt.s === "busy" ? "กำลังพิมพ์…" : bt.s === "sent" ? "พิมพ์อีกครั้ง" : bt.s === "failed" ? "ลองพิมพ์อีกครั้ง" : "พิมพ์บิล") : "พิมพ์บิล";
   return (
     <div className="mt-6 max-sm:mt-auto">
-      <button type="button" className="btn btn-lg w-full" onClick={press} disabled={st === "drawing"} aria-busy={st === "drawing"}>
+      <button type="button" className="btn btn-lg w-full whitespace-nowrap" onClick={press} disabled={st === "drawing" || (direct && bt.s === "busy")} aria-busy={st === "drawing" || bt.s === "busy"}>
         <IconPrint width={20} height={20} aria-hidden="true" />
-        {st === "drawing" ? "กำลังเตรียมบิล…" : st === "failed" ? "เตรียมบิลไม่สำเร็จ · ลองอีกครั้ง" : "พิมพ์บิล"}
+        {label}
       </button>
+      {direct && bt.msg && <p role="status" className={`mt-2 text-sm font-semibold leading-normal ${bt.s === "failed" ? "text-chili-deep" : "text-ink-soft"}`}>{bt.s === "sent" ? "✓ " : ""}{bt.msg}</p>}
       {fallback && url && (
         <div className="mt-3 rounded-2xl bg-paper-deep p-3" role="status">
           <p className="text-sm leading-normal text-ink-soft">เครื่องนี้แชร์ไฟล์ตรงๆ ไม่ได้ กดค้างที่รูป แล้วเลือกบันทึกหรือแชร์ไปแอปเครื่องพิมพ์</p>
