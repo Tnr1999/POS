@@ -3,13 +3,20 @@ import { prisma } from "./db";
 
 const TZ = "Asia/Bangkok"; // UTC+7, no daylight saving
 
+/**
+ * The shop's day does not start at midnight: a night shift that runs past 00:00 is still the same day, so the new day
+ * starts at this hour (shop time). The ONE value used everywhere: queue numbers, today's bills, closing, reports, the Discord /ยอดวันนี้.
+ */
+export const DAY_STARTS_AT = 2;
+
+/** The shop day (YYYY-MM-DD) an instant belongs to: 01:59 is still yesterday, 02:00 is the new day. */
 export function todayInShop(now = new Date()): string {
-  return new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).format(now); // YYYY-MM-DD
+  return new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).format(new Date(now.getTime() - DAY_STARTS_AT * 3_600_000)); // YYYY-MM-DD
 }
 
-/** Start of a shop-local day as an instant. */
+/** Start of a shop day as an instant (DAY_STARTS_AT o'clock shop time). */
 export function dayStart(ymd: string): Date {
-  return new Date(`${ymd}T00:00:00+07:00`);
+  return new Date(`${ymd}T${String(DAY_STARTS_AT).padStart(2, "0")}:00:00+07:00`);
 }
 
 export function addDays(ymd: string, n: number): string {
@@ -65,7 +72,7 @@ export async function salesReport(from: string, to: string, boothId?: string, ar
           FROM "Order" WHERE status = 'PAID' AND "paidAt" >= ${gte} AND "paidAt" < ${lt} AND (${booth}::text IS NULL OR "boothId" = ${booth}) AND (${ar}::text IS NULL OR (${ar}::text = 'shop' AND "boothId" IS NULL) OR (${ar}::text = 'event' AND "boothId" IS NOT NULL))
           GROUP BY 1 ORDER BY 1`
       : prisma.$queryRaw<{ label: string; count: bigint; total: bigint }[]>`
-          SELECT to_char("paidAt" AT TIME ZONE 'UTC' AT TIME ZONE 'Asia/Bangkok', 'YYYY-MM-DD') AS label, COUNT(*) AS count, COALESCE(SUM("total"),0) AS total
+          SELECT to_char(("paidAt" AT TIME ZONE 'UTC' AT TIME ZONE 'Asia/Bangkok') - make_interval(hours => ${DAY_STARTS_AT}::int), 'YYYY-MM-DD') AS label, COUNT(*) AS count, COALESCE(SUM("total"),0) AS total
           FROM "Order" WHERE status = 'PAID' AND "paidAt" >= ${gte} AND "paidAt" < ${lt} AND (${booth}::text IS NULL OR "boothId" = ${booth}) AND (${ar}::text IS NULL OR (${ar}::text = 'shop' AND "boothId" IS NULL) OR (${ar}::text = 'event' AND "boothId" IS NOT NULL))
           GROUP BY 1 ORDER BY 1`,
     prisma.$queryRaw<{ name: string; qty: bigint; revenue: bigint }[]>`
@@ -109,7 +116,8 @@ export async function salesReport(from: string, to: string, boothId?: string, ar
     splitBills: Number(splitRows[0]?.n ?? 0),
     /** Per booth (null = non-booth sales), with the cash part separated for drawer counting. */
     byBooth: byBooth.map((r) => ({ boothId: r.boothId, bills: r._count, total: r._sum.total ?? 0, cash: cashByBooth.get(r.boothId) ?? 0 })),
-    series: series.map((s) => ({ label: s.label, count: Number(s.count), total: Number(s.total) })),
+    // one day: hours in shop order (02 .. 23, then 00 and 01 at the end); several days: by date
+    series: series.map((s) => ({ label: s.label, count: Number(s.count), total: Number(s.total) })).sort((a, b) => (singleDay ? (Number(a.label) - DAY_STARTS_AT + 24) % 24 - ((Number(b.label) - DAY_STARTS_AT + 24) % 24) : a.label < b.label ? -1 : 1)),
     top: top.map((t) => ({ name: t.name, qty: Number(t.qty), revenue: Number(t.revenue) })),
   };
 }
@@ -119,7 +127,7 @@ export async function shopBillsOn(day: string) {
   const rows = await prisma.order.findMany({
     where: { boothId: null, status: "PAID", paidAt: { gte: dayStart(day), lt: dayStart(addDays(day, 1)) } },
     orderBy: { paidAt: "desc" },
-    take: 60,
+    take: 500,
     select: { id: true, no: true, total: true, paidAt: true, table: { select: { name: true } }, payments: { select: { method: true, amount: true } } },
   });
   return rows.map((o) => ({

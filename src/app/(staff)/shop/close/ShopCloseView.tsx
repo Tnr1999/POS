@@ -32,7 +32,7 @@ export function ShopCloseBills({ bills }: { bills: Bill[] }) {
       <section className="card min-w-0 p-4 md:p-5" aria-labelledby="bills-h">
         <div className="flex items-baseline justify-between gap-3">
           <h2 id="bills-h" className="text-lg font-semibold">บิลวันนี้</h2>
-          <span className="text-sm text-ink-faint">{bills.length >= 60 ? "แสดง 60 บิลล่าสุด" : `${bills.length} บิล`}</span>
+          <span className="text-sm text-ink-faint">{bills.length >= 500 ? "แสดง 500 บิลล่าสุด" : `${bills.length} บิล`}</span>
         </div>
         <div className="mt-3">
         {bills.length === 0 ? (

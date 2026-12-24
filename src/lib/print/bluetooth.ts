@@ -57,6 +57,9 @@ export function thaiReason(e: unknown): string {
 /** Drop the link and forget the characteristic so the next print starts clean. */
 function dropLink() { st.ch = null; st.notify = null; try { st.dev?.gatt?.disconnect(); } catch { /* already gone */ } }
 
+/** Let go of the printer in use (cut the link first) so the next print opens the chooser again. */
+export function btForget() { dropLink(); st.dev = null; st.name = ""; st.found = []; }
+
 /** Finds the printer (asks the person only when `choose` or none was picked yet) and returns a characteristic that can be written. */
 export async function btConnect(choose: boolean, onStep: (s: string) => void = () => {}): Promise<Char> {
   const bt = (navigator as unknown as { bluetooth: Bt }).bluetooth;

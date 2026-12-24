@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { IconCheck, IconPrint } from "@/components/icons";
-import { btConnect, btQueue, btStatus, btSupported, btWrite, decodeStatus, savedSend, setStatusWorks, statusWorks, StepError, thaiReason } from "@/lib/print/bluetooth";
+import { btConnect, btForget, btInfo, btQueue, btStatus, btSupported, btWrite, decodeStatus, savedSend, setStatusWorks, statusWorks, StepError, thaiReason } from "@/lib/print/bluetooth";
 import { renderBoothBill } from "@/lib/print/booth/render";
 import { boothTextParts } from "@/lib/print/booth/text";
 import type { Bill } from "@/lib/print/common";
@@ -84,6 +84,7 @@ export function PrintBill({ orderId, boothName, offline }: { orderId: string; bo
   const printDirect = useCallback(() => {
     if (!sheet || bt.s === "busy" || lock.current) return;
     lock.current = true;
+    const fresh = !btInfo().known; // a printer picked just now: if it cannot print, forget it so the next try asks again
     setBt({ s: "busy", msg: "กำลังพิมพ์…" });
     const set = (v: { s: "idle" | "busy" | "sent" | "failed"; msg: string }) => { if (alive.current) setBt(v); };
     const o = savedSend();
@@ -98,8 +99,20 @@ export function PrintBill({ orderId, boothName, offline }: { orderId: string; bo
       return { w, paper }; })
       .then(({ paper }) => set(paper === "out" ? { s: "failed", msg: "กระดาษหมด ใส่กระดาษแล้วกดพิมพ์อีกครั้ง" } : { s: "sent", msg: `${paper === "ok" ? "พิมพ์สำเร็จ" : paper === "near" ? "พิมพ์สำเร็จ · กระดาษใกล้หมด เตรียมม้วนใหม่" : "ส่งไปเครื่องพิมพ์แล้ว"}` }))
       .finally(() => { lock.current = false; })
-      .catch((e) => set({ s: "failed", msg: `พิมพ์ไม่สำเร็จ ตอน: ${e instanceof StepError ? `${e.step.replace(/\s*\([^)]*\)/g, "")} — ${thaiReason(e)}` : thaiReason(e)} · เปิดเครื่องพิมพ์ให้พร้อมแล้วกดลองอีกครั้ง` }));
+      .catch((e) => { if (fresh) btForget(); set({ s: "failed", msg: `พิมพ์ไม่สำเร็จ ตอน: ${e instanceof StepError ? `${e.step.replace(/\s*\([^)]*\)/g, "")} — ${thaiReason(e)}` : thaiReason(e)} · เปิดเครื่องพิมพ์ให้พร้อมแล้วกดลองอีกครั้ง` }); });
   }, [sheet, bt.s]);
+  /** Pick another printer without reloading: let go of the old one first (link cut), open the chooser, and forget the new one too if it cannot be reached. Prints nothing. */
+  const changePrinter = useCallback(() => {
+    if (bt.s === "busy" || lock.current) return;
+    lock.current = true;
+    setBt({ s: "busy", msg: "เลือกเครื่องพิมพ์…" });
+    const set = (v: { s: "idle" | "busy" | "sent" | "failed"; msg: string }) => { if (alive.current) setBt(v); };
+    btForget();
+    void btQueue(() => btConnect(false, (x) => set({ s: "busy", msg: `เลือกเครื่องพิมพ์… ${x}` })))
+      .then(() => set({ s: "sent", msg: `เลือกเครื่อง ${btInfo().name} แล้ว กดพิมพ์ได้เลย` }))
+      .catch((e) => { btForget(); set({ s: "failed", msg: `ใช้เครื่องนี้ไม่ได้: ${e instanceof StepError ? `${e.step.replace(/\s*\([^)]*\)/g, "")} — ${thaiReason(e)}` : thaiReason(e)} · กดเปลี่ยนเครื่องพิมพ์เพื่อเลือกใหม่` }); })
+      .finally(() => { lock.current = false; });
+  }, [bt.s]);
   const press = useCallback(async () => {
     if (st === "failed") { setSt("drawing"); setTries((n) => n + 1); return; }
     if (direct) { printDirect(); return; }
@@ -137,6 +150,7 @@ export function PrintBill({ orderId, boothName, offline }: { orderId: string; bo
         <kbd aria-hidden="true" className="ml-2 hidden rounded-md bg-paper-deep px-1.5 text-xs font-semibold text-ink-soft lg:inline">P</kbd>
       </button>
       {direct && bt.msg && <p role="status" className={`mt-2 text-sm font-semibold leading-normal ${bt.s === "failed" ? "text-chili-deep" : "text-ink-soft"}`}>{bt.s === "sent" ? "✓ " : ""}{bt.msg}</p>}
+      {direct && bt.s !== "busy" && (bt.msg || btInfo().known) && <button type="button" className="btn mt-2 w-full whitespace-nowrap" onClick={changePrinter}>เปลี่ยนเครื่องพิมพ์</button>}
       {/* the old receipt page is the spare way: when there is no Bluetooth here, or the print did not work */}
       {!off && (!direct || bt.s === "failed") && <a className="btn mt-2 w-full whitespace-nowrap" href={`/receipt/${orderId}?print=1`} target="_blank" rel="noopener">พิมพ์จากหน้าใบเสร็จ (ทางสำรอง)</a>}
       {fallback && url && (

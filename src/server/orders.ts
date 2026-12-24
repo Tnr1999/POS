@@ -26,6 +26,8 @@ export type PlaceInput = {
   lines: Line[];
   source: ItemSource;
   note?: string | null;
+  /** QR page: the open bill this page was showing. If the table's open bill is not that one (it was closed, or another party sat down), nothing is added. */
+  expectOpenOrderId?: string;
   /** Client-generated id of one "submit" press. A retry with the same id is a no-op. */
   submissionId?: string;
   /** Booth sale: always a new takeaway order with the next queue number of that booth today. */
@@ -92,6 +94,7 @@ export async function placeInTx(tx: Tx, input: PlaceInput, lines: Line[]): Promi
     const open = await tx.order.findFirst({ where: { tableId: input.tableId, status: "OPEN" }, select: { id: true } });
     if (open && (await lockIfOpen(tx, open.id))) orderId = open.id;
     // (If the open order was paid while we waited for the lock, start a fresh one.)
+    if (input.expectOpenOrderId && orderId !== input.expectOpenOrderId) throw new DomainError("ORDER_CLOSED", "บิลของโต๊ะนี้ปิดแล้ว");
   }
 
   if (!orderId) {

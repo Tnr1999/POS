@@ -126,8 +126,32 @@ describe("sales report", () => {
   });
   it("day boundaries follow Bangkok time, not UTC", async () => {
     const { dayStart, addDays } = await import("@/server/reports");
-    expect(dayStart("2026-03-05").toISOString()).toBe("2026-03-04T17:00:00.000Z");
+    expect(dayStart("2026-03-05").toISOString()).toBe("2026-03-04T19:00:00.000Z"); // 02:00 shop time
     expect(addDays("2026-02-28", 1)).toBe("2026-03-01");
     expect(addDays("2026-03-01", -1)).toBe("2026-02-28");
+  });
+});
+
+describe("QR page that shows a bill which is closed now", () => {
+  it("is refused (ORDER_CLOSED), nothing is added to the next party's bill", async () => {
+    const { placeOrder, payOrder } = await import("@/server/orders");
+    const { rice, table } = await seedMenu();
+    const line = [{ menuItemId: rice.id, qty: 1 }];
+    const first = await placeOrder({ tableId: table.id, lines: line, source: "CUSTOMER", submissionId: "first-sub-0001" });
+    // the bill the page saw is still the open one: fine
+    await placeOrder({ tableId: table.id, lines: line, source: "CUSTOMER", submissionId: "first-sub-0002", expectOpenOrderId: first.orderId });
+    await payOrder(first.orderId, { method: "CASH", received: 100000 });
+    // a new party sits down and starts its own bill
+    const next = await placeOrder({ tableId: table.id, lines: line, source: "STAFF", submissionId: "next-sub-0001" });
+    expect(next.orderId).not.toBe(first.orderId);
+    // the old phone (still showing the first bill) sends: refused, and the new bill is untouched
+    await expect(placeOrder({ tableId: table.id, lines: line, source: "CUSTOMER", submissionId: "stale-sub-0001", expectOpenOrderId: first.orderId })).rejects.toMatchObject({ code: "ORDER_CLOSED" });
+    const prisma = await db();
+    expect(await prisma.orderItem.count({ where: { orderId: next.orderId } })).toBe(1);
+    // closed and no new bill yet: also refused; a page that showed no bill may start one
+    await payOrder(next.orderId, { method: "CASH", received: 100000 });
+    await expect(placeOrder({ tableId: table.id, lines: line, source: "CUSTOMER", submissionId: "stale-sub-0002", expectOpenOrderId: next.orderId })).rejects.toMatchObject({ code: "ORDER_CLOSED" });
+    const fresh = await placeOrder({ tableId: table.id, lines: line, source: "CUSTOMER", submissionId: "fresh-sub-0001" });
+    expect(fresh.orderId).not.toBe(next.orderId);
   });
 });

@@ -59,7 +59,7 @@ export function BoothBills({ boothId, bills: live, voided: cancelled = [], count
       <p className="mt-3 text-sm font-semibold">เหตุผล</p>
       <div className="mt-2 flex flex-wrap gap-2" role="group" aria-label="เหตุผลที่ยกเลิก">
         {[...VOID_REASONS, "อื่นๆ"].map((r) => (
-          <button key={r} type="button" aria-pressed={reason === r} onClick={() => { setReason(r); setError(null); }} className={`inline-flex min-h-11 items-center whitespace-nowrap rounded-full px-4 text-[0.9375rem] transition-colors duration-150 ${reason === r ? "bg-ink font-bold text-paper" : `bg-slip ${card}`}`}>{r}</button>
+          <button key={r} type="button" aria-pressed={reason === r} onClick={() => { setReason(r); setError(null); }} className={`inline-flex min-h-11 items-center whitespace-nowrap rounded-full px-4 text-[0.9375rem] transition-colors duration-150 ${reason === r ? "bg-ink font-bold text-paper" : `bg-slip shadow-[inset_0_0_0_1.5px_var(--color-edge)]`}`}>{r}</button>
         ))}
       </div>
       {reason === "อื่นๆ" && (

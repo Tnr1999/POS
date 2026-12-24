@@ -29,6 +29,7 @@ export function CustomerApp({ token, shopName, menu, initial, extras }: { token:
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [sentNote, setSentNote] = useState(0);
+  const [billClosed, setBillClosed] = useState(false); // this page was showing a bill that is closed now
   const submissionId = useRef(typeof crypto !== "undefined" ? crypto.randomUUID() : "");
   const byId = useMemo(() => new Map(menu.items.map((i) => [i.id, i])), [menu.items]);
 
@@ -86,11 +87,13 @@ export function CustomerApp({ token, shopName, menu, initial, extras }: { token:
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           submissionId: submissionId.current,
+          seenOrderId: data.order?.id ?? null,
           lines: lines.map(([menuItemId, l]) => ({ menuItemId, qty: l.qty, note: l.note.trim() || null })),
         }),
         signal: AbortSignal.timeout(15000),
       });
-      const body = (await res.json().catch(() => null)) as { ok: boolean; error?: string } | null;
+      const body = (await res.json().catch(() => null)) as { ok: boolean; error?: string; code?: string } | null;
+      if (res.status === 409 && body?.code === "ORDER_CLOSED") { setBillClosed(true); setOpen(false); void refresh(); return; }
       if (!res.ok || !body?.ok) {
         setError(body?.error ?? "ส่งไม่สำเร็จ ลองอีกครั้ง");
         void refresh();
@@ -320,9 +323,19 @@ export function CustomerApp({ token, shopName, menu, initial, extras }: { token:
     </>
   );
 
+  const restart = () => { setCart({}); submissionId.current = crypto.randomUUID(); setBillClosed(false); setOpen(false); setError(null); setView("menu"); setSide("cart"); void refresh(); };
   return (
     <div className="min-h-dvh lg:grid lg:h-dvh lg:grid-cols-[minmax(0,1fr)_23.75rem] lg:overflow-hidden 2xl:grid-cols-[minmax(0,1fr)_26.25rem]">
       <OnlineBanner stale={stale} />
+      {billClosed && (
+        <div role="alertdialog" aria-modal="true" aria-labelledby="bc-t" className="fixed inset-0 z-50 grid place-items-center bg-paper p-6 lg:col-span-2">
+          <div className="w-full max-w-sm text-center">
+            <h2 id="bc-t" className="display text-2xl font-bold">บิลของโต๊ะนี้ปิดแล้ว</h2>
+            <p className="mt-3 text-ink-soft">รายการที่เลือกไว้ยังไม่ได้ส่งเข้าครัว กดเริ่มสั่งเพื่อเลือกใหม่ในบิลใหม่ของโต๊ะนี้</p>
+            <button type="button" className="btn btn-brand btn-lg mt-6 w-full" onClick={restart}>เริ่มสั่ง</button>
+          </div>
+        </div>
+      )}
 
       {/* phone: the tracker is a page of its own; wide: the menu is always there */}
       <div className={`${view === "track" ? "max-lg:hidden" : ""} pb-[calc(var(--sab)+6rem)] lg:min-h-0 lg:overflow-y-auto lg:pb-8`}>

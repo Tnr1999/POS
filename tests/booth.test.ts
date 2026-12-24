@@ -283,21 +283,31 @@ describe("reports by area", () => {
 });
 
 describe("report time buckets", () => {
-  it("buckets by Bangkok time (UTC+7), not by the raw UTC clock", async () => {
-    const { salesReport } = await import("@/server/reports");
+  it("buckets by Bangkok time (UTC+7) with the shop day starting at 02:00", async () => {
+    const { salesReport, todayInShop, dayStart } = await import("@/server/reports");
     const prisma = await db();
-    // 2026-12-16 13:30 UTC = 20:30 in Bangkok, the same day; 2026-12-16 18:00 UTC = 01:00 on the 17th in Bangkok.
+    // Bangkok: 20:30 on the 16th, 01:00 on the 17th (still the 16th's night), 01:59 on the 17th (still the 16th), 02:00 on the 17th (the 17th begins)
     await prisma.order.create({ data: { status: "PAID", total: 1000, paidAt: new Date("2026-12-16T13:30:00Z") } });
     await prisma.order.create({ data: { status: "PAID", total: 2000, paidAt: new Date("2026-12-16T18:00:00Z") } });
+    await prisma.order.create({ data: { status: "PAID", total: 4000, paidAt: new Date("2026-12-16T18:59:00Z") } });
+    await prisma.order.create({ data: { status: "PAID", total: 8000, paidAt: new Date("2026-12-16T19:00:00Z") } });
 
     const hourly = await salesReport("2026-12-16", "2026-12-16");
-    expect(hourly.series).toEqual([{ label: "20", count: 1, total: 1000 }]);
+    expect(hourly.total).toBe(7000);
+    expect(hourly.series).toEqual([{ label: "20", count: 1, total: 1000 }, { label: "01", count: 2, total: 6000 }]); // 00 and 01 come last
 
     const daily = await salesReport("2026-12-16", "2026-12-17");
     expect(daily.series).toEqual([
-      { label: "2026-12-16", count: 1, total: 1000 },
-      { label: "2026-12-17", count: 1, total: 2000 },
+      { label: "2026-12-16", count: 3, total: 7000 },
+      { label: "2026-12-17", count: 1, total: 8000 },
     ]);
+
+    // the one rule everything shares
+    expect(todayInShop(new Date("2026-12-16T18:59:00Z"))).toBe("2026-12-16"); // 01:59
+    expect(todayInShop(new Date("2026-12-16T19:00:00Z"))).toBe("2026-12-17"); // 02:00
+    expect(todayInShop(new Date("2026-12-16T16:59:59Z"))).toBe("2026-12-16"); // 23:59
+    expect(todayInShop(new Date("2026-12-16T17:00:00Z"))).toBe("2026-12-16"); // 00:00 is still the 16th
+    expect(dayStart("2026-12-17").toISOString()).toBe("2026-12-16T19:00:00.000Z");
   });
 });
 

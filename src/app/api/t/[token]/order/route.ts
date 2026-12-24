@@ -9,6 +9,8 @@ import { clientIp } from "@/server/session";
 
 const body = z.object({
   submissionId: z.string().min(8).max(64),
+  /** the open bill this page was showing (null: it showed none) */
+  seenOrderId: z.string().max(40).nullish(),
   note: z.string().max(200).nullish(),
   lines: z
     .array(z.object({ menuItemId: z.string().min(1).max(40), qty: z.number().int().min(1).max(20), note: z.string().max(120).nullish() }))
@@ -30,12 +32,13 @@ export async function POST(req: Request, { params }: { params: Promise<{ token: 
   if (!table) return NextResponse.json({ ok: false, code: "TABLE_NOT_FOUND", error: "QR นี้ใช้ไม่ได้แล้ว ขอ QR ใหม่จากพนักงาน" }, { status: 404 });
 
   try {
-    const r = await placeOrder({ tableId: table.id, source: "CUSTOMER", ...parsed.data });
+    const { seenOrderId, ...order } = parsed.data;
+    const r = await placeOrder({ tableId: table.id, source: "CUSTOMER", ...order, expectOpenOrderId: seenOrderId ?? undefined });
     notifyOrdered(r.orderId, parsed.data.submissionId, r.duplicate);
     return NextResponse.json({ ok: true, orderId: r.orderId });
   } catch (e) {
     if (isDomainError(e)) {
-      const status = e.code === "SOLD_OUT" || e.code === "ITEM_UNAVAILABLE" ? 409 : 400;
+      const status = e.code === "SOLD_OUT" || e.code === "ITEM_UNAVAILABLE" || e.code === "ORDER_CLOSED" ? 409 : 400;
       return NextResponse.json({ ok: false, code: e.code, error: e.message, ...e.detail }, { status });
     }
     console.error("customer order failed", e);
