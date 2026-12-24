@@ -77,11 +77,13 @@ self.addEventListener("fetch", (event) => {
 });
 
 // Kitchen / bar notifications (web push): shown even when the screen is off or the app is closed.
+// silent:false asks for the device's normal notification sound (iOS uses its own sound; the silent switch, Focus and the app's Sounds setting still apply).
+// Every push has its own tag (see src/lib/push.ts), so a new one never replaces an unread older one silently.
 self.addEventListener("push", (event) => {
   let d = {};
   try { d = event.data ? event.data.json() : {}; } catch { /* plain text */ }
   event.waitUntil(self.registration.showNotification(d.title || "ออเดอร์ใหม่", {
-    body: d.body || "", tag: d.tag, renotify: true, requireInteraction: false, icon: "/icon-v2-192.png", badge: "/icon-v2-192.png",
+    body: d.body || "", tag: d.tag, renotify: true, silent: false, requireInteraction: false, icon: "/icon-v2-192.png", badge: "/icon-v2-192.png",
     vibrate: [200, 100, 200], data: { url: d.url || "/shop/kitchen" },
   }));
 });
