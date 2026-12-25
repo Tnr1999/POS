@@ -1,0 +1,14 @@
+{
+  "permissions": {
+    "deny": [
+      "Bash(reboot *)", "Bash(shutdown *)",
+      "Bash(sudo *)",
+      "Read(./.env)", "Read(./.env.*)"
+    ]
+  },
+  "hooks": {
+    "SessionStart": [
+      { "hooks": [ { "type": "command", "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/load-notes.sh", "timeout": 10 } ] }
+    ]
+  }
+}
