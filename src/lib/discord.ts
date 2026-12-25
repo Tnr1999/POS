@@ -168,3 +168,33 @@ export function createBatcher(send: (url: string, text: string) => Promise<unkno
 export function crossingsFromMovements(rows: { name: string; delta: number; balance: number }[], low: number): { name: string; left: number }[] {
   return crossings(rows.filter((r) => r.delta < 0).map((r) => ({ name: r.name, qty: -r.delta, after: r.balance })), low);
 }
+
+/** What goes above a slip photo in the slip room: whose bill, how much was transferred, who sold it. User text is cleaned (no mentions, no line breaks). */
+export function slipCaption(x: { label: string; where: string; transfer: number; by?: string | null }): string {
+  return `🧾 สลิป · บิล ${clean(x.label, 20)} · ${clean(x.where, 40)} · โอน ${baht(x.transfer)}${x.by ? ` · ขายโดย ${clean(x.by, 40)}` : ""}`;
+}
+
+/** The first bytes decide what a file is: only photos are accepted (never trust the name or the type the browser says). */
+export function imageKind(b: Uint8Array): { mime: string; ext: string } | null {
+  if (b.length > 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return { mime: "image/jpeg", ext: "jpg" };
+  if (b.length > 8 && b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47) return { mime: "image/png", ext: "png" };
+  if (b.length > 12 && String.fromCharCode(...b.slice(0, 4)) === "RIFF" && String.fromCharCode(...b.slice(8, 12)) === "WEBP") return { mime: "image/webp", ext: "webp" };
+  return null;
+}
+
+/** One photo to a webhook (multipart). Never throws, never logs the link. 429: waits what Discord says (at most 5 s) and tries once more. A timeout is NOT retried (it may have arrived). */
+export async function sendDiscordFile(url: string | undefined, content: string, file: { bytes: Uint8Array; name: string; mime: string }, fetchImpl: typeof fetch = fetch): Promise<boolean> {
+  if (!url) return false;
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    try {
+      const form = new FormData();
+      form.set("payload_json", JSON.stringify({ content: content.slice(0, 1900), allowed_mentions: { parse: [] } }));
+      form.set("files[0]", new Blob([file.bytes as BlobPart], { type: file.mime }), file.name);
+      const r = await fetchImpl(url, { method: "POST", body: form, signal: AbortSignal.timeout(9000) });
+      if (r.status >= 200 && r.status < 300) return true;
+      if (r.status === 429 && attempt === 1) { const wait = Number(r.headers.get("retry-after")) || 1; await new Promise((res) => setTimeout(res, Math.min(5, wait) * 1000)); continue; }
+      return false;
+    } catch { return false; }
+  }
+  return false;
+}

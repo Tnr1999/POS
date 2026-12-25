@@ -30,6 +30,7 @@ import { boothStyle } from "@/lib/boothColor";
 import { rememberBooth } from "@/lib/lastBooth";
 import type { BoothData } from "@/server/booth";
 import type { ShopPay } from "../../shop/CheckoutSheet";
+import { BoothSlip } from "./BoothSlip";
 import { PrintBill } from "./PrintBill";
 import { PayIconCash, PayIconClose, PayIconDown, PayIconPencil, PayIconPlus, PayIconSplit, PayKeys, PayNotes, SplitParts, addSplitPart, keep, typeKey } from "./BoothPay";
 import { IconQr } from "@/components/icons";
@@ -68,7 +69,7 @@ const knownBooked = new Set<string>();
 /** Bills the cashier threw away: a page that was left and is still waiting must not keep them on the device or say anything about them. */
 const thrownAway = new Set<string>();
 
-export function BoothPos({ initial, shop, sellerName, staffDeviceNo, takenDeviceNos }: { initial: Initial; shop: ShopPay; sellerName: string | null; /** the signed-in seller's own number (set by the owner), if any */ staffDeviceNo: number | null; /** numbers held by sellers: a device without a seller must not pick one of these */ takenDeviceNos: number[] }) {
+export function BoothPos({ initial, shop, slipEnabled = false, sellerName, staffDeviceNo, takenDeviceNos }: { initial: Initial; shop: ShopPay; /** the Discord slip room is set up */ slipEnabled?: boolean; sellerName: string | null; /** the signed-in seller's own number (set by the owner), if any */ staffDeviceNo: number | null; /** numbers held by sellers: a device without a seller must not pick one of these */ takenDeviceNos: number[] }) {
   const flushRef = useRef<() => Promise<void>>(undefined);
   const { data: live, stale, refresh } = useLive<Initial>(`/api/live/booth/${initial.booth.id}`, initial, 3000, mergeBooth, () => flushRef.current?.());
   const offline = useOfflineSales(initial.booth.id, () => { void refresh(); }, staffDeviceNo);
@@ -449,7 +450,7 @@ export function BoothPos({ initial, shop, sellerName, staffDeviceNo, takenDevice
         />
       )}
 
-      {done && <DoneScreen done={done} onNext={() => setDone(null)} deviceNo={offline.deviceNo} boothName={initial.booth.name} />}
+      {done && <DoneScreen done={done} onNext={() => setDone(null)} deviceNo={offline.deviceNo} boothName={initial.booth.name} boothId={initial.booth.id} slipEnabled={slipEnabled} />}
 
       {choosing && byId.get(choosing) && (
         <OptionSheet
@@ -562,7 +563,7 @@ function CartBody({ lines, totals, shop, nextQueue, count, onQty, onClear, onPay
 }
 
 /** Full screen after a sale: the queue number is what staff call out, so it is the biggest thing on screen. */
-function DoneScreen({ done, onNext, deviceNo, boothName }: { done: Done; onNext: () => void; deviceNo: number | null; boothName: string }) {
+function DoneScreen({ done, onNext, deviceNo, boothName, boothId, slipEnabled }: { done: Done; onNext: () => void; deviceNo: number | null; boothName: string; boothId: string; slipEnabled: boolean }) {
   const [at] = useState(() => clock(new Date()));
   const [born] = useState(() => Date.now());
   const next = () => { if (Date.now() - born < 600) return; onNext(); }; // an Enter still held from the pay screen must not close this at once
@@ -603,6 +604,7 @@ function DoneScreen({ done, onNext, deviceNo, boothName }: { done: Done; onNext:
           <span className={`num min-w-0 whitespace-nowrap font-bold leading-[1.1] ${q <= 5 ? "text-[1.875rem]" : "text-2xl"}`}>{done.queueLabel}</span>
           <span className="ml-auto whitespace-nowrap text-sm text-ink-soft max-[360px]:hidden">เรียกตามเลขนี้</span>
         </div>
+        {done.paid.some((p) => p.method === "PROMPTPAY") && <BoothSlip boothId={boothId} orderId={done.orderId} queueLabel={done.queueLabel} enabled={slipEnabled} />}
         {done.offline && <p className="mt-3 rounded-xl bg-mustard-wash px-4 py-2.5 text-sm font-medium leading-normal">ออฟไลน์อยู่ — บิลนี้รออยู่ในเครื่อง ส่งของให้ลูกค้าได้เลย เรียกลูกค้าด้วยเลขนี้ตลอด ไม่ต้องแปลงเป็นเลขอื่นเมื่อสัญญาณกลับมา</p>}
         {done.bill && done.bill.length > 0 && <p className="mt-3 hidden text-sm text-ink-soft lg:block wide:hidden">{done.bill.length} รายการ{deviceNo !== null ? ` · เครื่อง ${deviceNo}` : ""}</p>}
         {(done.orderId || (done.offline && done.bill)) && <PrintBill key={done.orderId || done.queueLabel} orderId={done.orderId} boothName={boothName} offline={done.offline && done.bill ? { queueLabel: done.queueLabel, total: done.total, change: done.change, paid: done.paid, bill: done.bill } : null} />}

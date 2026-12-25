@@ -67,7 +67,7 @@ export async function setupGuild(): Promise<{ made: string[]; had: string[] }> {
       });
       made.push(`ห้อง ${room.name}`);
     }
-    if (room.kind !== "SLIP") {
+    {
       const hooks = await rest<Hook[]>("GET", `/channels/${ch.id}/webhooks`);
       if (!hooks.some((h) => h.name === "POS")) { await rest<Hook>("POST", `/channels/${ch.id}/webhooks`, { name: "POS" }); made.push(`ตัวส่งข้อความห้อง ${room.name}`); }
     }

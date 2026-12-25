@@ -4,6 +4,7 @@ import { boardData, liveVersion } from "@/server/live";
 import { denyKitchen } from "@/server/session";
 import { vapidPublicKey } from "@/server/push";
 import { getShop } from "@/server/shop";
+import { slipReady } from "@/server/slip";
 import { FloorHome } from "./FloorHome";
 import { SellScreen } from "./SellScreen";
 
@@ -20,7 +21,7 @@ export default async function ShopHome({ searchParams }: { searchParams: Promise
   const [v, board] = await Promise.all([liveVersion(), boardData()]);
   const initial = { v, ...board };
   if (!sp.table && !sp.order && !sp.takeaway) return <FloorHome initial={initial} pushKey={vapidPublicKey()} />;
-  const [menu, shop] = await Promise.all([listMenu({ activeOnly: true, boothId: null }), getShop()]);
+  const [menu, shop, slipEnabled] = await Promise.all([listMenu({ activeOnly: true, boothId: null }), getShop(), slipReady()]);
   const start = sp.table ? { kind: "table" as const, tableId: sp.table } : sp.order ? { kind: "order" as const, orderId: sp.order } : { kind: "takeaway" as const };
-  return <SellScreen initial={initial} menu={menu} shop={{ serviceBp: shop.serviceBp, promptPayId: shop.promptPayId }} start={start} />;
+  return <SellScreen initial={initial} menu={menu} shop={{ serviceBp: shop.serviceBp, promptPayId: shop.promptPayId }} slipEnabled={slipEnabled} start={start} />;
 }

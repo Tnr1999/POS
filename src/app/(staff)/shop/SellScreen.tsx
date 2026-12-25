@@ -25,7 +25,7 @@ type Cart = Record<string, { qty: number; note: string }>;
  * and send it to the kitchen. A table that already has a bill shows it above the new items,
  * and can be paid from here.
  */
-export function SellScreen({ initial, menu, shop, start }: { initial: Initial; menu: Menu; shop: ShopPay; start: Dest }) {
+export function SellScreen({ initial, menu, shop, slipEnabled = false, start }: { initial: Initial; menu: Menu; shop: ShopPay; slipEnabled?: boolean; start: Dest }) {
   const { data, stale, refresh } = useLive<Initial>("/api/live/pos", initial);
   const toast = useToast();
   const router = useRouter();
@@ -267,6 +267,7 @@ export function SellScreen({ initial, menu, shop, start }: { initial: Initial; m
           order={pay}
           latest={data.orders.find((o) => o.id === pay.id) ?? null}
           shop={shop}
+          slipEnabled={slipEnabled}
           onClose={() => { setPay(null); if (paid.current) router.push("/shop"); }}
           onPaid={async () => { paid.current = true; await refresh(); }}
           doneLabel="กลับผังโต๊ะ"
