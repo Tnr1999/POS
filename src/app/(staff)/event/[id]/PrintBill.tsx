@@ -56,7 +56,7 @@ const toFile = async (dataUrl: string, name: string) => new File([await (await f
  * Without it: the picture is drawn BEFORE the tap (iOS refuses a share started after waiting) and the tap opens the share sheet.
  * Closing the sheet or any failure never blocks the screen and never touches the bill.
  */
-export function PrintBill({ orderId, boothName, offline }: { orderId: string; boothName: string; offline: PrintOffline | null }) {
+export function PrintBill({ orderId, boothName, offline, children }: { orderId: string; boothName: string; offline: PrintOffline | null; /** the sell-next button: it sits in the same row as print, pinned to the bottom of a short screen */ children?: React.ReactNode }) {
   const direct = useSyncExternalStore(() => () => {}, () => btSupported(), () => false);
   const [st, setSt] = useState<"drawing" | "ready" | "failed">("drawing");
   const [file, setFile] = useState<File | null>(null);
@@ -141,14 +141,7 @@ export function PrintBill({ orderId, boothName, offline }: { orderId: string; bo
   }, [bt.s, bt.msg, direct]);
   const label = st === "drawing" ? "กำลังเตรียมบิล…" : st === "failed" ? "เตรียมบิลไม่สำเร็จ · ลองอีกครั้ง" : direct ? (bt.s === "busy" ? "กำลังพิมพ์…" : bt.s === "sent" ? "พิมพ์อีกครั้ง" : bt.s === "failed" ? "ลองพิมพ์อีกครั้ง" : "พิมพ์บิล") : "พิมพ์บิล";
   return (
-    <div className="relative mt-6 max-sm:mt-auto lg:mt-10">
-      {/* sits in the free space just above the button: never over the title, never over "ขายต่อ" */}
-      {toast && <div role="status" aria-live="polite" className="pointer-events-none absolute inset-x-0 bottom-full z-10 mb-1.5 flex justify-center"><span className="float-in inline-flex items-center gap-1.5 rounded-xl bg-ink px-3.5 py-1.5 text-sm font-bold text-paper shadow-md"><IconCheck width={16} height={16} aria-hidden="true" />{toast}</span></div>}
-      <button ref={btnRef} type="button" className="btn btn-lg w-full whitespace-nowrap" onClick={press} disabled={st === "drawing" || (direct && bt.s === "busy")} aria-busy={st === "drawing" || bt.s === "busy"}>
-        <IconPrint width={20} height={20} aria-hidden="true" />
-        {label}
-        <kbd aria-hidden="true" className="ml-2 hidden rounded-md bg-paper-deep px-1.5 text-xs font-semibold text-ink-soft lg:inline">P</kbd>
-      </button>
+    <div className="mt-6 max-sm:mt-auto lg:mt-10">
       {direct && bt.msg && <p role="status" className={`mt-2 text-sm font-semibold leading-normal ${bt.s === "failed" ? "text-chili-deep" : "text-ink-soft"}`}>{bt.s === "sent" ? "✓ " : ""}{bt.msg}</p>}
       {direct && bt.s !== "busy" && (bt.msg || btInfo().known) && <button type="button" className="btn mt-2 w-full whitespace-nowrap" onClick={changePrinter}>เปลี่ยนเครื่องพิมพ์</button>}
       {/* the old receipt page is the spare way: when there is no Bluetooth here, or the print did not work */}
@@ -161,6 +154,17 @@ export function PrintBill({ orderId, boothName, offline }: { orderId: string; bo
           <button type="button" className="btn mt-2 w-full" onClick={() => setFallback(false)}>ปิดรูป</button>
         </div>
       )}
+      {/* print and sell-next share one row, stuck to the bottom of the screen on a phone so "ขายต่อ" can never fall off it */}
+      <div className="relative mt-3 flex gap-3 max-sm:sticky max-sm:bottom-0 max-sm:z-10 max-sm:-mx-1 max-sm:bg-paper max-sm:px-1 max-sm:pb-1 max-sm:pt-2">
+        {/* sits in the free space just above the button: never over the title, never over "ขายต่อ" */}
+        {toast && <div role="status" aria-live="polite" className="pointer-events-none absolute inset-x-0 bottom-full z-10 mb-1.5 flex justify-center"><span className="float-in inline-flex items-center gap-1.5 rounded-xl bg-ink px-3.5 py-1.5 text-sm font-bold text-paper shadow-md"><IconCheck width={16} height={16} aria-hidden="true" />{toast}</span></div>}
+        <button ref={btnRef} type="button" className="btn btn-lg min-w-0 flex-1 !px-2 text-center leading-tight" onClick={press} disabled={st === "drawing" || (direct && bt.s === "busy")} aria-busy={st === "drawing" || bt.s === "busy"}>
+          <IconPrint width={20} height={20} aria-hidden="true" />
+        {label}
+          <kbd aria-hidden="true" className="ml-2 hidden rounded-md bg-paper-deep px-1.5 text-xs font-semibold text-ink-soft lg:inline">P</kbd>
+      </button>
+        {children}
+      </div>
     </div>
   );
 }

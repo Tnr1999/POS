@@ -169,10 +169,14 @@ export function crossingsFromMovements(rows: { name: string; delta: number; bala
   return crossings(rows.filter((r) => r.delta < 0).map((r) => ({ name: r.name, qty: -r.delta, after: r.balance })), low);
 }
 
-/** What goes above a slip photo in the slip room: whose bill, how much was transferred, who sold it. User text is cleaned (no mentions, no line breaks). */
-export function slipCaption(x: { label: string; where: string; transfer: number; by?: string | null; method?: string; device?: number | null }): string {
+/**
+ * What goes above a slip photo in the slip room. Line 1 (bold): where, bill number, and the amount; a split bill says how much of the bill was
+ * transferred. Line 2: how it was paid, who sold it, which device. User text is cleaned (no mentions, no line breaks).
+ */
+export function slipCaption(x: { label: string; where: string; transfer: number; total?: number; by?: string | null; method?: string; device?: number | null }): string {
+  const amount = x.total !== undefined && x.total > x.transfer ? `โอน ${baht(x.transfer)} จากบิล ${baht(x.total)}` : baht(x.transfer);
   const second = [x.method ?? "พร้อมเพย์", x.by ? clean(x.by, 40) : "", x.device ? `เครื่อง ${x.device}` : ""].filter(Boolean).join(" · ");
-  return `**${clean(x.where, 40)} · บิล ${clean(x.label, 20)} · ${baht(x.transfer)}**\n${second}`;
+  return `**${clean(x.where, 40)} · บิล ${clean(x.label, 20)} · ${amount}**\n${second}`;
 }
 
 /** The first bytes decide what a file is: only photos are accepted (never trust the name or the type the browser says). */
@@ -183,19 +187,22 @@ export function imageKind(b: Uint8Array): { mime: string; ext: string } | null {
   return null;
 }
 
-/** One photo to a webhook (multipart). Never throws, never logs the link. 429: waits what Discord says (at most 5 s) and tries once more. A timeout is NOT retried (it may have arrived). */
-export async function sendDiscordFile(url: string | undefined, content: string, file: { bytes: Uint8Array; name: string; mime: string }, fetchImpl: typeof fetch = fetch): Promise<boolean> {
-  if (!url) return false;
+/**
+ * One photo to a webhook (multipart). Never throws, never logs the link. 429: waits what Discord says (at most 5 s) and tries once more.
+ * "timeout" = no answer in 9 s: it may have arrived, so it is never retried here (the person decides). "failed" = Discord did not take it.
+ */
+export async function sendDiscordFile(url: string | undefined, content: string, file: { bytes: Uint8Array; name: string; mime: string }, fetchImpl: typeof fetch = fetch): Promise<"ok" | "timeout" | "failed"> {
+  if (!url) return "failed";
   for (let attempt = 1; attempt <= 2; attempt++) {
     try {
       const form = new FormData();
       form.set("payload_json", JSON.stringify({ content: content.slice(0, 1900), allowed_mentions: { parse: [] } }));
       form.set("files[0]", new Blob([file.bytes as BlobPart], { type: file.mime }), file.name);
       const r = await fetchImpl(url, { method: "POST", body: form, signal: AbortSignal.timeout(9000) });
-      if (r.status >= 200 && r.status < 300) return true;
+      if (r.status >= 200 && r.status < 300) return "ok";
       if (r.status === 429 && attempt === 1) { const wait = Number(r.headers.get("retry-after")) || 1; await new Promise((res) => setTimeout(res, Math.min(5, wait) * 1000)); continue; }
-      return false;
-    } catch { return false; }
+      return "failed";
+    } catch (e) { return e instanceof Error && (e.name === "TimeoutError" || e.name === "AbortError") ? "timeout" : "failed"; }
   }
-  return false;
+  return "failed";
 }

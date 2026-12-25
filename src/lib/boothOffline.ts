@@ -115,11 +115,6 @@ export function nextTicket(boothId: string, device: number, day: string): string
 }
 
 /** Staff tapped "รับทราบ": stop showing the red bar for the notices so far. */
-/** The real queue number a ticket became once it reached the server (null while it has not). */
-export function syncedLabelFor(boothId: string, ticket: string): string | null {
-  try { return (JSON.parse(read(DONE(boothId)) ?? "[]") as SyncedSale[]).find((s) => s.ticket === ticket)?.label ?? null; } catch { return null; }
-}
-
 export function acknowledgeSynced(boothId: string) {
   const prev = (() => { try { return JSON.parse(read(DONE(boothId)) ?? "[]") as SyncedSale[]; } catch { return []; } })();
   write(DONE(boothId), JSON.stringify(prev.map((x) => ({ ...x, seen: true }))));

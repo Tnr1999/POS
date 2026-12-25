@@ -3,6 +3,7 @@ import { db, reset, seedBooths } from "./helpers";
 import { imageKind, sendDiscordFile, slipCaption } from "@/lib/discord";
 import { fitSize } from "@/lib/slipImage";
 import { classify } from "@/lib/slipOutbox";
+import { slipText } from "@/lib/useSlip";
 
 vi.mock("server-only", () => ({}));
 const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3, 4, 5]);
@@ -22,11 +23,25 @@ describe("slip photo helpers", () => {
   it("caption: bill, where, transfer amount, seller; no mentions", () => {
     expect(slipCaption({ label: "B7", where: "บูธเบียร์", transfer: 48000, by: "สมชาย", device: 2 })).toBe("**บูธเบียร์ · บิล B7 · ฿480**\nพร้อมเพย์ · สมชาย · เครื่อง 2");
     expect(slipCaption({ label: "#3", where: "ร้าน โต๊ะ 2", transfer: 100, by: "@everyone" })).not.toContain("@everyone");
+    expect(slipCaption({ label: "A12", where: "บูธข้าว", transfer: 1000, total: 11000 }).split("\n")[0]).toBe("**บูธข้าว · บิล A12 · โอน ฿10 จากบิล ฿110**"); // split bill
   });
-  it("retries by itself when offline or the bill is not in yet; a missing room needs a person", () => {
-    expect(classify(0).status).toBe("waiting"); expect(classify(404)).toEqual({ status: "waiting", reason: "bill_not_synced" });
-    expect(classify(502).status).toBe("waiting"); expect(classify(503)).toEqual({ status: "failed", reason: "not_set" });
-    expect(classify(422).status).toBe("failed");
+  it("retries by itself only when offline or the bill is not in yet; everything else waits for a person, with its own reason", () => {
+    expect(classify(0, false)).toEqual({ status: "waiting", reason: "network" });
+    expect(classify(404, true)).toEqual({ status: "waiting", reason: "bill_not_synced" });
+    expect(classify(404, false)).toEqual({ status: "failed", reason: "not_transfer" });
+    expect(classify(401, true)).toEqual({ status: "failed", reason: "login" });
+    expect(classify(502, true)).toEqual({ status: "failed", reason: "discord" }); // Discord down is not "no internet"
+    expect(classify(504, true)).toEqual({ status: "failed", reason: "unsure" }); // it may have arrived: never resend by itself
+    expect(classify(503, true)).toEqual({ status: "failed", reason: "not_set" });
+    expect(classify(422, true).status).toBe("failed");
+  });
+  it("what the cashier reads: no red box for a bill still syncing; Discord slow and login each say their own thing", () => {
+    expect(slipText("waiting", "bill_not_synced").tone).toBe("plain");
+    expect(slipText("waiting", "network")).toMatchObject({ tone: "bad", head: "ยังส่งไม่ได้", again: true });
+    expect(slipText("failed", "unsure").head).toBe("Discord ตอบช้า");
+    expect(slipText("failed", "login").head).toBe("ล็อกอินหมดอายุ");
+    expect(slipText("failed", "gave_up").again).toBe(true);
+    expect(slipText("sent").tone).toBe("ok");
   });
 });
 
@@ -35,18 +50,20 @@ describe("sending a photo to a webhook", () => {
   it("posts multipart with mentions switched off", async () => {
     let got: FormData | null = null;
     const f = (async (_u: string, init: { body: FormData }) => { got = init.body; return new Response("{}", { status: 200 }); }) as unknown as typeof fetch;
-    expect(await sendDiscordFile("https://hook.test/x", "hello @everyone", file, f)).toBe(true);
+    expect(await sendDiscordFile("https://hook.test/x", "hello @everyone", file, f)).toBe("ok");
     expect(JSON.parse(String(got!.get("payload_json")))).toMatchObject({ content: "hello @everyone", allowed_mentions: { parse: [] } });
     expect((got!.get("files[0]") as File).name).toBe("slip.jpg");
   });
   it("no link: false; 429 once then ok; timeout is not retried", async () => {
-    expect(await sendDiscordFile(undefined, "x", file)).toBe(false);
+    expect(await sendDiscordFile(undefined, "x", file)).toBe("failed");
     let n = 0;
     const limited = (async () => (++n === 1 ? new Response("{}", { status: 429, headers: { "retry-after": "0" } }) : new Response("{}", { status: 200 }))) as unknown as typeof fetch;
-    expect(await sendDiscordFile("https://hook.test/x", "x", file, limited)).toBe(true); expect(n).toBe(2);
+    expect(await sendDiscordFile("https://hook.test/x", "x", file, limited)).toBe("ok"); expect(n).toBe(2);
     let m = 0;
-    const slow = (async () => { m++; throw new Error("timeout"); }) as unknown as typeof fetch;
-    expect(await sendDiscordFile("https://hook.test/x", "x", file, slow)).toBe(false); expect(m).toBe(1);
+    const slow = (async () => { m++; throw new DOMException("timed out", "TimeoutError"); }) as unknown as typeof fetch;
+    expect(await sendDiscordFile("https://hook.test/x", "x", file, slow)).toBe("timeout"); expect(m).toBe(1);
+    const down = (async () => new Response("{}", { status: 500 })) as unknown as typeof fetch;
+    expect(await sendDiscordFile("https://hook.test/x", "x", file, down)).toBe("failed");
   });
 });
 
@@ -87,11 +104,35 @@ describe("server: a slip for one bill", () => {
     await sendSlip("EVENT", { orderId: r.orderId }, new Uint8Array([0xff, 0xd8, 0xff, 9, 9, 9, 9, 9]));
     expect(posts).toHaveLength(2);
   });
-  it("finds a booth bill by its queue number (offline sales that synced later)", async () => {
+  it("finds a booth bill by the submission id of an offline sale (never by queue number, which repeats)", async () => {
     const { sendSlip } = await import("@/server/slip");
-    const { r, beerBooth } = await boothBill("PROMPTPAY");
-    expect((await sendSlip("EVENT", { boothId: beerBooth.id, label: r.queueLabel }, JPEG)).ok).toBe(true);
-    expect(await sendSlip("EVENT", { boothId: beerBooth.id, label: "B999" }, JPEG)).toMatchObject({ ok: false, status: 404 });
+    const { boothSale } = await import("@/server/orders");
+    const { beerBooth, beer } = await seedBooths();
+    const r = await boothSale({ boothId: beerBooth.id, lines: [{ menuItemId: beer.id, qty: 1 }], method: "PROMPTPAY", submissionId: "sub-offline-1" });
+    expect((await sendSlip("EVENT", { boothId: beerBooth.id, submissionId: "sub-offline-1" }, JPEG)).ok).toBe(true);
+    expect(posts[0].content).toContain(`บิล ${r.queueLabel}`);
+    expect(await sendSlip("EVENT", { boothId: beerBooth.id, submissionId: "not-synced-yet" }, JPEG)).toMatchObject({ ok: false, status: 404 }); // the phone waits and asks again
+    expect(await sendSlip("EVENT", { boothId: "other-booth", submissionId: "sub-offline-1" }, JPEG)).toMatchObject({ ok: false, status: 404 });
+  });
+  it("12 offline bills: the first slip still finds its own bill (the phone's list of synced tickets holds only 10)", async () => {
+    const { sendSlip } = await import("@/server/slip");
+    const { boothSale } = await import("@/server/orders");
+    const { riceBooth, rice } = await seedBooths();
+    for (let i = 1; i <= 12; i++) await boothSale({ boothId: riceBooth.id, lines: [{ menuItemId: rice.id, qty: 1 }], method: "PROMPTPAY", submissionId: `sub-${i}` });
+    for (const i of [1, 2, 12]) expect((await sendSlip("EVENT", { boothId: riceBooth.id, submissionId: `sub-${i}` }, new Uint8Array([0xff, 0xd8, 0xff, i, i, i, i, i]))).ok).toBe(true);
+    expect(posts).toHaveLength(3);
+    expect(posts[0].content).toContain("บิล A1"); expect(posts[1].content).toContain("บิล A2"); expect(posts[2].content).toContain("บิล A12");
+  });
+  it("a split bill says how much was transferred out of the bill; Discord slow = unsure, Discord down = discord", async () => {
+    const { sendSlip } = await import("@/server/slip");
+    const prisma = await db();
+    const o = await prisma.order.create({ data: { type: "TAKEAWAY", status: "PAID", paidAt: new Date(), total: 11000, payments: { create: [{ method: "PROMPTPAY", amount: 1000, received: 1000 }, { method: "CASH", amount: 10000, received: 10000 }] } } });
+    expect((await sendSlip("SHOP", { orderId: o.id }, JPEG)).ok).toBe(true);
+    expect(posts[0].content).toContain("โอน ฿10 จากบิล ฿110"); expect(posts[0].content).toContain("พร้อมเพย์ + เงินสด");
+    vi.stubGlobal("fetch", async () => { throw new DOMException("t", "TimeoutError"); });
+    expect(await sendSlip("SHOP", { orderId: o.id }, new Uint8Array([0xff, 0xd8, 0xff, 5, 5, 5, 5, 5]))).toMatchObject({ ok: false, status: 504, error: "unsure" });
+    vi.stubGlobal("fetch", async () => new Response("{}", { status: 500 }));
+    expect(await sendSlip("SHOP", { orderId: o.id }, new Uint8Array([0xff, 0xd8, 0xff, 6, 6, 6, 6, 6]))).toMatchObject({ ok: false, status: 502, error: "discord" });
   });
   it("cash bills, the other side's bills, other files and big files are refused", async () => {
     const { sendSlip } = await import("@/server/slip");
@@ -99,8 +140,6 @@ describe("server: a slip for one bill", () => {
     expect(await sendSlip("EVENT", { orderId: cash.r.orderId }, JPEG)).toMatchObject({ ok: false, status: 422, error: "not_transfer" });
     const shop = await shopBill("PROMPTPAY");
     expect(await sendSlip("EVENT", { orderId: shop.id }, JPEG)).toMatchObject({ ok: false, status: 404 }); // booth side cannot send a restaurant bill
-    const { r } = await boothBill("PROMPTPAY").catch(() => ({ r: null }));
-    void r;
     expect(await sendSlip("SHOP", { orderId: cash.r.orderId }, JPEG)).toMatchObject({ ok: false, status: 404 }); // restaurant side cannot send a booth bill
     expect(await sendSlip("SHOP", { orderId: shop.id }, new TextEncoder().encode("<script>"))).toMatchObject({ ok: false, status: 415 });
     expect(await sendSlip("SHOP", { orderId: shop.id }, new Uint8Array(4_000_001).fill(1))).toMatchObject({ ok: false, status: 413 });
@@ -108,13 +147,13 @@ describe("server: a slip for one bill", () => {
     expect(posts).toHaveLength(0);
   });
   it("restaurant transfer bill works; cash does not; no room set up means not_set (and the buttons hide)", async () => {
-    const { sendSlip, slipReady } = await import("@/server/slip");
+    const { sendSlip, slipReady, forgetSlipReady } = await import("@/server/slip");
     const t = await shopBill("PROMPTPAY"); const c = await shopBill("CASH");
     expect((await sendSlip("SHOP", { orderId: t.id }, JPEG)).ok).toBe(true);
     expect(posts[0].content).toContain("น้องฟ้า"); expect(posts[0].content).toContain(`#${t.no}`);
     expect(await sendSlip("SHOP", { orderId: c.id }, JPEG)).toMatchObject({ ok: false, error: "not_transfer" });
     expect(await slipReady()).toBe(true);
-    vi.unstubAllEnvs();
+    vi.unstubAllEnvs(); forgetSlipReady();
     expect(await slipReady()).toBe(false);
     expect(await sendSlip("SHOP", { orderId: t.id }, new Uint8Array([0xff, 0xd8, 0xff, 7, 7, 7, 7, 7]))).toMatchObject({ ok: false, status: 503, error: "not_set" });
   });

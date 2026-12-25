@@ -25,7 +25,7 @@ const EDGE = "shadow-[0_1px_2px_rgb(43_33_26/.07),0_0_0_1px_rgb(43_33_26/.08)]";
  * live copy. If they disagree (a customer added a dish meanwhile, or another device closed the bill) we say so and
  * block payment rather than charge a different amount than the one on screen.
  */
-export function CheckoutSheet({ order: opened, latest, shop, slipEnabled = false, onClose, onPaid, doneLabel = "เสร็จสิ้น" }: { order: BoardOrder; latest: BoardOrder | null; shop: ShopPay; slipEnabled?: boolean; onClose: () => void; onPaid: () => Promise<void>; doneLabel?: string }) {
+export function CheckoutSheet({ order: opened, latest, shop, onClose, onPaid, doneLabel = "เสร็จสิ้น" }: { order: BoardOrder; latest: BoardOrder | null; shop: ShopPay; onClose: () => void; onPaid: () => Promise<void>; doneLabel?: string }) {
   // The bill changed while this sheet was open (a customer added a dish): show the new bill here, keep what was typed and any split parts.
   const sumOf = (o: BoardOrder) => o.items.reduce((s, i) => s + i.price * i.qty, 0);
   const moved = latest !== null && (sumOf(latest) !== sumOf(opened) || latest.items.length !== opened.items.length);
@@ -127,7 +127,7 @@ export function CheckoutSheet({ order: opened, latest, shop, slipEnabled = false
   if (done) {
     return (
       <Sheet open onClose={onClose} title="ปิดบิลเรียบร้อย" page bare>
-        <div className="flex h-full min-h-0 flex-col items-center justify-center gap-3 overflow-y-auto px-4 py-8 text-center lg:h-auto lg:justify-start lg:pb-8 lg:pt-[22vh]">
+        <div className="flex h-full min-h-0 flex-col items-center justify-center gap-3 overflow-y-auto px-4 py-8 text-center max-lg:pb-48 lg:h-auto lg:justify-start lg:pb-8 lg:pt-[22vh]">
           <span className="check-pop grid h-[4.5rem] w-[4.5rem] place-items-center rounded-full bg-herb-wash text-herb"><IconCheck width={32} height={32} aria-hidden="true" /></span>
           <p className="text-[1.375rem] font-semibold text-ink-soft">ปิดบิลเรียบร้อย</p>
           <p className="num whitespace-nowrap text-[3.75rem] font-bold leading-none tracking-[-0.02em] sm:text-[4.5rem]">฿{baht(done.total)}</p>
@@ -157,10 +157,12 @@ export function CheckoutSheet({ order: opened, latest, shop, slipEnabled = false
             </ul>
           )}
         </div>
-        {done.paid.some((p) => p.method === "PROMPTPAY") && !done.already && <ShopSlip orderId={done.orderId} enabled={slipEnabled} />}
-        <div className="mx-auto flex w-full max-w-[26.25rem] gap-2.5 px-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] max-lg:fixed max-lg:inset-x-0 max-lg:bottom-0 max-lg:max-w-none">
-          <a className="btn btn-lg flex-1 whitespace-nowrap" href={`/receipt/${done.orderId}?print=1`} target="_blank" rel="noopener"><IconPrint width={20} height={20} aria-hidden="true" /> พิมพ์ใบเสร็จ</a>
-          <button className="btn btn-lg flex-1 whitespace-nowrap !bg-paper-deep" onClick={() => { if (Date.now() - doneAt.current > 700) onClose(); }} autoFocus>{doneLabel}</button>
+        <div className="mx-auto flex w-full max-w-[26.25rem] flex-col px-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] max-lg:fixed max-lg:inset-x-0 max-lg:bottom-0 max-lg:max-w-none max-lg:bg-paper max-lg:pt-2">
+          {done.paid.some((p) => p.method === "PROMPTPAY") && !done.already && <ShopSlip orderId={done.orderId} label={title} />}
+          <div className="flex gap-2.5">
+            <a className="btn btn-lg flex-1 whitespace-nowrap" href={`/receipt/${done.orderId}?print=1`} target="_blank" rel="noopener"><IconPrint width={20} height={20} aria-hidden="true" /> พิมพ์ใบเสร็จ</a>
+            <button className="btn btn-lg flex-1 whitespace-nowrap !bg-paper-deep" onClick={() => { if (Date.now() - doneAt.current > 700) onClose(); }} autoFocus>{doneLabel}</button>
+          </div>
         </div>
       </Sheet>
     );

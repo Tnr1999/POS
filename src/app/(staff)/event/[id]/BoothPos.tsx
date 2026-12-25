@@ -25,6 +25,7 @@ import { DEVICE_NUMBERS, pendingQty, withTimeout, type OfflineSale } from "@/lib
 import { useToast } from "@/components/Toast";
 import { useOfflineSales } from "./useOfflineSales";
 import { OfflineBar } from "./OfflineBar";
+import { SlipPendingBar } from "@/components/SlipPendingBar";
 import { BoothBills } from "./BoothBills";
 import { boothStyle } from "@/lib/boothColor";
 import { rememberBooth } from "@/lib/lastBooth";
@@ -54,7 +55,7 @@ function shopClock(ms: number) {
   const hm = `${String(d.getUTCHours()).padStart(2, "0")}:${String(d.getUTCMinutes()).padStart(2, "0")}`;
   return `วัน${DAYS[d.getUTCDay()]}ที่ ${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]} ${hm}`;
 }
-type Done = { orderId: string; queueLabel: string; total: number; change: number; /** how it was paid: one entry per method, so the done screen can say cash or transfer */ paid: { method: "CASH" | "PROMPTPAY"; amount: number }[]; /** saved on this device only, not sent yet */ offline?: boolean; /** something the cashier must read on this screen (a toast would sit behind it) */ note?: string; /** the frozen bill, for the wide done screen */ bill?: { key: string; name: string; qty: number; sum: number }[] };
+type Done = { orderId: string; /** the id the phone made for this sale: finds an offline sale on the server once it has synced */ submissionId?: string; queueLabel: string; total: number; change: number; /** how it was paid: one entry per method, so the done screen can say cash or transfer */ paid: { method: "CASH" | "PROMPTPAY"; amount: number }[]; /** saved on this device only, not sent yet */ offline?: boolean; /** something the cashier must read on this screen (a toast would sit behind it) */ note?: string; /** the frozen bill, for the wide done screen */ bill?: { key: string; name: string; qty: number; sum: number }[] };
 
 /** A slim answer ("menuSame") leaves the menu out and sends only each item's stock: put the held menu back and apply the new stock. */
 function mergeBooth(prev: Initial, next: Initial): Initial {
@@ -69,7 +70,7 @@ const knownBooked = new Set<string>();
 /** Bills the cashier threw away: a page that was left and is still waiting must not keep them on the device or say anything about them. */
 const thrownAway = new Set<string>();
 
-export function BoothPos({ initial, shop, slipEnabled = false, sellerName, staffDeviceNo, takenDeviceNos }: { initial: Initial; shop: ShopPay; /** the Discord slip room is set up */ slipEnabled?: boolean; sellerName: string | null; /** the signed-in seller's own number (set by the owner), if any */ staffDeviceNo: number | null; /** numbers held by sellers: a device without a seller must not pick one of these */ takenDeviceNos: number[] }) {
+export function BoothPos({ initial, shop, sellerName, staffDeviceNo, takenDeviceNos }: { initial: Initial; shop: ShopPay; sellerName: string | null; /** the signed-in seller's own number (set by the owner), if any */ staffDeviceNo: number | null; /** numbers held by sellers: a device without a seller must not pick one of these */ takenDeviceNos: number[] }) {
   const flushRef = useRef<() => Promise<void>>(undefined);
   const { data: live, stale, refresh } = useLive<Initial>(`/api/live/booth/${initial.booth.id}`, initial, 3000, mergeBooth, () => flushRef.current?.());
   const offline = useOfflineSales(initial.booth.id, () => { void refresh(); }, staffDeviceNo);
@@ -321,6 +322,7 @@ export function BoothPos({ initial, shop, slipEnabled = false, sellerName, staff
   return (
     <>
       {offline.online && <OnlineBanner stale={stale} />}
+      <SlipPendingBar />
       <OfflineBar online={offline.online} syncing={offline.syncing} queue={offline.queue} synced={offline.synced} onRetry={offline.retry} deviceNo={offline.deviceNo} onDevice={offline.setDeviceNo} locked={staffDeviceNo !== null} taken={takenDeviceNos} onAck={offline.acknowledge} />
       <BoothTint prefix={data.booth.prefix} />
       {!bills && (<>
@@ -437,7 +439,7 @@ export function BoothPos({ initial, shop, slipEnabled = false, sellerName, staff
           issues={snapIssues}
           shop={shop}
           onClose={() => setPaying(null)}
-          onSold={async (r, sid) => { if (!claimOnce(handled.current, sid)) return; forgetStored(sid, snap.lines, !r.offline); unsettled.current = null; savePending(); setCart((c) => withoutBill(c, snap.lines)); setCleared(null); setPaying(null); setDone({ ...r, bill: snap.bill }); await refresh(); }}
+          onSold={async (r, sid) => { if (!claimOnce(handled.current, sid)) return; forgetStored(sid, snap.lines, !r.offline); unsettled.current = null; savePending(); setCart((c) => withoutBill(c, snap.lines)); setCleared(null); setPaying(null); setDone({ ...r, bill: snap.bill, submissionId: sid }); await refresh(); }}
           onFail={async () => { await refresh(); }}
           onDiscard={(sid, booked) => {
             if (!booked) thrownAway.add(sid);
@@ -450,7 +452,7 @@ export function BoothPos({ initial, shop, slipEnabled = false, sellerName, staff
         />
       )}
 
-      {done && <DoneScreen done={done} onNext={() => setDone(null)} deviceNo={offline.deviceNo} boothName={initial.booth.name} boothId={initial.booth.id} slipEnabled={slipEnabled} />}
+      {done && <DoneScreen done={done} onNext={() => setDone(null)} deviceNo={offline.deviceNo} boothName={initial.booth.name} boothId={initial.booth.id} />}
 
       {choosing && byId.get(choosing) && (
         <OptionSheet
@@ -563,7 +565,7 @@ function CartBody({ lines, totals, shop, nextQueue, count, onQty, onClear, onPay
 }
 
 /** Full screen after a sale: the queue number is what staff call out, so it is the biggest thing on screen. */
-function DoneScreen({ done, onNext, deviceNo, boothName, boothId, slipEnabled }: { done: Done; onNext: () => void; deviceNo: number | null; boothName: string; boothId: string; slipEnabled: boolean }) {
+function DoneScreen({ done, onNext, deviceNo, boothName, boothId }: { done: Done; onNext: () => void; deviceNo: number | null; boothName: string; boothId: string }) {
   const [at] = useState(() => clock(new Date()));
   const [born] = useState(() => Date.now());
   const next = () => { if (Date.now() - born < 600) return; onNext(); }; // an Enter still held from the pay screen must not close this at once
@@ -604,13 +606,12 @@ function DoneScreen({ done, onNext, deviceNo, boothName, boothId, slipEnabled }:
           <span className={`num min-w-0 whitespace-nowrap font-bold leading-[1.1] ${q <= 5 ? "text-[1.875rem]" : "text-2xl"}`}>{done.queueLabel}</span>
           <span className="ml-auto whitespace-nowrap text-sm text-ink-soft max-[360px]:hidden">เรียกตามเลขนี้</span>
         </div>
-        {done.paid.some((p) => p.method === "PROMPTPAY") && <BoothSlip boothId={boothId} orderId={done.orderId} queueLabel={done.queueLabel} enabled={slipEnabled} />}
+        {done.paid.some((p) => p.method === "PROMPTPAY") && <BoothSlip boothId={boothId} orderId={done.orderId} submissionId={done.submissionId} queueLabel={done.queueLabel} />}
         {done.offline && <p className="mt-3 rounded-xl bg-mustard-wash px-4 py-2.5 text-sm font-medium leading-normal">ออฟไลน์อยู่ — บิลนี้รออยู่ในเครื่อง ส่งของให้ลูกค้าได้เลย เรียกลูกค้าด้วยเลขนี้ตลอด ไม่ต้องแปลงเป็นเลขอื่นเมื่อสัญญาณกลับมา</p>}
         {done.bill && done.bill.length > 0 && <p className="mt-3 hidden text-sm text-ink-soft lg:block wide:hidden">{done.bill.length} รายการ{deviceNo !== null ? ` · เครื่อง ${deviceNo}` : ""}</p>}
-        {(done.orderId || (done.offline && done.bill)) && <PrintBill key={done.orderId || done.queueLabel} orderId={done.orderId} boothName={boothName} offline={done.offline && done.bill ? { queueLabel: done.queueLabel, total: done.total, change: done.change, paid: done.paid, bill: done.bill } : null} />}
-        <div className="mt-3 flex gap-3 max-sm:pt-3">
-          <button className="btn btn-brand btn-lg flex-[1.4] focus:!outline-none focus-visible:!outline-none" onClick={next} onKeyDown={(e) => { if (e.repeat) e.preventDefault(); }} autoFocus>ขายต่อ<kbd aria-hidden="true" className="ml-2 hidden rounded-md bg-black/15 px-1.5 text-xs font-semibold 2xl:inline">↵</kbd></button>
-        </div>
+        {(done.orderId || (done.offline && done.bill)) ? <PrintBill key={done.orderId || done.queueLabel} orderId={done.orderId} boothName={boothName} offline={done.offline && done.bill ? { queueLabel: done.queueLabel, total: done.total, change: done.change, paid: done.paid, bill: done.bill } : null}>
+          <button className="btn btn-brand btn-lg min-w-0 flex-1 focus:!outline-none focus-visible:!outline-none" onClick={next} onKeyDown={(e) => { if (e.repeat) e.preventDefault(); }} autoFocus>ขายต่อ<kbd aria-hidden="true" className="ml-2 hidden rounded-md bg-black/15 px-1.5 text-xs font-semibold 2xl:inline">↵</kbd></button>
+        </PrintBill> : <div className="mt-6 max-sm:sticky max-sm:bottom-0 max-sm:mt-auto max-sm:bg-paper max-sm:pb-1 max-sm:pt-2"><button className="btn btn-brand btn-lg min-w-0 flex-1 focus:!outline-none focus-visible:!outline-none" onClick={next} onKeyDown={(e) => { if (e.repeat) e.preventDefault(); }} autoFocus>ขายต่อ<kbd aria-hidden="true" className="ml-2 hidden rounded-md bg-black/15 px-1.5 text-xs font-semibold 2xl:inline">↵</kbd></button></div>}
       </div>
       {done.bill && done.bill.length > 0 && (
         <aside className="float-in hidden min-w-0 flex-col border-l border-line p-8 wide:flex" style={{ "--i": 2 } as React.CSSProperties} aria-label="รายการในบิล">

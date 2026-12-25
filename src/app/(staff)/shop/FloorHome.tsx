@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { OnlineBanner } from "@/components/OnlineBanner";
+import { SlipPendingBar } from "@/components/SlipPendingBar";
 import { baht } from "@/lib/money";
 import { ageMinutes, ageText } from "@/lib/time";
 import { useNow } from "@/lib/useNow";
@@ -52,6 +53,7 @@ export function FloorHome({ initial, pushKey = null }: { initial: Initial; pushK
   return (
     <>
       <OnlineBanner stale={stale} />
+      <SlipPendingBar />
       <main className="mx-auto w-full max-w-[96rem] px-4 pb-[calc(var(--nav-h)+1.5rem)] pt-4 lg:px-6 lg:pb-8">
         <h1 className="sr-only">ผังโต๊ะ</h1>
 

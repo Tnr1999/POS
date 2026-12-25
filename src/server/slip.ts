@@ -10,16 +10,28 @@ import { imageKind, sendDiscordFile, slipCaption } from "@/lib/discord";
  */
 export const SLIP_MAX_BYTES = 4_000_000; // Vercel accepts about 4.5 MB per request
 
-export type SlipRef = { orderId?: string; boothId?: string; label?: string };
-export type SlipResult = { ok: true; duplicate?: boolean } | { ok: false; status: number; error: "bad_request" | "not_found" | "not_transfer" | "too_big" | "not_image" | "not_set" | "send_failed" };
+/** A bill is named by its id, or (a booth sale that was saved offline) by the submission id the phone made for it. Never by a queue number: those repeat. */
+export type SlipRef = { orderId?: string; boothId?: string; submissionId?: string };
+export type SlipError = "bad_request" | "not_found" | "not_transfer" | "too_big" | "not_image" | "not_set" | "discord" | "unsure";
+export type SlipResult = { ok: true; duplicate?: boolean } | { ok: false; status: number; error: SlipError };
 
 const recent = new Map<string, number>();
 const DUP_MS = 10 * 60_000;
 
-/** Is the slip room reachable (a link in the environment, or found through the bot)? The buttons are hidden when it is not. */
+let readyAt = 0, readyValue = false;
+/** Is the slip room reachable? Cached for a minute and never waits more than 4 s, so a slow Discord cannot slow a page. */
 export async function slipReady(): Promise<boolean> {
-  try { return !!(await resolveWebhook("SLIP")); } catch { return false; }
+  if (Date.now() - readyAt < 60_000) return readyValue;
+  const v = await Promise.race([resolveWebhook("SLIP").then((u) => !!u).catch(() => false), new Promise<null>((r) => setTimeout(() => r(null), 4000))]);
+  if (v === null) return readyValue; // no answer: keep what we knew, try again next time
+  readyAt = Date.now(); readyValue = v;
+  return v;
 }
+
+/** For tests: forget what slipReady() remembered. */
+export function forgetSlipReady() { readyAt = 0; }
+
+const sel = { id: true, no: true, total: true, queueNo: true, status: true, boothId: true, soldById: true, soldByName: true, table: { select: { name: true } }, booth: { select: { name: true, prefix: true } }, payments: { select: { method: true, amount: true } } } as const;
 
 export async function sendSlip(side: "SHOP" | "EVENT", ref: SlipRef, bytes: Uint8Array): Promise<SlipResult> {
   if (bytes.length === 0) return { ok: false, status: 400, error: "bad_request" };
@@ -27,15 +39,15 @@ export async function sendSlip(side: "SHOP" | "EVENT", ref: SlipRef, bytes: Uint
   const kind = imageKind(bytes);
   if (!kind) return { ok: false, status: 415, error: "not_image" };
 
-  let order = ref.orderId
-    ? await prisma.order.findUnique({ where: { id: ref.orderId }, select: sel })
-    : null;
-  if (!order && !ref.orderId && ref.boothId && ref.label) {
-    const booth = await prisma.booth.findUnique({ where: { id: ref.boothId }, select: { prefix: true } });
-    const m = booth && ref.label.startsWith(booth.prefix ?? "") ? /^(\d{1,6})$/.exec(ref.label.slice((booth.prefix ?? "").length)) : null;
-    if (m) order = await prisma.order.findFirst({ where: { boothId: ref.boothId, queueNo: Number(m[1]), status: "PAID" }, orderBy: { createdAt: "desc" }, select: sel });
+  let orderId = ref.orderId;
+  if (!orderId && ref.submissionId && ref.boothId && ref.submissionId.length <= 80) {
+    const hit = await prisma.orderItem.findFirst({ where: { submissionKey: { startsWith: `${ref.submissionId}:` }, order: { boothId: ref.boothId } }, select: { orderId: true } });
+    orderId = hit?.orderId;
+    if (!orderId) return { ok: false, status: 404, error: "not_found" }; // not synced yet: the phone waits and asks again
   }
-  if (!order) return { ok: false, status: ref.orderId || ref.label ? 404 : 400, error: ref.orderId || ref.label ? "not_found" : "bad_request" };
+  if (!orderId) return { ok: false, status: 400, error: "bad_request" };
+  const order = await prisma.order.findUnique({ where: { id: orderId }, select: sel });
+  if (!order) return { ok: false, status: 404, error: "not_found" };
   // Each side only handles its own bills.
   if ((side === "EVENT") !== !!order.boothId) return { ok: false, status: 404, error: "not_found" };
   const transfer = order.payments.filter((p) => p.method === "PROMPTPAY").reduce((n, p) => n + p.amount, 0);
@@ -51,12 +63,12 @@ export async function sendSlip(side: "SHOP" | "EVENT", ref: SlipRef, bytes: Uint
   const booth = !!order.boothId;
   const label = booth ? `${order.booth?.prefix ?? ""}${order.queueNo ?? ""}` : `#${order.no}`;
   const where = booth ? (order.booth?.name ?? "บูธ") : `ร้าน${order.table?.name ? ` ${order.table.name}` : ""}`;
-  const cash = order.payments.some((p) => p.method !== "PROMPTPAY");
+  const mixed = order.payments.some((p) => p.method !== "PROMPTPAY");
   const staff = order.soldById ? await prisma.staff.findUnique({ where: { id: order.soldById }, select: { deviceNo: true } }) : null;
-  const sent = await sendDiscordFile(url, slipCaption({ label, where, transfer, by: order.soldByName, method: cash ? "พร้อมเพย์ + เงินสด" : "พร้อมเพย์", device: staff?.deviceNo }), { bytes, name: `slip-${label.replace(/[^\w-]/g, "") || "bill"}.${kind.ext}`, mime: kind.mime });
-  if (!sent) return { ok: false, status: 502, error: "send_failed" };
+  const caption = slipCaption({ label, where, transfer, total: order.total ?? undefined, by: order.soldByName, method: mixed ? "พร้อมเพย์ + เงินสด" : "พร้อมเพย์", device: staff?.deviceNo ?? undefined });
+  const sent = await sendDiscordFile(url, caption, { bytes, name: `slip-${label.replace(/[^\w-]/g, "") || "bill"}.${kind.ext}`, mime: kind.mime });
+  if (sent === "timeout") return { ok: false, status: 504, error: "unsure" }; // it may have arrived: the person checks the room, then decides
+  if (sent === "failed") return { ok: false, status: 502, error: "discord" };
   recent.set(key, now);
   return { ok: true };
 }
-
-const sel = { id: true, no: true, queueNo: true, status: true, boothId: true, soldById: true, soldByName: true, table: { select: { name: true } }, booth: { select: { name: true, prefix: true } }, payments: { select: { method: true, amount: true } } } as const;
