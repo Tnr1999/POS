@@ -73,3 +73,5 @@ export const IconDessert = (p: P) => <Svg {...p}><path d="M7.5 11h9L12 21l-4.5-1
 export const IconAll = (p: P) => <Svg {...p}><rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/></Svg>;
 export const IconMore = (p: P) => <Svg {...p}><path d="M5 12h.01M12 12h.01M19 12h.01" strokeWidth="3"/></Svg>;
 export const IconCalendar = (p: P) => <Svg {...p}><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></Svg>;
+export const IconCamera = (p: P) => <Svg {...p}><path d="M4 8.5h3l1.5-2.5h7L17 8.5h3V19H4V8.5Z"/><circle cx="12" cy="13.5" r="3.5"/></Svg>;
+export const IconWarn = (p: P) => <Svg {...p}><path d="M12 4 3 19.5h18L12 4Z"/><path d="M12 10v4.5M12 17.2h.01"/></Svg>;

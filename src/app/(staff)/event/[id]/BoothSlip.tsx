@@ -3,6 +3,7 @@
 import { useRef } from "react";
 import { slipMessage, useSlip } from "@/lib/useSlip";
 import { syncedLabelFor } from "@/lib/boothOffline";
+import { IconCamera, IconCheck, IconWarn } from "@/components/icons";
 
 /**
  * Booth done screen: after a transfer, photograph the slip and it goes to the Discord slip room with the bill number and amount.
@@ -13,16 +14,21 @@ export function BoothSlip({ boothId, orderId, queueLabel, enabled }: { boothId: 
   const { view, reason, pick, retry } = useSlip(orderId || `t:${boothId}:${queueLabel}`, "/event/slip", () => (orderId ? { orderId } : (() => { const l = syncedLabelFor(boothId, queueLabel); return l ? { boothId, label: l } : null; })()));
   if (!enabled) return null;
   const busy = view === "preparing" || view === "sending";
-  const again = view === "sent" ? "ถ่ายใหม่" : "ถ่ายสลิป";
+  const ok = view === "sent";
+  const bad = view === "waiting" || view === "failed";
+  const msg = slipMessage(view, reason);
+  const [head, sub] = ok ? ["ส่งสลิปแล้ว", "อยู่ในห้องสลิป"] : view === "waiting" && reason !== "bill_not_synced" ? ["ยังส่งไม่ได้", "เน็ตหลุด"] : [null, msg];
   return (
-    <div className="no-print mt-3 flex items-center gap-3 rounded-2xl bg-slip px-4 py-3 shadow-[inset_0_0_0_1.5px_var(--color-edge)]">
+    <div className={`no-print my-2.5 flex items-center gap-3 rounded-2xl py-2 pl-3.5 pr-2 ${ok ? "bg-herb-wash shadow-[inset_0_0_0_1.5px_var(--color-herb)]" : bad ? "bg-chili-wash shadow-[inset_0_0_0_1.5px_var(--color-chili)]" : "bg-slip shadow-[inset_0_0_0_1.5px_var(--color-edge)]"}`}>
+      {ok && <IconCheck width={22} height={22} className="shrink-0 text-herb" />}
+      {bad && <IconWarn width={22} height={22} className="shrink-0 text-chili-deep" />}
       <div className="min-w-0 flex-1">
-        <p className="font-bold leading-[1.35]">สลิป</p>
-        <p role="status" aria-live="polite" className={`text-sm leading-[1.4] ${view === "failed" ? "text-chili-deep" : view === "waiting" ? "text-mustard" : "text-ink-soft"}`}>{slipMessage(view, reason)}</p>
+        <p className={`text-[0.9375rem] font-medium leading-[1.35] ${bad ? "text-chili-deep" : ""}`}>{head ?? "สลิป"}</p>
+        <p role="status" aria-live="polite" className={`text-[0.8125rem] leading-[1.4] ${bad ? "text-chili-deep" : "text-ink-soft"}`}>{sub}</p>
       </div>
       <input ref={input} type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => { void pick(e.target.files?.[0]); e.target.value = ""; }} />
-      {view === "waiting" && orderId !== undefined ? <button type="button" className="btn shrink-0 whitespace-nowrap" onClick={retry}>ส่งอีกครั้ง</button>
-        : <button type="button" className="btn shrink-0 whitespace-nowrap" disabled={busy} onClick={() => input.current?.click()}>{busy ? "กำลังส่ง…" : again}</button>}
+      {view === "waiting" && reason !== "bill_not_synced" ? <button type="button" className="btn h-12 shrink-0 gap-1.5 whitespace-nowrap" onClick={retry}>ส่งอีกครั้ง</button>
+        : <button type="button" className="btn h-12 shrink-0 gap-1.5 whitespace-nowrap" disabled={busy} onClick={() => input.current?.click()}><IconCamera width={20} height={20} aria-hidden="true" />{busy ? "กำลังส่ง…" : ok ? "ถ่ายใหม่" : "ถ่ายสลิป"}</button>}
     </div>
   );
 }

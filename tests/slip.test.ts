@@ -20,7 +20,7 @@ describe("slip photo helpers", () => {
     expect(imageKind(new Uint8Array())).toBeNull();
   });
   it("caption: bill, where, transfer amount, seller; no mentions", () => {
-    expect(slipCaption({ label: "B7", where: "บูธเบียร์", transfer: 48000, by: "สมชาย" })).toBe("🧾 สลิป · บิล B7 · บูธเบียร์ · โอน ฿480 · ขายโดย สมชาย");
+    expect(slipCaption({ label: "B7", where: "บูธเบียร์", transfer: 48000, by: "สมชาย", device: 2 })).toBe("**บูธเบียร์ · บิล B7 · ฿480**\nพร้อมเพย์ · สมชาย · เครื่อง 2");
     expect(slipCaption({ label: "#3", where: "ร้าน โต๊ะ 2", transfer: 100, by: "@everyone" })).not.toContain("@everyone");
   });
   it("retries by itself when offline or the bill is not in yet; a missing room needs a person", () => {
@@ -75,7 +75,7 @@ describe("server: a slip for one bill", () => {
     const { r } = await boothBill("PROMPTPAY");
     expect(await sendSlip("EVENT", { orderId: r.orderId }, JPEG)).toEqual({ ok: true });
     expect(posts).toHaveLength(1);
-    expect(posts[0].content).toContain(`บิล ${r.queueLabel}`); expect(posts[0].content).toContain("โอน ฿80"); expect(posts[0].content).toContain("บูธเบียร์");
+    expect(posts[0].content).toContain(`บิล ${r.queueLabel}`); expect(posts[0].content).toContain("฿80"); expect(posts[0].content).toContain("บูธเบียร์");
     expect(posts[0].name).toMatch(/^slip-.*\.jpg$/);
   });
   it("the same photo for the same bill again is not posted twice; a new photo is", async () => {
@@ -111,7 +111,7 @@ describe("server: a slip for one bill", () => {
     const { sendSlip, slipReady } = await import("@/server/slip");
     const t = await shopBill("PROMPTPAY"); const c = await shopBill("CASH");
     expect((await sendSlip("SHOP", { orderId: t.id }, JPEG)).ok).toBe(true);
-    expect(posts[0].content).toContain("ขายโดย น้องฟ้า"); expect(posts[0].content).toContain(`#${t.no}`);
+    expect(posts[0].content).toContain("น้องฟ้า"); expect(posts[0].content).toContain(`#${t.no}`);
     expect(await sendSlip("SHOP", { orderId: c.id }, JPEG)).toMatchObject({ ok: false, error: "not_transfer" });
     expect(await slipReady()).toBe(true);
     vi.unstubAllEnvs();

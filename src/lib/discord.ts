@@ -170,8 +170,9 @@ export function crossingsFromMovements(rows: { name: string; delta: number; bala
 }
 
 /** What goes above a slip photo in the slip room: whose bill, how much was transferred, who sold it. User text is cleaned (no mentions, no line breaks). */
-export function slipCaption(x: { label: string; where: string; transfer: number; by?: string | null }): string {
-  return `🧾 สลิป · บิล ${clean(x.label, 20)} · ${clean(x.where, 40)} · โอน ${baht(x.transfer)}${x.by ? ` · ขายโดย ${clean(x.by, 40)}` : ""}`;
+export function slipCaption(x: { label: string; where: string; transfer: number; by?: string | null; method?: string; device?: number | null }): string {
+  const second = [x.method ?? "พร้อมเพย์", x.by ? clean(x.by, 40) : "", x.device ? `เครื่อง ${x.device}` : ""].filter(Boolean).join(" · ");
+  return `**${clean(x.where, 40)} · บิล ${clean(x.label, 20)} · ${baht(x.transfer)}**\n${second}`;
 }
 
 /** The first bytes decide what a file is: only photos are accepted (never trust the name or the type the browser says). */

@@ -51,10 +51,12 @@ export async function sendSlip(side: "SHOP" | "EVENT", ref: SlipRef, bytes: Uint
   const booth = !!order.boothId;
   const label = booth ? `${order.booth?.prefix ?? ""}${order.queueNo ?? ""}` : `#${order.no}`;
   const where = booth ? (order.booth?.name ?? "บูธ") : `ร้าน${order.table?.name ? ` ${order.table.name}` : ""}`;
-  const sent = await sendDiscordFile(url, slipCaption({ label, where, transfer, by: order.soldByName }), { bytes, name: `slip-${label.replace(/[^\w-]/g, "") || "bill"}.${kind.ext}`, mime: kind.mime });
+  const cash = order.payments.some((p) => p.method !== "PROMPTPAY");
+  const staff = order.soldById ? await prisma.staff.findUnique({ where: { id: order.soldById }, select: { deviceNo: true } }) : null;
+  const sent = await sendDiscordFile(url, slipCaption({ label, where, transfer, by: order.soldByName, method: cash ? "พร้อมเพย์ + เงินสด" : "พร้อมเพย์", device: staff?.deviceNo }), { bytes, name: `slip-${label.replace(/[^\w-]/g, "") || "bill"}.${kind.ext}`, mime: kind.mime });
   if (!sent) return { ok: false, status: 502, error: "send_failed" };
   recent.set(key, now);
   return { ok: true };
 }
 
-const sel = { id: true, no: true, queueNo: true, status: true, boothId: true, soldByName: true, table: { select: { name: true } }, booth: { select: { name: true, prefix: true } }, payments: { select: { method: true, amount: true } } } as const;
+const sel = { id: true, no: true, queueNo: true, status: true, boothId: true, soldById: true, soldByName: true, table: { select: { name: true } }, booth: { select: { name: true, prefix: true } }, payments: { select: { method: true, amount: true } } } as const;
