@@ -12,7 +12,7 @@ export const SLIP_MAX_BYTES = 4_000_000; // Vercel accepts about 4.5 MB per requ
 
 /** A bill is named by its id, or (a booth sale that was saved offline) by the submission id the phone made for it. Never by a queue number: those repeat. */
 export type SlipRef = { orderId?: string; boothId?: string; submissionId?: string };
-export type SlipError = "bad_request" | "not_found" | "not_transfer" | "too_big" | "not_image" | "not_set" | "discord" | "unsure" | "busy";
+export type SlipError = "bad_request" | "not_found" | "not_transfer" | "too_big" | "not_image" | "not_set" | "discord" | "room_gone" | "unsure" | "busy";
 export type SlipResult = { ok: true; duplicate?: boolean } | { ok: false; status: number; error: SlipError };
 
 const recent = new Map<string, number>();
@@ -78,6 +78,7 @@ export async function sendSlip(side: "SHOP" | "EVENT", ref: SlipRef, bytes: Uint
   const sent = await sendDiscordFile(url, caption, { bytes, name: `slip-${label.replace(/[^\w-]/g, "") || "bill"}.${kind.ext}`, mime: kind.mime });
   if (sent === "timeout") return { ok: false, status: 504, error: "unsure" }; // it may have arrived: the person checks the room, then decides
   if (sent === "limited") return { ok: false, status: 429, error: "busy" };
+  if (sent === "gone") { forgetSlipReady(); return { ok: false, status: 410, error: "room_gone" }; }
   if (sent === "failed") return { ok: false, status: 502, error: "discord" };
   recent.set(key, now);
   return { ok: true };

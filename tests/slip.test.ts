@@ -134,6 +134,13 @@ describe("server: a slip for one bill", () => {
     vi.stubGlobal("fetch", async () => new Response("{}", { status: 500 }));
     expect(await sendSlip("SHOP", { orderId: o.id }, new Uint8Array([0xff, 0xd8, 0xff, 6, 6, 6, 6, 6]))).toMatchObject({ ok: false, status: 502, error: "discord" });
   });
+  it("sender deleted in Discord (404): room_gone, status 410", async () => {
+    const { sendSlip } = await import("@/server/slip");
+    const prisma = await db();
+    const shop = await prisma.order.create({ data: { type: "TAKEAWAY", status: "PAID", paidAt: new Date(), total: 5000, payments: { create: { method: "PROMPTPAY", amount: 5000, received: 5000 } } } });
+    vi.stubGlobal("fetch", async () => new Response("{}", { status: 404 }));
+    expect(await sendSlip("SHOP", { orderId: shop.id }, new Uint8Array([0xff, 0xd8, 0xff, 7, 7, 7, 7, 7]))).toMatchObject({ ok: false, status: 410, error: "room_gone" });
+  });
   it("the booth is named with the word booth; a restaurant bill without a seller names who sent the slip; Discord says wait = busy", async () => {
     const { sendSlip, slipBillKnown } = await import("@/server/slip");
     const prisma = await db();
@@ -210,6 +217,35 @@ describe("slip outbox on the phone", () => {
     found = true; retrySlip("sub-9"); await settle();
     expect(uploads).toBe(1); expect(slipStatus("sub-9")?.status).toBe("sent");
     dismissSlip("sub-9");
+  });
+  it("a question about the bill that never answers: it times out and the next online slip still goes", async () => {
+    // the real limit is 8 s: shorten it so the test is quick
+    vi.spyOn(AbortSignal, "timeout").mockImplementation(() => { const c = new AbortController(); setTimeout(() => c.abort(new DOMException("t", "TimeoutError")), 40); return c.signal; });
+    let posts = 0;
+    vi.stubGlobal("fetch", (u: string, init?: { method?: string; signal?: AbortSignal }) => {
+      if (init?.method === "POST") { posts++; return Promise.resolve(new Response("{}", { status: 200 })); }
+      return new Promise((_, rej) => init?.signal?.addEventListener("abort", () => rej(new DOMException("t", "TimeoutError")))); // never answers
+    });
+    submitSlip("hang", "/event/slip", new Blob(["a"]), { boothId: "b", submissionId: "sub-h" }, "2-01");
+    submitSlip("online", "/event/slip", new Blob(["b"]), { orderId: "o9" }, "A9");
+    await new Promise((r) => setTimeout(r, 200));
+    expect(slipStatus("hang")).toMatchObject({ status: "waiting", reason: "network" });
+    expect(slipStatus("online")?.status).toBe("sent"); expect(posts).toBe(1);
+    vi.restoreAllMocks(); dismissSlip("hang"); dismissSlip("online");
+  });
+  it("dismissing a slip that is still waiting its turn: it is never sent", async () => {
+    let posts = 0;
+    vi.stubGlobal("fetch", async () => { posts++; await settle(); return new Response("{}", { status: 200 }); });
+    submitSlip("d1", "/shop/slip", new Blob(["a"]), { orderId: "a" }, "#1");
+    submitSlip("d2", "/shop/slip", new Blob(["b"]), { orderId: "b" }, "#2");
+    dismissSlip("d2");
+    await new Promise((r) => setTimeout(r, 120));
+    expect(posts).toBe(1); expect(slipStatus("d2")).toBeNull();
+    dismissSlip("d1");
+  });
+  it("the room's sender deleted in Discord: its own message, not 'Discord down'", () => {
+    expect(classify(410, false)).toEqual({ status: "failed", reason: "room_gone" });
+    expect(slipText("failed", "room_gone").head).toContain("ถูกลบ");
   });
   it("Discord says wait (429): waits and sends again by itself; slips go one at a time", async () => {
     let active = 0, maxActive = 0;

@@ -6,7 +6,7 @@
 export type SlipRef = { orderId?: string; boothId?: string; submissionId?: string };
 export type SlipStatus = "sending" | "sent" | "waiting" | "failed";
 /** why it is not sent (see slipText in useSlip) */
-export type SlipReason = "network" | "bill_not_synced" | "login" | "not_set" | "not_transfer" | "photo" | "discord" | "unsure" | "busy" | "gave_up" | "server";
+export type SlipReason = "network" | "bill_not_synced" | "login" | "not_set" | "not_transfer" | "photo" | "discord" | "room_gone" | "unsure" | "busy" | "gave_up" | "server";
 type Entry = { key: string; label: string; url: string; blob: Blob; ref: SlipRef; status: SlipStatus; reason?: SlipReason; tries: number; /** when this attempt series began (ms) */ since: number; /** the offline bill is known to be on the server */ found: boolean };
 export type SlipSide = "SHOP" | "EVENT";
 const sideOf = (url: string): SlipSide => (url.startsWith("/shop") ? "SHOP" : "EVENT");
@@ -47,6 +47,7 @@ export function classify(httpStatus: number, byBill: boolean): { status: SlipSta
   if (httpStatus === 401) return { status: "failed", reason: "login" };
   if (httpStatus === 503) return { status: "failed", reason: "not_set" };
   if (httpStatus === 504) return { status: "failed", reason: "unsure" };
+  if (httpStatus === 410) return { status: "failed", reason: "room_gone" };
   if (httpStatus === 502) return { status: "failed", reason: "discord" };
   if (httpStatus === 413 || httpStatus === 415 || httpStatus === 400) return { status: "failed", reason: "photo" };
   if (httpStatus === 422 || httpStatus === 404) return { status: "failed", reason: "not_transfer" };
@@ -57,7 +58,7 @@ async function post(e: Entry): Promise<{ status: SlipStatus; reason?: SlipReason
   // An offline sale first: is the bill on the server yet? Only then is the photo uploaded (once), never again and again meanwhile.
   if (e.ref.submissionId && !e.found) {
     try {
-      const r = await fetch(`${e.url}?${new URLSearchParams({ boothId: e.ref.boothId ?? "", submissionId: e.ref.submissionId })}`);
+      const r = await fetch(`${e.url}?${new URLSearchParams({ boothId: e.ref.boothId ?? "", submissionId: e.ref.submissionId })}`, { signal: AbortSignal.timeout(8000) }); // a question that never comes back must not hold every slip behind it
       if (!r.ok) return classify(r.status, true);
       if (!((await r.json()) as { found?: boolean }).found) return { status: "waiting", reason: "bill_not_synced" };
       e.found = true;
@@ -78,8 +79,10 @@ let chain: Promise<unknown> = Promise.resolve();
 
 async function attempt(e: Entry) {
   if (e.status === "sending") return;
+  // dismissed while it waited its turn: never sent
+  const run = () => (entries.get(e.key) === e ? post(e) : Promise.resolve<{ status: SlipStatus; reason?: SlipReason }>({ status: "sent" }));
   e.status = "sending"; e.tries++; emit();
-  const r = await (chain = chain.then(() => post(e), () => post(e)));
+  const r = await (chain = chain.then(run, run));
   if (entries.get(e.key) !== e) return; // dismissed or replaced while sending
   e.status = r.status; e.reason = r.reason;
   if (r.status === "waiting" && e.tries >= SLIP_MAX_TRIES) { e.status = "failed"; e.reason = "gave_up"; } // tell the person, stop hammering

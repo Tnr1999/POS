@@ -21,7 +21,7 @@ export function useSlipReady(url: string): boolean {
     let live = true;
     if (knownReady(url)) { Promise.resolve().then(() => live && setV(true)); }
     const ask = (n: number) => {
-      fetch(url).then((r) => (r.ok ? r.json() : { ready: false })).then((j: { ready?: boolean }) => {
+      fetch(url, { signal: AbortSignal.timeout(8000) }).then((r) => (r.ok ? r.json() : { ready: false })).then((j: { ready?: boolean }) => {
         if (!live) return;
         if (j.ready) { try { localStorage.setItem(READY_KEY(url), "1"); } catch { /* private mode: ask again next time */ } setV(true); } else if (n < 3) setTimeout(() => ask(n + 1), 8000);
       }).catch(() => { if (live && n < 3) setTimeout(() => ask(n + 1), 8000); });
@@ -65,6 +65,7 @@ export function slipText(view: SlipView, reason?: SlipReason): { head: string | 
         case "not_set": return { head: "ยังไม่ได้ตั้งห้องสลิป", sub: "ให้เจ้าของกดตั้งห้อง Discord", tone: "bad", again: false };
         case "not_transfer": return { head: "บิลนี้ไม่มีเงินโอน", sub: "ส่งสลิปไม่ได้", tone: "bad", again: false };
         case "photo": return { head: "รูปนี้ใช้ไม่ได้", sub: "ถ่ายใหม่อีกครั้ง", tone: "bad", again: false };
+        case "room_gone": return { head: "ห้องสลิปใน Discord ถูกลบ", sub: "ให้เจ้าของกดตั้งห้อง Discord ใหม่", tone: "bad", again: false };
         case "discord": return { head: "Discord ใช้ไม่ได้ตอนนี้", sub: "ลองส่งอีกครั้ง", tone: "bad", again: true };
         case "unsure": return { head: "Discord ตอบช้า", sub: "ดูในห้องสลิปก่อนว่ารูปถึงไหม แล้วค่อยกดส่งอีกครั้ง", tone: "bad", again: true };
         case "gave_up": return { head: "ส่งไม่สำเร็จหลายครั้ง", sub: "กดส่งอีกครั้ง", tone: "bad", again: true };
