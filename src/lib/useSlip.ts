@@ -9,13 +9,24 @@ export type SlipView = "idle" | "preparing" | "sending" | "sent" | "waiting" | "
 export type SlipTone = "plain" | "ok" | "bad";
 
 /** Is the slip room set up? Asked after the page opens (never inside it), remembered for the session. */
-const ready = new Map<string, boolean>();
+const READY_KEY = (url: string) => `pos-slip-ready:${url}`;
+const knownReady = (url: string) => { try { return localStorage.getItem(READY_KEY(url)) === "1"; } catch { return false; } };
+/**
+ * Is the slip room set up? "Yes" is remembered on this device (so a bad connection or a slow Discord on the first open never hides the
+ * button); "no" and "could not ask" are never remembered: the page asks again, now and a few more times.
+ */
 export function useSlipReady(url: string): boolean {
-  const [v, setV] = useState(ready.get(url) ?? false);
+  const [v, setV] = useState(false);
   useEffect(() => {
-    if (ready.has(url)) return;
     let live = true;
-    fetch(url).then((r) => (r.ok ? r.json() : { ready: false })).then((j: { ready?: boolean }) => { ready.set(url, !!j.ready); if (live) setV(!!j.ready); }).catch(() => { /* try again next time the screen opens */ });
+    if (knownReady(url)) { Promise.resolve().then(() => live && setV(true)); }
+    const ask = (n: number) => {
+      fetch(url).then((r) => (r.ok ? r.json() : { ready: false })).then((j: { ready?: boolean }) => {
+        if (!live) return;
+        if (j.ready) { try { localStorage.setItem(READY_KEY(url), "1"); } catch { /* private mode: ask again next time */ } setV(true); } else if (n < 3) setTimeout(() => ask(n + 1), 8000);
+      }).catch(() => { if (live && n < 3) setTimeout(() => ask(n + 1), 8000); });
+    };
+    ask(0);
     return () => { live = false; };
   }, [url]);
   return v;
@@ -44,6 +55,7 @@ export function slipText(view: SlipView, reason?: SlipReason): { head: string | 
     case "preparing": case "sending": return { head: null, sub: "กำลังส่งสลิป…", tone: "plain", again: false };
     case "sent": return { head: "ส่งสลิปแล้ว", sub: "อยู่ในห้องสลิป", tone: "ok", again: false };
     case "waiting":
+      if (reason === "busy") return { head: "Discord ให้รอสักครู่", sub: "จะส่งให้เองอีกครั้ง", tone: "plain", again: false };
       return reason === "bill_not_synced"
         ? { head: "รอบิลเข้าระบบ", sub: "จะส่งสลิปให้เอง ไม่ต้องรอ", tone: "plain", again: false }
         : { head: "ยังส่งไม่ได้", sub: "เน็ตหลุด จะส่งให้เองเมื่อมีเน็ต", tone: "bad", again: true };

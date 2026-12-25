@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { db, reset, seedBooths } from "./helpers";
 import { imageKind, sendDiscordFile, slipCaption } from "@/lib/discord";
 import { fitSize } from "@/lib/slipImage";
-import { classify } from "@/lib/slipOutbox";
+import { classify, dismissSlip, pendingSlips, retrySlip, slipNames, slipStatus, submitSlip } from "@/lib/slipOutbox";
 import { slipText } from "@/lib/useSlip";
 
 vi.mock("server-only", () => ({}));
@@ -134,6 +134,20 @@ describe("server: a slip for one bill", () => {
     vi.stubGlobal("fetch", async () => new Response("{}", { status: 500 }));
     expect(await sendSlip("SHOP", { orderId: o.id }, new Uint8Array([0xff, 0xd8, 0xff, 6, 6, 6, 6, 6]))).toMatchObject({ ok: false, status: 502, error: "discord" });
   });
+  it("the booth is named with the word booth; a restaurant bill without a seller names who sent the slip; Discord says wait = busy", async () => {
+    const { sendSlip, slipBillKnown } = await import("@/server/slip");
+    const prisma = await db();
+    const bo = await prisma.booth.create({ data: { name: "เครื่องดื่ม", prefix: "A", sort: 9 } });
+    const order = await prisma.order.create({ data: { type: "TAKEAWAY", status: "PAID", paidAt: new Date(), total: 27000, boothId: bo.id, queueNo: 619, queueDay: "2026-12-25", payments: { create: { method: "PROMPTPAY", amount: 27000, received: 27000 } }, items: { create: { name: "x", price: 27000, qty: 1, submissionKey: "sub-q:0" } } } });
+    expect(await slipBillKnown(bo.id, "sub-q")).toBe(true); expect(await slipBillKnown(bo.id, "nope")).toBe(false); expect(await slipBillKnown("other", "sub-q")).toBe(false);
+    expect((await sendSlip("EVENT", { orderId: order.id }, JPEG)).ok).toBe(true);
+    expect(posts[0].content.split("\n")[0]).toBe("**บูธ เครื่องดื่ม · บิล A619 · ฿270**");
+    const shop = await prisma.order.create({ data: { type: "TAKEAWAY", status: "PAID", paidAt: new Date(), total: 5000, payments: { create: { method: "PROMPTPAY", amount: 5000, received: 5000 } } } });
+    expect((await sendSlip("SHOP", { orderId: shop.id }, JPEG, { id: "nobody", name: "น้องมด" })).ok).toBe(true);
+    expect(posts[1].content).toContain("น้องมด");
+    vi.stubGlobal("fetch", async () => new Response("{}", { status: 429, headers: { "retry-after": "0" } }));
+    expect(await sendSlip("SHOP", { orderId: shop.id }, new Uint8Array([0xff, 0xd8, 0xff, 8, 8, 8, 8, 8]))).toMatchObject({ ok: false, status: 429, error: "busy" });
+  });
   it("cash bills, the other side's bills, other files and big files are refused", async () => {
     const { sendSlip } = await import("@/server/slip");
     const cash = await boothBill("CASH");
@@ -156,5 +170,55 @@ describe("server: a slip for one bill", () => {
     vi.unstubAllEnvs(); forgetSlipReady();
     expect(await slipReady()).toBe(false);
     expect(await sendSlip("SHOP", { orderId: t.id }, new Uint8Array([0xff, 0xd8, 0xff, 7, 7, 7, 7, 7]))).toMatchObject({ ok: false, status: 503, error: "not_set" });
+  });
+});
+
+describe("slip outbox on the phone", () => {
+  const settle = () => new Promise((r) => setTimeout(r, 30));
+  afterEach(() => { vi.unstubAllGlobals(); });
+  it("names: first two, then 'and N more'", () => {
+    expect(slipNames(["2-01", "2-02"])).toBe("2-01, 2-02");
+    expect(slipNames(Array.from({ length: 12 }, (_, i) => `2-${String(i + 1).padStart(2, "0")}`))).toBe("2-01, 2-02 และอีก 10");
+  });
+  it("the bar is for slips that failed or are slow, only on their own side, and can be dismissed", async () => {
+    vi.stubGlobal("fetch", async () => new Response("{}", { status: 504 })); // Discord slow: needs a person
+    submitSlip("k-fail", "/event/slip", new Blob(["x"]), { orderId: "o1" }, "A1");
+    await settle();
+    expect(slipStatus("k-fail")).toMatchObject({ status: "failed", reason: "unsure" });
+    expect(pendingSlips("EVENT").map((x) => x.label)).toContain("A1");
+    expect(pendingSlips("SHOP").map((x) => x.label)).not.toContain("A1"); // the restaurant screen does not show booth slips
+    vi.stubGlobal("fetch", () => new Promise((r) => setTimeout(() => r(new Response("{}", { status: 200 })), 150))); // slow: sending
+    submitSlip("k-slow", "/shop/slip", new Blob(["x"]), { orderId: "o2" }, "#7");
+    expect(pendingSlips("SHOP").map((x) => x.label)).not.toContain("#7"); // a normal send is not worth a bar
+    expect(pendingSlips("SHOP", Date.now() + 6000).map((x) => x.label)).toContain("#7"); // slower than 5 s is
+    dismissSlip("k-fail"); dismissSlip("k-slow");
+    await new Promise((r) => setTimeout(r, 200)); // let the slow one finish so it does not hold up the next test
+    expect(pendingSlips("EVENT", Date.now() + 99999)).toHaveLength(0);
+  });
+  it("an offline bill that is not on the server yet: the photo is not uploaded, only asked about; then uploaded once", async () => {
+    let found = false; let uploads = 0; let asks = 0;
+    vi.stubGlobal("fetch", async (u: string, init?: { method?: string }) => {
+      if (init?.method === "POST") { uploads++; return new Response("{}", { status: 200 }); }
+      asks++; expect(u).toContain("submissionId=sub-9");
+      return new Response(JSON.stringify({ found }), { status: 200 });
+    });
+    submitSlip("sub-9", "/event/slip", new Blob(["photo"]), { boothId: "b", submissionId: "sub-9" }, "2-01");
+    await settle();
+    expect(slipStatus("sub-9")).toMatchObject({ status: "waiting", reason: "bill_not_synced" });
+    retrySlip("sub-9"); await settle();
+    expect(uploads).toBe(0); expect(asks).toBe(2);
+    found = true; retrySlip("sub-9"); await settle();
+    expect(uploads).toBe(1); expect(slipStatus("sub-9")?.status).toBe("sent");
+    dismissSlip("sub-9");
+  });
+  it("Discord says wait (429): waits and sends again by itself; slips go one at a time", async () => {
+    let active = 0, maxActive = 0;
+    vi.stubGlobal("fetch", async () => { active++; maxActive = Math.max(maxActive, active); await settle(); active--; return new Response("{}", { status: 429 }); });
+    submitSlip("q1", "/shop/slip", new Blob(["a"]), { orderId: "a" }, "#1");
+    submitSlip("q2", "/shop/slip", new Blob(["b"]), { orderId: "b" }, "#2");
+    await new Promise((r) => setTimeout(r, 120));
+    expect(slipStatus("q1")).toMatchObject({ status: "waiting", reason: "busy" });
+    expect(maxActive).toBe(1);
+    dismissSlip("q1"); dismissSlip("q2");
   });
 });

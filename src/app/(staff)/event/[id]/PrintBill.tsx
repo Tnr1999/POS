@@ -139,7 +139,7 @@ export function PrintBill({ orderId, boothName, offline, children }: { orderId: 
     const t0 = setTimeout(() => setToast(first), 0), t1 = first ? setTimeout(() => setToast(""), 3200) : undefined; // any other state closes it at once
     return () => { clearTimeout(t0); if (t1) clearTimeout(t1); };
   }, [bt.s, bt.msg, direct]);
-  const label = st === "drawing" ? "กำลังเตรียมบิล…" : st === "failed" ? "เตรียมบิลไม่สำเร็จ · ลองอีกครั้ง" : direct ? (bt.s === "busy" ? "กำลังพิมพ์…" : bt.s === "sent" ? "พิมพ์อีกครั้ง" : bt.s === "failed" ? "ลองพิมพ์อีกครั้ง" : "พิมพ์บิล") : "พิมพ์บิล";
+  const label = st === "drawing" ? "กำลังเตรียมบิล…" : st === "failed" ? "ลองอีกครั้ง" : direct ? (bt.s === "busy" ? "กำลังพิมพ์…" : bt.s === "sent" ? "พิมพ์อีกครั้ง" : bt.s === "failed" ? "ลองอีกครั้ง" : "พิมพ์บิล") : "พิมพ์บิล";
   return (
     <div className="mt-6 max-sm:mt-auto lg:mt-10">
       {direct && bt.msg && <p role="status" className={`mt-2 text-sm font-semibold leading-normal ${bt.s === "failed" ? "text-chili-deep" : "text-ink-soft"}`}>{bt.s === "sent" ? "✓ " : ""}{bt.msg}</p>}

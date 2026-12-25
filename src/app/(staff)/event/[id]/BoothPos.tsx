@@ -322,7 +322,7 @@ export function BoothPos({ initial, shop, sellerName, staffDeviceNo, takenDevice
   return (
     <>
       {offline.online && <OnlineBanner stale={stale} />}
-      <SlipPendingBar />
+      <SlipPendingBar side="EVENT" />
       <OfflineBar online={offline.online} syncing={offline.syncing} queue={offline.queue} synced={offline.synced} onRetry={offline.retry} deviceNo={offline.deviceNo} onDevice={offline.setDeviceNo} locked={staffDeviceNo !== null} taken={takenDeviceNos} onAck={offline.acknowledge} />
       <BoothTint prefix={data.booth.prefix} />
       {!bills && (<>

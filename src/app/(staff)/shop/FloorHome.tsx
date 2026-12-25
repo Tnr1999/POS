@@ -53,7 +53,7 @@ export function FloorHome({ initial, pushKey = null }: { initial: Initial; pushK
   return (
     <>
       <OnlineBanner stale={stale} />
-      <SlipPendingBar />
+      <SlipPendingBar side="SHOP" />
       <main className="mx-auto w-full max-w-[96rem] px-4 pb-[calc(var(--nav-h)+1.5rem)] pt-4 lg:px-6 lg:pb-8">
         <h1 className="sr-only">ผังโต๊ะ</h1>
 

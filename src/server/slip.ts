@@ -12,7 +12,7 @@ export const SLIP_MAX_BYTES = 4_000_000; // Vercel accepts about 4.5 MB per requ
 
 /** A bill is named by its id, or (a booth sale that was saved offline) by the submission id the phone made for it. Never by a queue number: those repeat. */
 export type SlipRef = { orderId?: string; boothId?: string; submissionId?: string };
-export type SlipError = "bad_request" | "not_found" | "not_transfer" | "too_big" | "not_image" | "not_set" | "discord" | "unsure";
+export type SlipError = "bad_request" | "not_found" | "not_transfer" | "too_big" | "not_image" | "not_set" | "discord" | "unsure" | "busy";
 export type SlipResult = { ok: true; duplicate?: boolean } | { ok: false; status: number; error: SlipError };
 
 const recent = new Map<string, number>();
@@ -33,7 +33,13 @@ export function forgetSlipReady() { readyAt = 0; }
 
 const sel = { id: true, no: true, total: true, queueNo: true, status: true, boothId: true, soldById: true, soldByName: true, table: { select: { name: true } }, booth: { select: { name: true, prefix: true } }, payments: { select: { method: true, amount: true } } } as const;
 
-export async function sendSlip(side: "SHOP" | "EVENT", ref: SlipRef, bytes: Uint8Array): Promise<SlipResult> {
+/** Has this offline sale reached the server yet? The phone asks this before uploading a photo, so a photo is not sent again and again while the bill is still on the phone. */
+export async function slipBillKnown(boothId: string, submissionId: string): Promise<boolean> {
+  if (!boothId || !submissionId || submissionId.length > 80) return false;
+  return !!(await prisma.orderItem.findFirst({ where: { submissionKey: { startsWith: `${submissionId}:` }, order: { boothId } }, select: { id: true } }));
+}
+
+export async function sendSlip(side: "SHOP" | "EVENT", ref: SlipRef, bytes: Uint8Array, sender?: { id: string; name: string } | null): Promise<SlipResult> {
   if (bytes.length === 0) return { ok: false, status: 400, error: "bad_request" };
   if (bytes.length > SLIP_MAX_BYTES) return { ok: false, status: 413, error: "too_big" };
   const kind = imageKind(bytes);
@@ -62,12 +68,16 @@ export async function sendSlip(side: "SHOP" | "EVENT", ref: SlipRef, bytes: Uint
   if (!url) return { ok: false, status: 503, error: "not_set" };
   const booth = !!order.boothId;
   const label = booth ? `${order.booth?.prefix ?? ""}${order.queueNo ?? ""}` : `#${order.no}`;
-  const where = booth ? (order.booth?.name ?? "บูธ") : `ร้าน${order.table?.name ? ` ${order.table.name}` : ""}`;
+  const boothName = order.booth?.name ?? "";
+  const where = booth ? (boothName.startsWith("บูธ") ? boothName : `บูธ ${boothName}`.trim()) : `ร้าน${order.table?.name ? ` ${order.table.name}` : ""}`;
   const mixed = order.payments.some((p) => p.method !== "PROMPTPAY");
-  const staff = order.soldById ? await prisma.staff.findUnique({ where: { id: order.soldById }, select: { deviceNo: true } }) : null;
-  const caption = slipCaption({ label, where, transfer, total: order.total ?? undefined, by: order.soldByName, method: mixed ? "พร้อมเพย์ + เงินสด" : "พร้อมเพย์", device: staff?.deviceNo ?? undefined });
+  // a restaurant bill does not record who closed it: the person sending the slip stands in
+  const seller = { id: order.soldById ?? sender?.id ?? null, name: order.soldByName ?? sender?.name ?? null };
+  const staff = seller.id ? await prisma.staff.findUnique({ where: { id: seller.id }, select: { deviceNo: true } }) : null;
+  const caption = slipCaption({ label, where, transfer, total: order.total ?? undefined, by: seller.name, method: mixed ? "พร้อมเพย์ + เงินสด" : "พร้อมเพย์", device: staff?.deviceNo ?? undefined });
   const sent = await sendDiscordFile(url, caption, { bytes, name: `slip-${label.replace(/[^\w-]/g, "") || "bill"}.${kind.ext}`, mime: kind.mime });
   if (sent === "timeout") return { ok: false, status: 504, error: "unsure" }; // it may have arrived: the person checks the room, then decides
+  if (sent === "limited") return { ok: false, status: 429, error: "busy" };
   if (sent === "failed") return { ok: false, status: 502, error: "discord" };
   recent.set(key, now);
   return { ok: true };

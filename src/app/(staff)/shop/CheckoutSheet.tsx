@@ -127,7 +127,7 @@ export function CheckoutSheet({ order: opened, latest, shop, onClose, onPaid, do
   if (done) {
     return (
       <Sheet open onClose={onClose} title="ปิดบิลเรียบร้อย" page bare>
-        <div className="flex h-full min-h-0 flex-col items-center justify-center gap-3 overflow-y-auto px-4 py-8 text-center max-lg:pb-48 lg:h-auto lg:justify-start lg:pb-8 lg:pt-[22vh]">
+        <div className={`flex h-full min-h-0 flex-col items-center justify-center gap-3 overflow-y-auto px-4 py-8 text-center ${done.paid.some((p) => p.method === "PROMPTPAY") && !done.already ? "max-lg:pb-48" : ""} lg:h-auto lg:justify-start lg:pb-8 lg:pt-[22vh]`}>
           <span className="check-pop grid h-[4.5rem] w-[4.5rem] place-items-center rounded-full bg-herb-wash text-herb"><IconCheck width={32} height={32} aria-hidden="true" /></span>
           <p className="text-[1.375rem] font-semibold text-ink-soft">ปิดบิลเรียบร้อย</p>
           <p className="num whitespace-nowrap text-[3.75rem] font-bold leading-none tracking-[-0.02em] sm:text-[4.5rem]">฿{baht(done.total)}</p>

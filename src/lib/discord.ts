@@ -189,9 +189,10 @@ export function imageKind(b: Uint8Array): { mime: string; ext: string } | null {
 
 /**
  * One photo to a webhook (multipart). Never throws, never logs the link. 429: waits what Discord says (at most 5 s) and tries once more.
- * "timeout" = no answer in 9 s: it may have arrived, so it is never retried here (the person decides). "failed" = Discord did not take it.
+ * "timeout" = no answer in 9 s: it may have arrived, so it is never retried here (the person decides). "limited" = Discord says wait (429) twice.
+ * "failed" = Discord did not take it.
  */
-export async function sendDiscordFile(url: string | undefined, content: string, file: { bytes: Uint8Array; name: string; mime: string }, fetchImpl: typeof fetch = fetch): Promise<"ok" | "timeout" | "failed"> {
+export async function sendDiscordFile(url: string | undefined, content: string, file: { bytes: Uint8Array; name: string; mime: string }, fetchImpl: typeof fetch = fetch): Promise<"ok" | "timeout" | "limited" | "failed"> {
   if (!url) return "failed";
   for (let attempt = 1; attempt <= 2; attempt++) {
     try {
@@ -200,6 +201,7 @@ export async function sendDiscordFile(url: string | undefined, content: string, 
       form.set("files[0]", new Blob([file.bytes as BlobPart], { type: file.mime }), file.name);
       const r = await fetchImpl(url, { method: "POST", body: form, signal: AbortSignal.timeout(9000) });
       if (r.status >= 200 && r.status < 300) return "ok";
+      if (r.status === 429 && attempt === 2) return "limited"; // still told to wait: the phone tries again later by itself
       if (r.status === 429 && attempt === 1) { const wait = Number(r.headers.get("retry-after")) || 1; await new Promise((res) => setTimeout(res, Math.min(5, wait) * 1000)); continue; }
       return "failed";
     } catch (e) { return e instanceof Error && (e.name === "TimeoutError" || e.name === "AbortError") ? "timeout" : "failed"; }
