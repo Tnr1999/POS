@@ -32,9 +32,9 @@ export function ShopOpenTables({ tables }: { tables: { id: string; name: string;
   async function close(t: { id: string; name: string }) {
     if (!window.confirm(`ปิด${t.name}?\nยังไม่มีรายการ QR ใบนี้จะใช้ไม่ได้`)) return;
     setBusy(t.id); setError(null);
-    const r = await closeEmptyTableAction(t.id);
+    const r = await closeEmptyTableAction(t.id).catch(() => null);
     setBusy(null);
-    if (!r.ok) setError(r.error); else router.refresh();
+    if (!r) setError("เน็ตหลุด ลองอีกครั้ง"); else if (!r.ok) setError(r.error); else router.refresh();
   }
   return (
     <section className="card min-w-0 border-mustard p-4 md:p-5" aria-labelledby="open-tables-h">

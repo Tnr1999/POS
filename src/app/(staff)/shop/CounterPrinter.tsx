@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Sheet } from "@/components/Sheet";
 import { btConnect, btConnected, btForget, btInfo, btQueue, btSupported, btWrite, savedSend, thaiReason } from "@/lib/print/bluetooth";
 import { nameSlip, tableSlip, testSlip, type SlipOpts } from "@/lib/print/shop/qrslip";
@@ -21,17 +21,25 @@ const opts = (): SlipOpts => { const o = savedSend(); return { codePage: o.codeP
  * Pressing "เลือกเครื่องพิมพ์" once after the page opens turns it on; it asks the queue every few seconds while the page is open and
  * the printer is connected, tries to get a dropped printer back by itself (1, 2, 5, 10, 30 s), and always says how it is.
  */
-export function CounterPrinter() {
+export function CounterPrinter({ pending, stale }: { /** slips waiting right now (asked in the last 10 minutes, not printed yet): the floor plan says so, so this screen asks the server only then */ pending: number; /** asked longer ago than that: only the button prints them */ stale: number }) {
   const [open, setOpen] = useState(false);
   const [on, setOn] = useState(false);
   const [st, setSt] = useState<St>({ kind: "off" });
-  const [stale, setStale] = useState(0);
   const [mode, setMode] = useState<"A" | "B">("B");
   const [name, setName] = useState("");
+  const supported = useSyncExternalStore(() => () => {}, () => btSupported(), () => false); // false on the server and in the first render: no hydration mismatch
+  const pendingRef = useRef(pending);
+  useEffect(() => { pendingRef.current = pending; });
   const busy = useRef(false);
   const fails = useRef(0);
   const nextTry = useRef(0);
-  useEffect(() => { void Promise.resolve().then(() => setMode(readMode())); }, []);
+  useEffect(() => {
+    void Promise.resolve().then(() => {
+      setMode(readMode());
+      // back on the floor plan with the printer still connected (the connection outlives the page): pick up where it was left
+      if (btConnected()) { setName(btInfo().name); setOn(true); setSt({ kind: "ready" }); }
+    });
+  }, []);
 
   const post = useCallback(async (body: object) => {
     const r = await fetch("/api/print/qr", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(8000) });
@@ -54,8 +62,8 @@ export function CounterPrinter() {
           return;
         }
       }
+      if (pendingRef.current === 0) { setSt({ kind: "ready" }); return; } // nothing waiting: no request to the server
       const r = await post({ action: "claim" });
-      setStale(r.stale ?? 0);
       if (!r.job) { setSt({ kind: "ready" }); return; }
       const j = r.job;
       setSt({ kind: "working", text: `กำลังพิมพ์ ${j.tableName}` });
@@ -102,17 +110,17 @@ export function CounterPrinter() {
       setSt({ kind: "ready" });
     } catch (e) { setSt({ kind: "bad", text: thaiReason(e) }); } finally { busy.current = false; }
   }
-  async function printStale() { try { await post({ action: "stale" }); setStale(0); nextTry.current = 0; void tick(); } catch { setSt({ kind: "bad", text: "ส่งคำสั่งไม่สำเร็จ ลองอีกครั้ง" }); } }
+  async function printStale() { try { await post({ action: "stale" }); nextTry.current = 0; void tick(); } catch { setSt({ kind: "bad", text: "ส่งคำสั่งไม่สำเร็จ ลองอีกครั้ง" }); } }
 
-  if (!btSupported()) return null;
+  if (!supported) return null;
   const label = !on ? "พิมพ์ QR ที่เครื่องนี้: ปิด" : st.kind === "ready" ? `${name || "เครื่องพิมพ์"} พร้อมพิมพ์` : st.kind === "working" ? st.text : st.kind === "lost" ? `หลุด ต่อใหม่ใน ${st.retryIn} วินาที` : st.kind === "bad" ? st.text : "";
   const tone = !on ? "bg-slip text-ink-soft" : st.kind === "ready" ? "bg-herb-wash text-ok" : st.kind === "working" ? "bg-slip text-ink" : "bg-chili-wash text-chili-deep";
   const url = typeof location === "undefined" ? "" : `${location.origin}/t/TESTxxxxxxxxxxxx`;
   return (
     <>
-      <button type="button" onClick={() => setOpen(true)} className={`no-print fixed bottom-[calc(var(--nav-h,4rem)+.5rem)] left-3 z-30 inline-flex min-h-11 max-w-[calc(100vw-1.5rem)] items-center gap-2 rounded-full px-3.5 text-[0.8125rem] font-semibold shadow-[0_1px_3px_rgb(43_33_26/.18),0_0_0_1px_rgb(43_33_26/.1)] lg:bottom-3 ${tone}`} aria-label="เครื่องพิมพ์ QR ที่เคาน์เตอร์">
+      <button type="button" onClick={() => setOpen(true)} className={`btn btn-sm max-w-full !px-3 ${tone}`} aria-label="เครื่องพิมพ์ QR ที่เคาน์เตอร์">
         <span aria-hidden="true" className={`size-2.5 shrink-0 rounded-full ${!on ? "bg-ink-faint" : st.kind === "ready" ? "bg-herb" : st.kind === "working" ? "bg-mustard" : "bg-chili"}`} />
-        <span className="truncate">{label}</span>
+        <span className="truncate">{!on ? "พิมพ์ QR: ปิด" : label}</span>
         {on && stale > 0 && <span className="num rounded-full bg-chili px-1.5 text-xs text-onbrand">{stale}</span>}
       </button>
       <Sheet open={open} onClose={() => setOpen(false)} title="พิมพ์ QR ที่เคาน์เตอร์">

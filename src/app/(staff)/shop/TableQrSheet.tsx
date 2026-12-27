@@ -35,7 +35,7 @@ export function TableQrSheet({ table, session, onClose, onOrder, onChanged }: {
   useEffect(() => {
     if (!sid) return;
     let live = true;
-    void tableQrAction(sid).then((r) => { if (!live) return; if (r.ok) setUrl(r.url); else setError(r.error); });
+    tableQrAction(sid).then((r) => { if (!live) return; if (r.ok) setUrl(r.url); else setError(r.error); }, () => { if (live) setError("เน็ตหลุด ลองอีกครั้ง"); });
     return () => { live = false; };
   }, [sid]);
 
@@ -51,45 +51,62 @@ export function TableQrSheet({ table, session, onClose, onOrder, onChanged }: {
 
   async function open(print: boolean) {
     setBusy(true); setError(null);
-    const r = await openTableAction(table.id, print);
+    const r = await openTableAction(table.id, print).catch(() => null);
     setBusy(false);
+    if (!r) { setError("เน็ตหลุด ลองอีกครั้ง"); return; }
     if (!r.ok) { setError(r.error); return; }
     setUrl(r.url); setAsked(print); setLate(false); onChanged?.();
   }
   async function again() {
     if (!sid) return;
     setBusy(true); setError(null); setLate(false);
-    const r = await reprintQrAction(sid);
+    const r = await reprintQrAction(sid).catch(() => null);
     setBusy(false);
+    if (!r) { setError("เน็ตหลุด ลองอีกครั้ง"); return; }
     if (!r.ok) setError(r.error); else { setAsked(true); toast("ส่งไปพิมพ์อีกใบแล้ว"); onChanged?.(); }
   }
   async function rotate() {
     if (!sid) return;
     if (!window.confirm(`ออก QR ใหม่ให้ ${table.name}?\nใบเก่าใช้ไม่ได้ทันที บิลอยู่ครบ`)) return;
     setBusy(true); setError(null); setLate(false);
-    const r = await rotateQrAction(sid);
+    const r = await rotateQrAction(sid).catch(() => null);
     setBusy(false);
+    if (!r) { setError("เน็ตหลุด ลองอีกครั้ง"); return; }
     if (!r.ok) { setError(r.error); return; }
     setUrl(r.url); setAsked(true); toast("ออก QR ใหม่แล้ว ใบเก่าใช้ไม่ได้แล้ว"); onChanged?.();
   }
   async function closeEmpty() {
     if (!window.confirm(`ปิด${table.name}?\nยังไม่มีรายการ QR ใบนี้จะใช้ไม่ได้`)) return;
     setBusy(true);
-    const r = await closeEmptyTableAction(table.id);
+    const r = await closeEmptyTableAction(table.id).catch(() => null);
     setBusy(false);
+    if (!r) { setError("เน็ตหลุด ลองอีกครั้ง"); return; }
     if (!r.ok) { setError(r.error); return; }
     toast(`${table.name} ว่างแล้ว ใบ QR ใช้ไม่ได้แล้ว`);
     onChanged?.();
     onClose();
   }
 
-  const isOpen = !!sid || !!url;
+  // this sheet saw the table open, and the live data now says it is not: another phone closed it (or it was paid)
+  const seen = useRef(false);
+  const [closedElsewhere, setClosedElsewhere] = useState(false);
+  useEffect(() => {
+    if (sid) seen.current = true;
+    else if (seen.current) void Promise.resolve().then(() => setClosedElsewhere(true));
+  }, [sid]);
+  const isOpen = !closedElsewhere && (!!sid || !!url);
   return (
-    <Sheet open onClose={onClose} title={isOpen ? `${table.name} เปิดแล้ว` : `เปิด${table.name}`} dismissible={!busy}>
+    <Sheet open onClose={onClose} title={closedElsewhere ? `${table.name} ปิดแล้ว` : isOpen ? `${table.name} เปิดแล้ว` : `เปิด${table.name}`} dismissible={!busy}>
       <div className="grid gap-3">
-        {!isOpen ? (
+        {closedElsewhere ? (
+          <>
+            <p role="status" className="rounded-xl bg-chili-wash px-3 py-2.5 font-semibold leading-[1.5] text-chili-deep">โต๊ะนี้ปิดแล้ว QR ใบนี้ใช้ไม่ได้แล้ว</p>
+            <button type="button" className="btn btn-brand btn-lg w-full" onClick={onClose}>กลับผังโต๊ะ</button>
+          </>
+        ) : !isOpen ? (
           <>
             <p className="leading-[1.5] text-ink-soft">เปิดโต๊ะแล้วได้ QR ใหม่ของรอบนี้ ปิดโต๊ะแล้วใบนั้นใช้ไม่ได้</p>
+            {error && <p role="alert" className="rounded-xl bg-chili-wash px-3 py-2.5 font-bold text-chili-deep">{error}</p>}
             <button type="button" className="btn btn-brand btn-lg w-full" onClick={() => open(true)} disabled={busy}>เปิดโต๊ะ พิมพ์ QR</button>
             <button type="button" className="btn btn-lg w-full" onClick={() => open(false)} disabled={busy}>เปิดโต๊ะ ไม่พิมพ์</button>
             <button type="button" className="btn btn-quiet w-full underline underline-offset-4" onClick={onClose} disabled={busy}>ยกเลิก</button>
@@ -117,7 +134,6 @@ export function TableQrSheet({ table, session, onClose, onOrder, onChanged }: {
             {!onOrder && <button type="button" className="btn btn-quiet w-full text-chili-deep" onClick={closeEmpty} disabled={busy}>ปิดโต๊ะ เปิดผิด</button>}
           </>
         )}
-        {!isOpen && error && <p role="alert" className="font-bold text-chili-deep">{error}</p>}
       </div>
     </Sheet>
   );

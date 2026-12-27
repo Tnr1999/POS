@@ -102,8 +102,10 @@ export function testSlip(url: string, o: SlipOpts): Uint8Array {
   const b = start(o);
   line(b, "ทดสอบ QR", { bold: true });
   line(b, "A", { w: 2, h: 2, bold: true });
+  b.push(0x0a); // a blank line between the letter and its QR
   qrPart(b, url, "A");
   line(b, "B", { w: 2, h: 2, bold: true });
+  b.push(0x0a);
   qrPart(b, url, "B");
   return end(b, { ...o, feed: Math.min(o.feed, 3) });
 }

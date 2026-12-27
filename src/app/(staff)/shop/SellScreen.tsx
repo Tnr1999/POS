@@ -118,7 +118,8 @@ export function SellScreen({ initial, menu, shop, start }: { initial: Initial; m
   function closeEmptyTable() {
     if (!tbl || !window.confirm(`ปิด${tbl.name}?\nยังไม่มีรายการ QR ใบนี้จะใช้ไม่ได้`)) return;
     startTransition(async () => {
-      const r = await closeEmptyTableAction(tbl.id);
+      const r = await closeEmptyTableAction(tbl.id).catch(() => null);
+      if (!r) { setError("เน็ตหลุด ลองอีกครั้ง"); return; }
       if (!r.ok) { setError(r.error); return; }
       toast(`${tbl.name} ว่างแล้ว ใบ QR ใช้ไม่ได้แล้ว`);
       router.push("/shop");

@@ -17,7 +17,7 @@ type Cart = Record<string, { qty: number; note: string }>;
 type Live = CustomerData & { v?: string };
 
 /** A slip whose table was closed. Plain words: what happened and what to do. */
-function ClosedTable({ replaced }: { replaced: boolean }) {
+function ClosedTable({ replaced, unsent }: { replaced: boolean; unsent: boolean }) {
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-[27.5rem] flex-col items-center justify-center gap-3 px-7 py-8 text-center md:max-w-[30rem]">
       <div aria-hidden className="grid size-16 place-items-center rounded-[1.25rem] bg-brand-wash text-brand">
@@ -25,6 +25,7 @@ function ClosedTable({ replaced }: { replaced: boolean }) {
       </div>
       <h1 className="mt-2 text-2xl md:text-3xl">{replaced ? "QR นี้ใช้ไม่ได้แล้ว" : "โต๊ะนี้ปิดแล้ว"}</h1>
       <p className="text-ink-soft">{replaced ? "ขอใบใหม่จากพนักงานได้เลย" : "ขอบคุณที่มานะ ถ้าอยากสั่งต่อ ขอใบใหม่จากพนักงานได้เลย"}</p>
+      {unsent && <p role="alert" className="rounded-xl bg-chili-wash px-4 py-3 font-semibold leading-[1.5] text-chili-deep">รายการนี้ยังไม่ได้ส่งเข้าครัว ถ้ายังอยากสั่ง เรียกพนักงานได้เลย</p>}
     </main>
   );
 }
@@ -42,6 +43,7 @@ export function CustomerApp({ token, shopName, menu, initial, extras }: { token:
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [sentNote, setSentNote] = useState(0);
+  const [unsentOrder, setUnsentOrder] = useState(false); // the table closed (or the QR was replaced) just as this person pressed send
   const [billRefused, setBillRefused] = useState(false); // the server said this page's bill is closed
   // The first open bill this page sees is "its" bill, and stays so even though the polled data moves on to the next party's bill.
   const seenId = data.order?.id ?? null;
@@ -111,7 +113,7 @@ export function CustomerApp({ token, shopName, menu, initial, extras }: { token:
         signal: AbortSignal.timeout(15000),
       });
       const body = (await res.json().catch(() => null)) as { ok: boolean; error?: string; code?: string } | null;
-      if (res.status === 410) { setError("โต๊ะเพิ่งปิด รายการนี้ยังไม่ได้ส่งเข้าครัว · ถ้ายังอยากสั่ง เรียกพนักงานได้เลย"); void refresh(); return; }
+      if (res.status === 410) { setUnsentOrder(true); setError("โต๊ะเพิ่งปิด รายการนี้ยังไม่ได้ส่งเข้าครัว · ถ้ายังอยากสั่ง เรียกพนักงานได้เลย"); void refresh(); return; }
       if (res.status === 409 && body?.code === "ORDER_CLOSED") { setBillRefused(true); setOpen(false); void refresh(); return; }
       if (!res.ok || !body?.ok) {
         setError(body?.error ?? "ส่งไม่สำเร็จ ลองอีกครั้ง");
@@ -344,7 +346,7 @@ export function CustomerApp({ token, shopName, menu, initial, extras }: { token:
 
   const restart = async () => { setCart({}); submissionId.current = crypto.randomUUID(); setOpen(false); setError(null); setView("menu"); setSide("cart"); await refresh(); setBill(null); setBillRefused(false); }; // forget the old bill once the table's current state is in
   // The sitting is over (paid, cancelled, closed, or a new QR was printed): nothing of the menu or any bill is shown.
-  if (data.closed) return <ClosedTable replaced={data.reason === "ROTATED"} />;
+  if (data.closed) return <ClosedTable replaced={data.reason === "ROTATED"} unsent={unsentOrder || lines.length > 0} />;
 
   return (
     <div className="min-h-dvh lg:grid lg:h-dvh lg:grid-cols-[minmax(0,1fr)_23.75rem] lg:overflow-hidden 2xl:grid-cols-[minmax(0,1fr)_26.25rem]">
