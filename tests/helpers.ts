@@ -26,6 +26,12 @@ export async function seedMenu() {
   return { rice, cake, table };
 }
 
+/** Open a table and return the token on its QR (the permanent table token no longer opens anything). */
+export async function openToken(tableId: string): Promise<string> {
+  const { openTable } = await import("@/server/tableSession");
+  return (await openTable(tableId, { print: false })).token;
+}
+
 /** Two booths: rice (no stock counting) and beer (counted, 5 left). */
 export async function seedBooths() {
   const prisma = await db();

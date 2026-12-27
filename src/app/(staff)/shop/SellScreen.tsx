@@ -14,7 +14,8 @@ import { useLive } from "@/lib/useLive";
 import type { Menu } from "@/server/catalog";
 import type { BoardData, BoardOrder } from "@/server/live";
 import { CheckoutSheet, type ShopPay } from "./CheckoutSheet";
-import { addItemsAction } from "./actions";
+import { addItemsAction, closeEmptyTableAction } from "./actions";
+import { TableQrSheet } from "./TableQrSheet";
 
 type Initial = BoardData & { v: string };
 type Dest = { kind: "takeaway" } | { kind: "table"; tableId: string } | { kind: "order"; orderId: string };
@@ -58,6 +59,10 @@ export function SellScreen({ initial, menu, shop, start }: { initial: Initial; m
     : dest.kind === "order" ? data.orders.find((o) => o.id === dest.orderId) ?? null
     : null;
   const tableName = dest.kind === "table" ? data.tables.find((t) => t.id === dest.tableId)?.name : null;
+  // the table this bill is on and its open sitting (the QR belongs to it)
+  const tableId = dest.kind === "table" ? dest.tableId : existing?.tableId ?? null;
+  const tbl = tableId ? data.tables.find((t) => t.id === tableId) ?? null : null;
+  const [qrOpen, setQrOpen] = useState(false);
   const destLabel = existing?.tableName ?? tableName ?? (existing ? `กลับบ้าน #${existing.no}` : "กลับบ้าน");
 
   // A bill we just created opens its checkout as soon as it shows up (a snapshot, so the amount can't move under the cashier).
@@ -106,6 +111,17 @@ export function SellScreen({ initial, menu, shop, start }: { initial: Initial; m
       if (dest.kind === "takeaway") setDest({ kind: "order", orderId: r.orderId });
       await refresh(); // open the checkout only on the fresh bill, never on the old data of a table that already had one
       if (thenPay) setPayNext(r.orderId);
+    });
+  }
+
+  const nothingOrdered = !existing || existing.items.length === 0;
+  function closeEmptyTable() {
+    if (!tbl || !window.confirm(`ปิด${tbl.name}?\nยังไม่มีรายการ QR ใบนี้จะใช้ไม่ได้`)) return;
+    startTransition(async () => {
+      const r = await closeEmptyTableAction(tbl.id);
+      if (!r.ok) { setError(r.error); return; }
+      toast(`${tbl.name} ว่างแล้ว ใบ QR ใช้ไม่ได้แล้ว`);
+      router.push("/shop");
     });
   }
 
@@ -170,6 +186,9 @@ export function SellScreen({ initial, menu, shop, start }: { initial: Initial; m
 
       <div className="space-y-3 border-t border-line px-5 py-4">
         {error && <p role="alert" className="font-bold text-chili-deep">{error}</p>}
+        {tbl?.session && nothingOrdered && count === 0 && (
+          <button type="button" className="btn btn-quiet w-full underline underline-offset-4" onClick={closeEmptyTable} disabled={pending}>ปิดโต๊ะ เปิดผิด</button>
+        )}
         <dl className="space-y-1 text-sm">
           <div className="flex items-baseline justify-between"><dt className="text-ink-soft">รวมทั้งบิล{shop.serviceBp > 0 ? " (ยังไม่รวมค่าบริการ)" : ""}</dt><dd className="num display text-2xl font-bold">฿{baht(total + existingTotal)}</dd></div>
         </dl>
@@ -199,6 +218,7 @@ export function SellScreen({ initial, menu, shop, start }: { initial: Initial; m
             <span className="max-sm:sr-only">ผังโต๊ะ</span>
           </button>
           <h1 className="min-w-0 truncate text-lg font-bold leading-[1.4]">{destLabel}{seated !== null && existing?.tableId && <span className="num ml-2 text-sm font-normal text-ink-soft max-sm:block max-sm:ml-0">นั่งมา {seated} นาที</span>}</h1>
+          {tbl?.session && <button type="button" className="btn btn-sm shrink-0 whitespace-nowrap" onClick={() => setQrOpen(true)} aria-label={`QR ${tbl.name}`}>QR</button>}
           <div className="relative ml-auto min-w-0 max-w-[32rem] flex-1 max-sm:hidden">
             <IconSearch width={20} height={20} aria-hidden="true" className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-ink-faint" />
             <input ref={searchRef} className="field !rounded-full !border-edge !bg-slip !pl-12 !pr-12" type="search" placeholder="ค้นหาเมนู…" aria-label="ค้นหาเมนู" value={q} onChange={(e) => setQ(e.target.value)} />
@@ -262,6 +282,8 @@ export function SellScreen({ initial, menu, shop, start }: { initial: Initial; m
       <Sheet side open={phoneCart} onClose={() => setPhoneCart(false)} title="ออเดอร์">
         <div className="-mx-4 -my-4 flex min-h-[50vh] flex-col">{orderPanel}</div>
       </Sheet>
+
+      {qrOpen && tbl && <TableQrSheet table={tbl} session={tbl.session} onChanged={() => void refresh()} onClose={() => setQrOpen(false)} />}
 
       {pay && (
         <CheckoutSheet

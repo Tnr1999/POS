@@ -1,6 +1,7 @@
 import "server-only";
 import type { Station } from "@/generated/prisma/client";
 import { prisma } from "./db";
+import { findByToken } from "./tableSession";
 
 /** The dish's own station, else its category's, else the food kitchen. Read live, so changing the menu re-routes open tickets. */
 const stationSelect = { menuItem: { select: { station: true, category: { select: { station: true } } } } } as const;
@@ -13,14 +14,16 @@ const stationOf = (i: WithStation): Station => i.menuItem?.station ?? i.menuItem
  * full payload when it differs - so an idle shop costs almost nothing.
  */
 export async function liveVersion(): Promise<string> {
-  const [o, i, open, tables] = await Promise.all([
+  const [o, i, open, tables, ses] = await Promise.all([
     prisma.order.aggregate({ _max: { updatedAt: true } }),
     prisma.orderItem.aggregate({ _max: { updatedAt: true } }),
     prisma.order.count({ where: { status: "OPEN" } }),
     // A fingerprint of the table list itself, so renaming or re-ordering a table reaches every device (a few dozen rows at most).
     prisma.$queryRaw<{ h: string }[]>`SELECT md5(COALESCE(string_agg(concat_ws('|', id, name, sort), ';' ORDER BY id), '')) AS h FROM "Table"`,
+    // opening / closing a table, a slip printed: any change to a session moves its updatedAt
+    prisma.tableSession.aggregate({ _max: { updatedAt: true }, _count: { _all: true } }),
   ]);
-  return [o._max.updatedAt?.getTime() ?? 0, i._max.updatedAt?.getTime() ?? 0, open, tables[0]?.h ?? ""].join(".");
+  return [o._max.updatedAt?.getTime() ?? 0, i._max.updatedAt?.getTime() ?? 0, open, tables[0]?.h ?? "", ses._max.updatedAt?.getTime() ?? 0, ses._count._all].join(".");
 }
 
 const itemSelect = {
@@ -38,10 +41,17 @@ export async function boardData() {
         items: { where: { status: { not: "CANCELLED" } }, orderBy: { createdAt: "asc" }, select: itemSelect },
       },
     }),
-    prisma.table.findMany({ orderBy: [{ sort: "asc" }, { name: "asc" }], select: { id: true, name: true } }),
+    prisma.table.findMany({
+      orderBy: [{ sort: "asc" }, { name: "asc" }],
+      // the open sitting of each table: never its token (a staff phone asks for that on demand)
+      select: { id: true, name: true, sessions: { where: { closedAt: null }, orderBy: { openedAt: "desc" }, take: 1, select: { id: true, openedAt: true, askedAt: true, printedAt: true } } },
+    }),
   ]);
   return {
-    tables,
+    tables: tables.map((t) => {
+      const s = t.sessions[0];
+      return { id: t.id, name: t.name, session: s ? { id: s.id, openedAt: s.openedAt.toISOString(), askedAt: s.askedAt?.toISOString() ?? null, printedAt: s.printedAt?.toISOString() ?? null } : null };
+    }),
     orders: orders.map((o) => ({
       id: o.id, no: o.no, type: o.type, note: o.note, tableId: o.tableId,
       tableName: o.table?.name ?? null,
@@ -80,8 +90,10 @@ export type KitchenItem = KitchenData["items"][number];
  * gets "unchanged" instead of the whole payload. Null = no such table.
  */
 export async function customerVersion(token: string): Promise<string | null> {
-  const table = await prisma.table.findUnique({ where: { token }, select: { id: true, name: true } });
-  if (!table) return null;
+  const ses = await findByToken(token);
+  if (!ses) return null;
+  if (!ses.open) return `closed.${ses.closeReason ?? ""}`;
+  const table = { id: ses.tableId, name: ses.tableName };
   const [order, items, stock] = await Promise.all([
     prisma.order.findFirst({ where: { tableId: table.id, status: "OPEN" }, select: { id: true } }),
     prisma.orderItem.aggregate({ where: { order: { tableId: table.id, status: "OPEN" } }, _max: { updatedAt: true }, _count: true }),
@@ -90,10 +102,15 @@ export async function customerVersion(token: string): Promise<string | null> {
   return [table.name, order?.id ?? "-", items._max.updatedAt?.getTime() ?? 0, items._count, stock[0]?.h ?? ""].join(".");
 }
 
-/** What a customer at a table may see: their table's open bill and live stock. */
+/**
+ * What a customer at a table may see: their table's open bill and live stock. A slip whose sitting is over gets a
+ * small "closed" answer (HTTP 200, so a phone left open does not think the connection is bad) and nothing of any bill.
+ */
 export async function customerData(token: string) {
-  const table = await prisma.table.findUnique({ where: { token }, select: { id: true, name: true } });
-  if (!table) return null;
+  const ses = await findByToken(token);
+  if (!ses) return null;
+  const table = { id: ses.tableId, name: ses.tableName };
+  if (!ses.open) return { table: { id: "", name: ses.closeReason === "ROTATED" ? "" : table.name }, order: null, stock: {} as Record<string, number>, closed: true as const, reason: ses.closeReason ?? "" };
   const [order, tracked] = await Promise.all([
     prisma.order.findFirst({
       where: { tableId: table.id, status: "OPEN" },
@@ -106,6 +123,8 @@ export async function customerData(token: string) {
   ]);
   return {
     table,
+    closed: false as const,
+    reason: "",
     order: order && { id: order.id, items: order.items.map((i) => ({ ...i, createdAt: i.createdAt.toISOString() })) },
     stock: Object.fromEntries(tracked.map((t) => [t.id, t.stock])) as Record<string, number>,
   };

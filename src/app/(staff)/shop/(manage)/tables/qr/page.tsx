@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 
-/** Printing all QR codes is now a view of the tables page. */
+/** The permanent printed QR sheet is gone: QR slips are made when a table is opened. */
 export default function Page() {
-  redirect("/shop/tables?view=print");
+  redirect("/shop/tables");
 }

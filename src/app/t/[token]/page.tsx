@@ -28,9 +28,9 @@ export default async function CustomerPage({ params }: { params: Promise<{ token
             </svg>
           </div>
           <h1 className="mt-2 text-2xl md:text-3xl">QR นี้ใช้ไม่ได้แล้ว</h1>
-          <p className="text-ink-soft">ร้านอาจเปลี่ยน QR ของโต๊ะนี้ไปแล้ว ไม่ต้องห่วง สั่งต่อได้ง่ายๆ</p>
+          <p className="text-ink-soft">ขอใบใหม่จากพนักงานได้เลย ไม่ต้องห่วง สั่งต่อได้ง่ายๆ</p>
           <ol className="mt-3 w-full space-y-2 text-left">
-            {["สแกน QR ที่ติดอยู่บนโต๊ะอีกครั้ง", "หรือยกมือเรียกพนักงาน ให้สั่งให้"].map((t, i) => (
+            {["ยกมือเรียกพนักงาน ขอใบ QR ใบใหม่", "หรือให้พนักงานสั่งให้เลย"].map((t, i) => (
               <li key={t} className="flex items-center gap-3 rounded-2xl border border-line bg-paper px-4 py-3.5">
                 <span className="grid size-7 shrink-0 place-items-center rounded-full bg-brand-wash text-sm font-semibold text-brand">{i + 1}</span>
                 <span>{t}</span>

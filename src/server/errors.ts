@@ -10,6 +10,7 @@ export class DomainError extends Error {
       | "TABLE_NOT_FOUND"
       | "ORDER_NOT_FOUND"
       | "ORDER_CLOSED"
+      | "SESSION_CLOSED"
       | "UNDERPAID"
       | "BAD_AMOUNT"
       | "NOT_FOUND"

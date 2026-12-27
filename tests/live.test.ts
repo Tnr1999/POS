@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { db, reset, seedBooths, seedMenu } from "./helpers";
+import { db, openToken, reset, seedBooths, seedMenu } from "./helpers";
 
 beforeEach(reset);
 
@@ -97,10 +97,11 @@ describe("polling fingerprints", () => {
     const { placeOrder } = await import("@/server/orders");
     const { cake, table } = await seedMenu();
     expect(await customerVersion("nope")).toBeNull();
-    const v1 = await customerVersion(table.token);
-    expect(await customerVersion(table.token)).toBe(v1); // idle = identical
+    const token = await openToken(table.id);
+    const v1 = await customerVersion(token);
+    expect(await customerVersion(token)).toBe(v1); // idle = identical
     await placeOrder({ tableId: table.id, lines: [{ menuItemId: cake.id, qty: 1 }], source: "CUSTOMER", submissionId: "live-c1" });
-    expect(await customerVersion(table.token)).not.toBe(v1);
+    expect(await customerVersion(token)).not.toBe(v1);
   });
 
   it("stock overview: newest 8 movements of each item in one go", async () => {

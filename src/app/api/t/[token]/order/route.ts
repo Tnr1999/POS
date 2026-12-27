@@ -28,16 +28,18 @@ export async function POST(req: Request, { params }: { params: Promise<{ token: 
   const parsed = body.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ ok: false, code: "INVALID", error: "ข้อมูลไม่ถูกต้อง" }, { status: 400 });
 
-  const table = await prisma.table.findUnique({ where: { token: token.slice(0, 64) }, select: { id: true } });
-  if (!table) return NextResponse.json({ ok: false, code: "TABLE_NOT_FOUND", error: "QR นี้ใช้ไม่ได้แล้ว ขอ QR ใหม่จากพนักงาน" }, { status: 404 });
+  // The sitting this slip belongs to (open or not: a closed one is refused INSIDE the order transaction, after a repeated submission is recognised).
+  const ses = await prisma.tableSession.findUnique({ where: { token: token.slice(0, 64) }, select: { id: true } });
+  if (!ses) return NextResponse.json({ ok: false, code: "TABLE_NOT_FOUND", error: "QR นี้ใช้ไม่ได้แล้ว ขอใบใหม่จากพนักงาน" }, { status: 404 });
 
   try {
     const { seenOrderId, ...order } = parsed.data;
-    const r = await placeOrder({ tableId: table.id, source: "CUSTOMER", ...order, expectOpenOrderId: seenOrderId ?? undefined });
+    const r = await placeOrder({ sessionId: ses.id, source: "CUSTOMER", ...order, expectOpenOrderId: seenOrderId ?? undefined });
     notifyOrdered(r.orderId, parsed.data.submissionId, r.duplicate);
     return NextResponse.json({ ok: true, orderId: r.orderId });
   } catch (e) {
     if (isDomainError(e)) {
+      if (e.code === "SESSION_CLOSED") return NextResponse.json({ ok: false, code: e.code, error: "โต๊ะเพิ่งปิด รายการนี้ยังไม่ได้ส่งเข้าครัว · ถ้ายังอยากสั่ง เรียกพนักงานได้เลย" }, { status: 410 });
       const status = e.code === "SOLD_OUT" || e.code === "ITEM_UNAVAILABLE" || e.code === "ORDER_CLOSED" ? 409 : 400;
       return NextResponse.json({ ok: false, code: e.code, error: e.message, ...e.detail }, { status });
     }

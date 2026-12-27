@@ -6,7 +6,7 @@ import { CashClosePanel, type CloseRow } from "@/components/CashClose";
 import { baht } from "@/lib/money";
 import { clock } from "@/lib/time";
 import { VoidSheet } from "../../event/[id]/VoidSheet";
-import { refundShopAction, saveShopCloseAction } from "../actions";
+import { closeEmptyTableAction, refundShopAction, saveShopCloseAction } from "../actions";
 
 type Bill = { id: string; no: number; table: string | null; total: number; paidAt: string; payments: { method: string; amount: number }[] };
 const METHOD: Record<string, string> = { CASH: "เงินสด", PROMPTPAY: "พร้อมเพย์", CARD: "บัตร" };
@@ -20,6 +20,36 @@ export function ShopClosePanel({ cashSales, closes, today }: { cashSales: number
       cashSales={cashSales} closes={closes} today={today} what="ร้าน"
       hint="บันทึกไว้ในรายงานร้าน เจ้าของเห็น ไม่ต้องตามหาตอนนี้"
     />
+  );
+}
+
+/** Tables still open when the day ends. One opened and never ordered at can be closed here; one with dishes needs its bill paid or cancelled first. */
+export function ShopOpenTables({ tables }: { tables: { id: string; name: string; hasItems: boolean }[] }) {
+  const router = useRouter();
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  if (tables.length === 0) return null;
+  async function close(t: { id: string; name: string }) {
+    if (!window.confirm(`ปิด${t.name}?\nยังไม่มีรายการ QR ใบนี้จะใช้ไม่ได้`)) return;
+    setBusy(t.id); setError(null);
+    const r = await closeEmptyTableAction(t.id);
+    setBusy(null);
+    if (!r.ok) setError(r.error); else router.refresh();
+  }
+  return (
+    <section className="card min-w-0 border-mustard p-4 md:p-5" aria-labelledby="open-tables-h">
+      <h2 id="open-tables-h" className="text-lg font-semibold">โต๊ะที่ยังเปิดค้าง · {tables.length}</h2>
+      <p className="mt-1 text-sm text-ink-soft">ปิดโต๊ะที่ไม่มีรายการได้ที่นี่ โต๊ะที่มีรายการ ต้องรับเงินหรือยกเลิกบิลก่อน</p>
+      {error && <p role="alert" className="mt-2 font-bold text-chili-deep">{error}</p>}
+      <ul className="mt-2 divide-y divide-line">
+        {tables.map((t) => (
+          <li key={t.id} className="flex min-h-14 items-center gap-3 py-2">
+            <span className="min-w-0 flex-1"><b className="block truncate font-semibold">{t.name}</b><span className="text-sm text-ink-soft">{t.hasItems ? "มีบิลค้าง" : "เปิดแล้ว ยังไม่สั่ง"}</span></span>
+            {t.hasItems ? <a className="btn btn-sm" href={`/shop?table=${t.id}`}>ไปที่โต๊ะ</a> : <button type="button" className="btn btn-sm" onClick={() => close(t)} disabled={busy === t.id}>ปิดโต๊ะ</button>}
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 

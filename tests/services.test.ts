@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { db, reset, seedMenu } from "./helpers";
+import { db, openToken, reset, seedMenu } from "./helpers";
 
 beforeEach(reset);
 
@@ -40,12 +40,9 @@ describe("stock changes", () => {
 });
 
 describe("tables", () => {
-  it("rotating the token kills the old QR link", async () => {
-    const { rotateTableToken } = await import("@/server/catalog");
+  it("the old permanent table QR no longer opens anything", async () => {
     const { customerData } = await import("@/server/live");
-    const { table } = await seedMenu();
-    expect(await customerData("tok-table-1")).not.toBeNull();
-    await rotateTableToken(table.id);
+    await seedMenu();
     expect(await customerData("tok-table-1")).toBeNull();
   });
   it("can't delete a table with an open bill", async () => {
@@ -86,7 +83,7 @@ describe("live data", () => {
     const prisma = await db();
     const other = await prisma.table.create({ data: { name: "โต๊ะ 2", token: "tok-2" } });
     await placeOrder({ tableId: other.id, lines: [{ menuItemId: rice.id, qty: 5 }], source: "STAFF" });
-    const mine = await customerData("tok-table-1");
+    const mine = await customerData(await openToken(table.id));
     expect(mine?.table.id).toBe(table.id);
     expect(mine?.order).toBeNull();
   });

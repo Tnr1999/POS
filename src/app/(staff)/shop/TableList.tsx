@@ -28,14 +28,15 @@ export function TableList({
         const late = readyItems.length > 0 && oldest >= SERVE_LATE_MIN;
         const total = o ? o.items.reduce((s, i) => s + i.price * i.qty, 0) : 0;
         const seated = o ? ageText(ageMinutes(o.createdAt, now)) : "";
-        const tone = !o ? "table-free" : late ? "table-late" : readyItems.length > 0 ? "table-ready" : "table-bill";
+        const opened = !o && !!t.session; // opened (QR out) but nobody has ordered yet
+        const tone = opened ? "table-open" : !o ? "table-free" : late ? "table-late" : readyItems.length > 0 ? "table-ready" : "table-bill";
         return (
           <li key={t.id}>
             <button
               type="button"
               className={`table-card ${tone}`}
               onClick={() => onPick(t, o)}
-              aria-label={`${t.name} ${o ? `มีบิล ฿${baht(total)} นั่งมา ${seated}` : "ว่าง"}${readyItems.length > 0 ? ` รอเสิร์ฟ ${readyItems.length} จาน${late ? " เกินเวลา" : ""}` : ""}`}
+              aria-label={`${t.name} ${o ? `มีบิล ฿${baht(total)} นั่งมา ${seated}` : opened ? "เปิดแล้ว ยังไม่สั่ง" : "ว่าง แตะเพื่อเปิด"}${readyItems.length > 0 ? ` รอเสิร์ฟ ${readyItems.length} จาน${late ? " เกินเวลา" : ""}` : ""}`}
             >
               <span className="flex w-full items-start justify-between gap-2">
                 <b className="text-[1.0625rem] leading-[1.45]">{t.name}</b>
@@ -49,7 +50,7 @@ export function TableList({
                   </span>
                 </>
               ) : (
-                <span className="text-sm leading-[1.5]">ว่าง</span>
+                opened ? <small className="text-sm leading-[1.5]">เปิดแล้ว ยังไม่สั่ง</small> : <span className="text-sm leading-[1.5]">ว่าง · แตะเพื่อเปิด</span>
               )}
             </button>
           </li>

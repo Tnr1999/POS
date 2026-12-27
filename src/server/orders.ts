@@ -8,6 +8,7 @@ import { prisma, type Tx } from "./db";
 import { DomainError, isDomainError } from "./errors";
 import { todayInShop } from "./reports";
 import { getShop } from "./shop";
+import { closeSessionsTx, ensureSessionTx, lockTables } from "./tableSession";
 
 /** `picks` = chosen menu options (booth items only); see src/lib/options.ts. */
 export type Line = { menuItemId: string; qty: number; note?: string | null; picks?: Pick[]; /** only for an offline sale being saved at the price actually charged */ unit?: number };
@@ -21,6 +22,8 @@ export type PlaceInput = {
   orderId?: string;
   /** ...or to the OPEN order of this table (created if there is none)... */
   tableId?: string | null;
+  /** ...or a customer at the table: the sitting their QR belongs to. Closed (paid, cancelled, table closed) = SESSION_CLOSED, checked inside the transaction. */
+  sessionId?: string;
   /** ...or start a takeaway order. */
   type?: OrderType;
   lines: Line[];
@@ -83,15 +86,27 @@ function isUniqueViolation(e: unknown): boolean {
 export async function placeInTx(tx: Tx, input: PlaceInput, lines: Line[]): Promise<string> {
   // 1. Find or create the order this goes onto.
   let orderId: string | null = null;
+  let tableId: string | null = input.tableId ?? null;
 
   if (input.orderId) {
     if (!(await lockIfOpen(tx, input.orderId))) throw new DomainError("ORDER_CLOSED", "บิลนี้ปิดไปแล้ว");
     orderId = input.orderId;
-  } else if (input.tableId) {
-    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${"table-order:" + input.tableId}))`;
-    const table = await tx.table.findUnique({ where: { id: input.tableId }, select: { id: true } });
+  } else if (input.tableId || input.sessionId) {
+    if (input.sessionId) {
+      const s0 = await tx.tableSession.findUnique({ where: { id: input.sessionId }, select: { tableId: true } });
+      if (!s0) throw new DomainError("SESSION_CLOSED", "โต๊ะเพิ่งปิด รายการนี้ยังไม่ได้ส่งเข้าครัว");
+      tableId = s0.tableId;
+    }
+    await lockTables(tx, [tableId!]);
+    if (input.sessionId) {
+      // read AFTER the table lock: a payment that holds it has closed the session by now
+      const s = await tx.tableSession.findUnique({ where: { id: input.sessionId }, select: { tableId: true, closedAt: true } });
+      if (!s || s.closedAt || s.tableId !== tableId) throw new DomainError("SESSION_CLOSED", "โต๊ะเพิ่งปิด รายการนี้ยังไม่ได้ส่งเข้าครัว");
+    }
+    const table = await tx.table.findUnique({ where: { id: tableId! }, select: { id: true } });
     if (!table) throw new DomainError("TABLE_NOT_FOUND", "ไม่พบโต๊ะนี้");
-    const open = await tx.order.findFirst({ where: { tableId: input.tableId, status: "OPEN" }, select: { id: true } });
+    if (!input.sessionId) await ensureSessionTx(tx, tableId!, input.soldBy?.name); // staff ordering for a table nobody opened
+    const open = await tx.order.findFirst({ where: { tableId: tableId!, status: "OPEN" }, select: { id: true } });
     if (open && (await lockIfOpen(tx, open.id))) orderId = open.id;
     // (If the open order was paid while we waited for the lock, start a fresh one.)
     if (input.expectOpenOrderId && orderId !== input.expectOpenOrderId) throw new DomainError("ORDER_CLOSED", "บิลของโต๊ะนี้ปิดแล้ว");
@@ -110,8 +125,8 @@ export async function placeInTx(tx: Tx, input: PlaceInput, lines: Line[]): Promi
     }
     const created = await tx.order.create({
       data: {
-        type: input.tableId ? "DINE_IN" : (input.type ?? "TAKEAWAY"),
-        tableId: input.tableId ?? null,
+        type: tableId ? "DINE_IN" : (input.type ?? "TAKEAWAY"),
+        tableId,
         note: input.note?.trim().slice(0, 200) || null,
         soldById: input.soldBy?.id ?? null,
         ...(input.at ? { createdAt: input.at } : {}),
@@ -276,7 +291,10 @@ async function restore(tx: Tx, menuItemId: string | null, qty: number, orderId: 
 /** Cancel a whole open order. Lines already served stay on record, unrestored. */
 export async function cancelOrder(orderId: string, by?: Actor | null): Promise<boolean> {
   return prisma.$transaction(async (tx) => {
+    const pre = await tx.order.findUnique({ where: { id: orderId }, select: { tableId: true } });
+    if (pre?.tableId) await lockTables(tx, [pre.tableId]); // table lock first, then the bill
     if (!(await lockIfOpen(tx, orderId))) return false;
+    if (pre?.tableId && (await tx.order.findUnique({ where: { id: orderId }, select: { tableId: true } }))?.tableId !== pre.tableId) throw new DomainError("INVALID", "บิลนี้ถูกย้ายโต๊ะ ลองอีกครั้ง");
     const live = await tx.orderItem.findMany({
       where: { orderId, status: { in: UNSERVED } },
       select: { id: true, menuItemId: true, qty: true, price: true },
@@ -284,6 +302,7 @@ export async function cancelOrder(orderId: string, by?: Actor | null): Promise<b
     for (const it of live) await restore(tx, it.menuItemId, it.qty, orderId);
     await tx.orderItem.updateMany({ where: { orderId, status: { in: UNSERVED } }, data: { status: "CANCELLED" } });
     await tx.order.update({ where: { id: orderId }, data: { status: "CANCELLED" } });
+    if (pre?.tableId) await closeSessionsTx(tx, pre.tableId, "CANCELLED");
     await writeAudit(tx, { action: "CANCEL_ORDER", orderId, by, amount: live.reduce((s, i) => s + i.price * i.qty, 0) });
     return true;
   });
@@ -339,11 +358,15 @@ function resolveParts(input: PayInput, total: number): { method: PayMethod; amou
 }
 
 export async function payInTx(tx: Tx, orderId: string, input: PayInput): Promise<PayResult> {
+  // A table bill: the table's lock first (same order as placing / moving), then the bill row. Bills without a table (booth, takeaway) skip it.
+  const pre = await tx.order.findUnique({ where: { id: orderId }, select: { tableId: true } });
+  if (pre?.tableId) await lockTables(tx, [pre.tableId]);
   const rows = await tx.$queryRaw<{ status: string; total: number | null; change: number | null }[]>`SELECT status::text AS status, "total", "change" FROM "Order" WHERE id = ${orderId} FOR UPDATE`;
   const status = rows[0]?.status;
   if (!status) throw new DomainError("ORDER_NOT_FOUND", "ไม่พบบิลนี้");
   if (status === "PAID") return { orderId, alreadyPaid: true, total: rows[0].total ?? 0, change: rows[0].change ?? 0 };
   if (status !== "OPEN") throw new DomainError("ORDER_CLOSED", "บิลนี้ถูกยกเลิกแล้ว");
+  if (pre?.tableId && (await tx.order.findUnique({ where: { id: orderId }, select: { tableId: true } }))?.tableId !== pre.tableId) throw new DomainError("INVALID", "บิลนี้ถูกย้ายโต๊ะ ลองอีกครั้ง");
 
   const items = await tx.orderItem.findMany({
     where: { orderId, status: { not: "CANCELLED" } },
@@ -382,6 +405,7 @@ export async function payInTx(tx: Tx, orderId: string, input: PayInput): Promise
     },
   });
   await tx.payment.createMany({ data: parts.map((p) => ({ orderId, method: p.method, amount: p.amount, received: p.received })) });
+  if (pre?.tableId) await closeSessionsTx(tx, pre.tableId, "PAID"); // paid in full: this QR is dead
   if (t.discount > 0) await writeAudit(tx, { action: "DISCOUNT", orderId, by: input.by, amount: t.discount });
   return { orderId, alreadyPaid: false, total: t.total, change: received - t.total };
 }

@@ -4,7 +4,8 @@ import { PageContainer } from "@/components/ui";
 import { recentShopCloses, shopCashSales } from "@/server/closing";
 import { salesReport, shopBillsOn, todayInShop } from "@/server/reports";
 import { denyKitchen, requireRole } from "@/server/session";
-import { ShopCloseBills, ShopClosePanel } from "./ShopCloseView";
+import { openTablesNow } from "@/server/tableSession";
+import { ShopCloseBills, ShopClosePanel, ShopOpenTables } from "./ShopCloseView";
 
 export const metadata: Metadata = { title: "ปิดร้าน" };
 export const dynamic = "force-dynamic";
@@ -14,13 +15,13 @@ export default async function ShopClosePage() {
   await requireRole("STAFF", "SHOP");
   await denyKitchen();
   const today = todayInShop();
-  const [r, cashSales, closes, bills] = await Promise.all([salesReport(today, today, undefined, "shop"), shopCashSales(today), recentShopCloses(), shopBillsOn(today)]);
+  const [r, cashSales, closes, bills, open] = await Promise.all([salesReport(today, today, undefined, "shop"), shopCashSales(today), recentShopCloses(), shopBillsOn(today), openTablesNow()]);
   return (
     <PageContainer width="report">
       <h1 className="sr-only">ปิดร้าน</h1>
       <div className="mt-1 topnav:-mt-3">
         <Dashboard r={r} period="วันนี้" showTable
-          lead={<ShopCloseBills bills={bills} />}
+          lead={<><ShopOpenTables tables={open} /><ShopCloseBills bills={bills} /></>}
           aside={<ShopClosePanel
             cashSales={cashSales}
             today={today}

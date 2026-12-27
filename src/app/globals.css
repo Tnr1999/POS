@@ -339,6 +339,8 @@ dialog.sheet::backdrop { background: rgb(43 33 26 / .5); }
 .table-free { background: transparent; border: 1.5px dashed var(--color-edge); color: var(--color-ink-faint); }
 .table-free b { color: var(--color-ink-soft); }
 .table-bill { background: var(--color-accent-wash); color: var(--color-ink); box-shadow: 0 1px 2px rgb(47 39 32 / .06), 0 0 0 1px rgb(47 39 32 / .05); }
+.table-open { background: var(--color-herb-wash); color: var(--color-ink); box-shadow: 0 0 0 1px rgb(47 39 32 / .05); }
+.table-open small { color: var(--color-herb); font-weight: 600; }
 .table-ready { background: var(--color-slip); color: var(--color-ink); box-shadow: inset 0 0 0 2px var(--color-herb); }
 .table-late { background: var(--color-slip); color: var(--color-ink); box-shadow: inset 0 0 0 2px var(--color-chili); }
 .table-pill { display: inline-flex; align-items: center; min-height: 1.375rem; padding: 0 .5rem; border-radius: 8px; font-size: .75rem; font-weight: 600; line-height: 1.4; white-space: nowrap; background: var(--color-herb-wash); color: var(--color-herb); }

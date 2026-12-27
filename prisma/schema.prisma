@@ -235,14 +235,40 @@ model StockMovement {
 }
 
 model Table {
-  id     String  @id @default(cuid())
-  name   String
-  sort   Int     @default(0)
+  id       String         @id @default(cuid())
+  name     String
+  sort     Int            @default(0)
   // Static QR identity printed on the table. Rotating it invalidates the old QR.
-  token  String  @unique
-  orders Order[]
+  token    String         @unique
+  orders   Order[]
+  sessions TableSession[]
 
   @@index([sort])
+}
+
+/// One sitting at a table: opened by staff, closed when the bill is paid or cancelled (or the table is closed unused).
+/// The QR printed at the counter holds this row's token and works only while `closedAt` is empty.
+model TableSession {
+  id           String    @id @default(cuid())
+  tableId      String
+  table        Table     @relation(fields: [tableId], references: [id], onDelete: Cascade)
+  token        String    @unique
+  openedAt     DateTime  @default(now())
+  openedByName String?
+  closedAt     DateTime?
+  /// PAID | CANCELLED | EMPTY | ROTATED
+  closeReason  String?
+  /// last request to print the QR; null = no print wanted
+  askedAt      DateTime?
+  claimedAt    DateTime?
+  claimId      String?
+  /// sent to the counter printer completely (not proof that paper came out)
+  printedAt    DateTime?
+  updatedAt    DateTime  @updatedAt
+
+  @@index([tableId, closedAt])
+  @@index([closedAt, askedAt])
+  @@index([updatedAt])
 }
 
 model Order {

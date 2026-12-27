@@ -1,11 +1,13 @@
 "use server";
 
 import { z } from "zod";
-import { explain, isDomainError } from "@/server/errors";
+import { DomainError, explain, isDomainError } from "@/server/errors";
 import { saveShopClose } from "@/server/closing";
 import { cancelItem, cancelOrder, payOrder, placeOrder, refundShopOrder, stepItem } from "@/server/orders";
 import { notifyClosed, notifyOrdered, notifyPaid, notifyReady, notifyVoided } from "@/server/notify";
+import { baseUrl } from "@/server/baseUrl";
 import { denyKitchen, requireRole } from "@/server/session";
+import { askPrint, closeEmptyTable, openTable, rotateSession, tokenOf } from "@/server/tableSession";
 import { auditActor, whoForAction } from "@/server/who";
 
 export type Result<T = object> = ({ ok: true } & T) | { ok: false; error: string };
@@ -43,6 +45,53 @@ export async function addItemsAction(input: unknown): Promise<Result<{ orderId: 
     notifyOrdered(r.orderId, p.data.submissionId, r.duplicate);
     return { orderId: r.orderId };
   });
+}
+
+const link = async (token: string) => `${await baseUrl()}/t/${token}`;
+
+/** Open a table: a new QR for this sitting. `print` asks the counter screen for a slip. A table another phone opened first just returns its QR. */
+export async function openTableAction(tableId: string, print: boolean): Promise<Result<{ sessionId: string; url: string }>> {
+  await requireRole("STAFF", "SHOP");
+  await denyKitchen();
+  if (typeof tableId !== "string" || !tableId) return { ok: false, error: "ข้อมูลไม่ถูกต้อง" };
+  return guarded(async () => {
+    const r = await openTable(tableId, { print: !!print, by: (await auditActor())?.name });
+    return { sessionId: r.sessionId, url: await link(r.token) };
+  });
+}
+
+/** The QR of an open table, for the staff screen (the board data never carries tokens). */
+export async function tableQrAction(sessionId: string): Promise<Result<{ url: string }>> {
+  await requireRole("STAFF", "SHOP");
+  await denyKitchen();
+  return guarded(async () => {
+    const t = await tokenOf(String(sessionId));
+    if (!t) throw new DomainError("SESSION_CLOSED", "โต๊ะนี้ปิดไปแล้ว");
+    return { url: await link(t) };
+  });
+}
+
+export async function reprintQrAction(sessionId: string): Promise<Result<{ changed: boolean }>> {
+  await requireRole("STAFF", "SHOP");
+  await denyKitchen();
+  return guarded(async () => ({ changed: await askPrint(String(sessionId)) }));
+}
+
+/** A new QR for the same sitting: the old slip stops working, the bill stays. */
+export async function rotateQrAction(sessionId: string): Promise<Result<{ sessionId: string; url: string }>> {
+  await requireRole("STAFF", "SHOP");
+  await denyKitchen();
+  return guarded(async () => {
+    const r = await rotateSession(String(sessionId), (await auditActor())?.name);
+    return { sessionId: r.sessionId, url: await link(r.token) };
+  });
+}
+
+/** Close a table nobody ordered at (opened by mistake). A table with dishes on its bill is refused. */
+export async function closeEmptyTableAction(tableId: string): Promise<Result<{ changed: boolean }>> {
+  await requireRole("STAFF", "SHOP");
+  await denyKitchen();
+  return guarded(async () => ({ changed: await closeEmptyTable(String(tableId)) }));
 }
 
 const status = z.enum(["PENDING", "PREPARING", "READY", "SERVED"]);

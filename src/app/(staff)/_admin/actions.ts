@@ -185,11 +185,6 @@ export async function deleteTableAction(id: string): Promise<ActionState> {
   return run("/shop/tables", () => catalog.deleteTable(String(id)), "ลบโต๊ะแล้ว");
 }
 
-export async function rotateTableAction(id: string): Promise<ActionState> {
-  await requireRole("OWNER");
-  return run("/shop/tables", () => catalog.rotateTableToken(String(id)), "ออก QR ใหม่แล้ว — QR เดิมใช้ไม่ได้อีก");
-}
-
 /* ---------------- stock ---------------- */
 
 export async function stockAction(_p: ActionState, fd: FormData): Promise<ActionState> {

@@ -16,6 +16,7 @@ import { PushToggle } from "./kitchen/PushToggle";
 import { sayServed, wake } from "./kitchen/KitchenBoard";
 import { SOUND_KEY, readSound } from "@/lib/kitchenSound";
 import { TableList } from "./TableList";
+import { TableQrSheet } from "./TableQrSheet";
 
 type Initial = BoardData & { v: string };
 
@@ -43,8 +44,11 @@ export function FloorHome({ initial, pushKey = null }: { initial: Initial; pushK
     seenReady.current = ids;
     if (seen && sound && [...ids].some((id) => !seen.has(id))) sayServed();
   }, [data.orders, sound]);
+  const [opening, setOpening] = useState<string | null>(null); // the table whose sheet is open (open it / its QR)
   const busy = new Set(data.orders.map((o) => o.tableId).filter(Boolean));
-  const free = data.tables.filter((t) => !busy.has(t.id)).length;
+  const free = data.tables.filter((t) => !busy.has(t.id) && !t.session).length;
+  const openedEmpty = data.tables.filter((t) => !busy.has(t.id) && t.session).length;
+  const opTable = data.tables.find((t) => t.id === opening) ?? null;
   const takeaway = data.orders.filter((o) => !o.tableId);
   const readyOf = (o: (typeof data.orders)[number]) => o.items.filter((i) => i.status === "READY");
   const ready = data.orders.filter((o) => o.tableId && readyOf(o).length > 0).length;
@@ -62,7 +66,8 @@ export function FloorHome({ initial, pushKey = null }: { initial: Initial; pushK
             <div className="flex flex-wrap items-start justify-between gap-2">
             <ul className="num flex min-w-0 basis-full flex-wrap gap-1.5 sm:basis-auto text-xs font-semibold sm:gap-2" aria-label="สรุปโต๊ะ">
               <li className="rounded-lg bg-paper-deep px-2 py-1 sm:px-2.5 text-ink-soft">ว่าง {free}</li>
-              <li className="rounded-lg bg-accent-wash px-2 py-1 sm:px-2.5 text-brand">มีบิล {data.tables.length - free}</li>
+              {openedEmpty > 0 && <li className="rounded-lg bg-herb-wash px-2 py-1 sm:px-2.5 text-ok">เปิดแล้ว {openedEmpty}</li>}
+              <li className="rounded-lg bg-accent-wash px-2 py-1 sm:px-2.5 text-brand">มีบิล {busy.size}</li>
               {ready > 0 && <li className="rounded-lg bg-herb-wash px-2 py-1 sm:px-2.5 text-ok">รอเสิร์ฟ {ready}</li>}
               {late > 0 && <li className="rounded-lg bg-chili-wash px-2 py-1 sm:px-2.5 text-chili-deep">รอนาน {late}</li>}
             </ul>
@@ -79,7 +84,7 @@ export function FloorHome({ initial, pushKey = null }: { initial: Initial; pushK
             {data.tables.length === 0 ? (
               <p className="card border-dashed px-4 py-10 text-center text-ink-faint">ยังไม่มีโต๊ะ เจ้าของร้านเพิ่มได้ที่ จัดการ → โต๊ะและ QR</p>
             ) : (
-              <TableList className="topnav:!grid-cols-4" tables={data.tables} orders={data.orders} onPick={(t, o) => router.push(o ? `/shop?order=${o.id}` : `/shop?table=${t.id}`)} />
+              <TableList className="topnav:!grid-cols-4" tables={data.tables} orders={data.orders} onPick={(t, o) => (o ? router.push(`/shop?order=${o.id}`) : t.session ? router.push(`/shop?table=${t.id}`) : setOpening(t.id))} />
             )}
 
             <section aria-label="กลับบ้าน" className={`card p-4 md:p-5 ${takeaway.length === 0 ? "hidden lg:block" : ""}`}>
@@ -107,6 +112,7 @@ export function FloorHome({ initial, pushKey = null }: { initial: Initial; pushK
           </div>
         </div>
       </main>
+      {opTable && <TableQrSheet key={opTable.id} table={opTable} session={opTable.session} onChanged={() => void refresh()} onClose={() => setOpening(null)} onOrder={() => router.push(`/shop?table=${opTable.id}`)} />}
     </>
   );
 }

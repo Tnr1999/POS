@@ -146,9 +146,9 @@ export function newToken(): string {
 export async function listTables() {
   const tables = await prisma.table.findMany({
     orderBy: [{ sort: "asc" }, { name: "asc" }],
-    select: { id: true, name: true, token: true, orders: { where: { status: "OPEN" }, select: { id: true }, take: 1 } },
+    select: { id: true, name: true, orders: { where: { status: "OPEN" }, select: { id: true }, take: 1 }, sessions: { where: { closedAt: null }, select: { id: true }, take: 1 } },
   });
-  return tables.map((t) => ({ id: t.id, name: t.name, token: t.token, openOrderId: t.orders[0]?.id ?? null }));
+  return tables.map((t) => ({ id: t.id, name: t.name, openOrderId: t.orders[0]?.id ?? null, opened: t.sessions.length > 0 }));
 }
 
 export async function createTable(name: string) {
@@ -163,12 +163,8 @@ export async function renameTable(id: string, name: string) {
 export async function deleteTable(id: string) {
   const open = await prisma.order.count({ where: { tableId: id, status: "OPEN" } });
   if (open > 0) throw new DomainError("INVALID", "โต๊ะนี้ยังมีบิลค้างอยู่ คิดเงินหรือยกเลิกก่อน");
+  if ((await prisma.tableSession.count({ where: { tableId: id, closedAt: null } })) > 0) throw new DomainError("INVALID", "โต๊ะนี้ยังเปิดอยู่ ปิดโต๊ะที่หน้าผังโต๊ะก่อน");
   await prisma.table.delete({ where: { id } });
-}
-
-/** Issue a new QR link; the printed one stops working immediately. */
-export async function rotateTableToken(id: string) {
-  await prisma.table.update({ where: { id }, data: { token: newToken() } });
 }
 
 export async function updateShop(data: {
