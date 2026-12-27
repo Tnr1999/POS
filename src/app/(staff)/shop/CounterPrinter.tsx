@@ -127,10 +127,10 @@ export function CounterPrinter() {
               <button type="button" className="btn w-full" onClick={() => direct((o) => testSlip(url, o), "พิมพ์ใบทดสอบ")}>พิมพ์ใบทดสอบ QR (แบบ A กับ B ในใบเดียว)</button>
               {stale > 0 && <button type="button" className="btn btn-brand w-full" onClick={printStale}>พิมพ์ใบที่ค้าง {stale} ใบ</button>}
               <div role="group" aria-label="วิธีพิมพ์ QR" className="grid gap-2">
-                <span className="text-sm text-ink-soft">สแกนติดแบบไหน ใช้แบบนั้น</span>
+                <span className="text-sm text-ink-soft">สแกนติดแบบไหน ใช้แบบนั้น · A ใช้คำสั่ง QR ของเครื่อง · B ส่งเป็นรูป (ค่าเริ่มต้น)</span>
                 <div className="grid grid-cols-2 gap-2">
                   {(["A", "B"] as const).map((m) => (
-                    <button key={m} type="button" aria-pressed={mode === m} className={`btn ${mode === m ? "btn-brand" : ""}`} onClick={() => { setMode(m); try { localStorage.setItem(MODE_KEY, m); } catch { /* private mode */ } }}>แบบ {m}{m === "A" ? " (คำสั่ง QR ของเครื่อง)" : " (เป็นรูป)"}</button>
+                    <button key={m} type="button" aria-pressed={mode === m} className={`btn ${mode === m ? "btn-brand" : ""}`} onClick={() => { setMode(m); try { localStorage.setItem(MODE_KEY, m); } catch { /* private mode */ } }}>แบบ {m}</button>
                   ))}
                 </div>
               </div>
