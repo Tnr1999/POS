@@ -17,7 +17,9 @@ import { sayServed, wake } from "./kitchen/KitchenBoard";
 import { SOUND_KEY, readSound } from "@/lib/kitchenSound";
 import { TableList } from "./TableList";
 import { TableQrSheet } from "./TableQrSheet";
-import { CounterPrinter } from "./CounterPrinter";
+import { PrinterChip } from "./CounterPrinter";
+import { setPrinter } from "./printerStore";
+import { waiting as slipsWaiting } from "@/lib/print/shop/counterLogic";
 
 type Initial = BoardData & { v: string };
 
@@ -49,9 +51,10 @@ export function FloorHome({ initial, pushKey = null }: { initial: Initial; pushK
   const busy = new Set(data.orders.map((o) => o.tableId).filter(Boolean));
   const free = data.tables.filter((t) => !busy.has(t.id) && !t.session).length;
   const openedEmpty = data.tables.filter((t) => !busy.has(t.id) && t.session).length;
-  // slips asked for and not printed yet; one asked more than 10 minutes ago is left for the "print the stuck ones" button
-  const waiting = data.tables.filter((t) => t.session?.askedAt && (!t.session.printedAt || t.session.printedAt < t.session.askedAt));
-  const stuck = waiting.filter((t) => now - new Date(t.session!.askedAt!).getTime() >= 10 * 60_000).length;
+  // slips asked for and not printed yet: the printer in the shop layout reads this (and asks the queue only while one waits)
+  const w = slipsWaiting(data.tables, now);
+  useEffect(() => { setPrinter({ pending: w.pending, stuck: w.stuck, oldest: w.oldest, floor: true }); }, [w.pending, w.stuck, w.oldest]);
+  useEffect(() => () => setPrinter({ floor: false }), []);
   const opTable = data.tables.find((t) => t.id === opening) ?? null;
   const takeaway = data.orders.filter((o) => !o.tableId);
   const readyOf = (o: (typeof data.orders)[number]) => o.items.filter((i) => i.status === "READY");
@@ -77,7 +80,7 @@ export function FloorHome({ initial, pushKey = null }: { initial: Initial; pushK
             </ul>
             <span className="flex max-w-full flex-wrap items-center gap-2">
               <button className={`btn btn-sm !px-3 ${sound ? "btn-brand" : ""}`} aria-pressed={sound} onClick={() => { const on = !sound; setSound(on); try { localStorage.setItem(SOUND_KEY, on ? "1" : "0"); } catch { /* ignore */ } if (on) { wake(); sayServed(); } else window.speechSynthesis?.cancel(); }}>เสียง {sound ? "เปิด" : "ปิด"}</button>
-              {<CounterPrinter pending={waiting.length - stuck} stale={stuck} />}
+              <PrinterChip />
               <PushToggle small publicKey={pushKey} station="SERVE" toast={toast} />
               <Link href="/shop?takeaway=1" className="btn btn-sm whitespace-nowrap !px-3 lg:!hidden">+ กลับบ้าน</Link>
             </span>

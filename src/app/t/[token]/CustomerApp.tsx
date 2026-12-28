@@ -21,11 +21,13 @@ function ClosedTable({ replaced, unsent }: { replaced: boolean; unsent: boolean 
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-[27.5rem] flex-col items-center justify-center gap-3 px-7 py-8 text-center md:max-w-[30rem]">
       <div aria-hidden className="grid size-16 place-items-center rounded-[1.25rem] bg-brand-wash text-brand">
-        <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5" /></svg>
+        {replaced
+          ? <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M6 6l12 12M18 6 6 18" /></svg>
+          : <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5" /></svg>}
       </div>
       <h1 className="mt-2 text-2xl md:text-3xl">{replaced ? "QR นี้ใช้ไม่ได้แล้ว" : "โต๊ะนี้ปิดแล้ว"}</h1>
-      <p className="text-ink-soft">{replaced ? "ขอใบใหม่จากพนักงานได้เลย" : "ขอบคุณที่มานะ ถ้าอยากสั่งต่อ ขอใบใหม่จากพนักงานได้เลย"}</p>
-      {unsent && <p role="alert" className="rounded-xl bg-chili-wash px-4 py-3 font-semibold leading-[1.5] text-chili-deep">รายการนี้ยังไม่ได้ส่งเข้าครัว ถ้ายังอยากสั่ง เรียกพนักงานได้เลย</p>}
+      <p className="text-ink-soft">{replaced ? "ขอใบใหม่จากพนักงานได้เลย" : <><span className="block">ขอบคุณที่มานะ</span><span className="block">ถ้าอยากสั่งต่อ ขอใบใหม่จากพนักงานได้เลย</span></>}</p>
+      {unsent && <p role="alert" className="rounded-xl bg-chili-wash px-4 py-3 font-semibold leading-[1.5] text-chili-deep"><span className="block">รายการนี้ยังไม่ได้ส่งเข้าครัว</span><span className="block">ถ้ายังอยากสั่ง เรียกพนักงานได้เลย</span></p>}
     </main>
   );
 }

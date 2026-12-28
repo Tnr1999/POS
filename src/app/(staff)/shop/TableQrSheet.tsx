@@ -6,6 +6,8 @@ import { Sheet } from "@/components/Sheet";
 import { useToast } from "@/components/Toast";
 import { closeEmptyTableAction, openTableAction, reprintQrAction, rotateQrAction, tableQrAction } from "./actions";
 
+const NET = "เน็ตหลุด ลองอีกครั้ง";
+
 type Ses = { id: string; askedAt: string | null; printedAt: string | null } | null;
 
 /**
@@ -30,12 +32,20 @@ export function TableQrSheet({ table, session, onClose, onOrder, onChanged }: {
   const [error, setError] = useState<string | null>(null);
   const [late, setLate] = useState(false); // 8 s and still no slip
   const sid = session?.id ?? null;
+  // the connection is back (or the live data moved on): a "net dropped" message must not stay
+  useEffect(() => {
+    const clear = () => setError((e) => (e === NET ? null : e));
+    window.addEventListener("online", clear);
+    return () => window.removeEventListener("online", clear);
+  }, []);
+  const stamp = `${session?.id}|${session?.askedAt}|${session?.printedAt}`;
+  useEffect(() => { void Promise.resolve().then(() => setError((e) => (e === NET ? null : e))); }, [stamp]);
 
   // an already open table: fetch its QR (the floor data never carries the token)
   useEffect(() => {
     if (!sid) return;
     let live = true;
-    tableQrAction(sid).then((r) => { if (!live) return; if (r.ok) setUrl(r.url); else setError(r.error); }, () => { if (live) setError("เน็ตหลุด ลองอีกครั้ง"); });
+    tableQrAction(sid).then((r) => { if (!live) return; if (r.ok) setUrl(r.url); else setError(r.error); }, () => { if (live) setError(NET); });
     return () => { live = false; };
   }, [sid]);
 
@@ -53,7 +63,7 @@ export function TableQrSheet({ table, session, onClose, onOrder, onChanged }: {
     setBusy(true); setError(null);
     const r = await openTableAction(table.id, print).catch(() => null);
     setBusy(false);
-    if (!r) { setError("เน็ตหลุด ลองอีกครั้ง"); return; }
+    if (!r) { setError(NET); return; }
     if (!r.ok) { setError(r.error); return; }
     setUrl(r.url); setAsked(print); setLate(false); onChanged?.();
   }
@@ -62,7 +72,7 @@ export function TableQrSheet({ table, session, onClose, onOrder, onChanged }: {
     setBusy(true); setError(null); setLate(false);
     const r = await reprintQrAction(sid).catch(() => null);
     setBusy(false);
-    if (!r) { setError("เน็ตหลุด ลองอีกครั้ง"); return; }
+    if (!r) { setError(NET); return; }
     if (!r.ok) setError(r.error); else { setAsked(true); toast("ส่งไปพิมพ์อีกใบแล้ว"); onChanged?.(); }
   }
   async function rotate() {
@@ -71,7 +81,7 @@ export function TableQrSheet({ table, session, onClose, onOrder, onChanged }: {
     setBusy(true); setError(null); setLate(false);
     const r = await rotateQrAction(sid).catch(() => null);
     setBusy(false);
-    if (!r) { setError("เน็ตหลุด ลองอีกครั้ง"); return; }
+    if (!r) { setError(NET); return; }
     if (!r.ok) { setError(r.error); return; }
     setUrl(r.url); setAsked(true); toast("ออก QR ใหม่แล้ว ใบเก่าใช้ไม่ได้แล้ว"); onChanged?.();
   }
@@ -80,7 +90,7 @@ export function TableQrSheet({ table, session, onClose, onOrder, onChanged }: {
     setBusy(true);
     const r = await closeEmptyTableAction(table.id).catch(() => null);
     setBusy(false);
-    if (!r) { setError("เน็ตหลุด ลองอีกครั้ง"); return; }
+    if (!r) { setError(NET); return; }
     if (!r.ok) { setError(r.error); return; }
     toast(`${table.name} ว่างแล้ว ใบ QR ใช้ไม่ได้แล้ว`);
     onChanged?.();
